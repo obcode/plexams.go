@@ -58,3 +58,4 @@
 - [Planner error codes](planner-error-codes.md) — errors carry a stable code (extensions.code / LogLine.code / ValidationFinding.code); GUI reacts to codes, wording is free
 - [NTA list import](nta-list-import.md) — SharePoint NTA lists (PRIMUSS xlsx per faculty): format, parse rules, stored per faculty, preview vs. master data, selective apply; the list is incomplete (2026-11-27)
 - [Exam source lookup](exam-source-lookup.md) — GetZpaExamByAncode also returns external exams (shared table); source filter since 2026-11-27; ExamByAncode for any source
+- [exam follower constraint](exam-follower-constraint.md) — planWithoutRegs + sameTimeAndRoomAs (follower takes host's time and rooms); sync hooks, live-constraints rule in the room plan, the invigilation-save bug found on the way (2026-11-30)

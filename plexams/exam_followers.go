@@ -61,7 +61,8 @@ func (p *Plexams) checkFollowerConstraint(ctx context.Context, ancode, host int)
 		return apierr.Newf(apierr.CodeInvalidInput, "Ancode %d übernimmt selbst Termin und Raum von Ancode %d. Bitte direkt Ancode %d wählen.", host, hostOfHost, hostOfHost)
 	}
 	if followers := followersByHost(constraints)[ancode]; len(followers) > 0 {
-		return apierr.Newf(apierr.CodeInvalidInput, "Ancode %d übernimmt Termin und Raum von dieser Prüfung (Ancodes %v). Eine Prüfung kann nicht zugleich Vorlage sein und einer anderen folgen.", followers[0], followers)
+		names := p.newExamNamer(ctx, nil)
+		return apierr.Newf(apierr.CodeInvalidInput, "Diese Prüfung ist Vorlage für %s, die Termin und Raum von ihr übernimmt. Eine Prüfung kann nicht zugleich Vorlage sein und einer anderen folgen.", names.list(followers))
 	}
 	return nil
 }

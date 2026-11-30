@@ -92,6 +92,13 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 
 	prePlanned := p.prePlannedRooms(ctx, roomInfo) // ancode -> []*PrePlannedRoom (sorted)
 
+	// Followers are read from the live constraints, not from the assembled-exam cache:
+	// a stale cache must not seat a follower, whose rooms withFollowerRooms copies.
+	liveConstraints, err := p.ConstraintsMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	// --- exams + seats ---
 	var exams []roomplan.Exam
 	var seats []roomplan.Seat
@@ -108,7 +115,7 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 			if c != nil && c.NotPlannedByMe {
 				continue
 			}
-			if _, ok := followedHost(c); ok {
+			if _, ok := followedHost(liveConstraints[exam.Ancode]); ok {
 				continue // takes over its host's rooms after solving (withFollowerRooms)
 			}
 			normalRegs, ntasNormal, ntasAlone := roomcalc.ExamRegsAndNTAs(exam)

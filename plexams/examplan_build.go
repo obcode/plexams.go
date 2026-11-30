@@ -900,8 +900,12 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 	// gated against the Anny booking window — see buildExamPlanProblem). Remind the operator
 	// to book a separate NTA room for them during room planning.
 	if len(buildInfo.noRegsSkipped) > 0 {
-		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) ohne Anmeldungen werden nicht eingeplant (Vorgabe „trotz 0 Anmeldungen planen“ oder „gleicher Termin und Raum wie“ setzen, falls sie doch stattfinden): %s",
-			len(buildInfo.noRegsSkipped), p.newExamNamer(ctx, nil).list(buildInfo.noRegsSkipped)))
+		shown, more := buildInfo.noRegsSkipped, ""
+		if len(shown) > 10 {
+			shown, more = shown[:10], fmt.Sprintf(" und %d weitere", len(buildInfo.noRegsSkipped)-10)
+		}
+		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) ohne Anmeldungen werden nicht eingeplant (Vorgabe „trotz 0 Anmeldungen planen“ oder „gleicher Termin und Raum wie“ setzen, falls sie doch stattfinden): %s%s",
+			len(buildInfo.noRegsSkipped), p.newExamNamer(ctx, nil).list(shown), more))
 	}
 	if len(buildInfo.exahmNtaAncodes) > 0 {
 		reporter.Println(fmt.Sprintf("Hinweis: %d EXaHM/SEB-Prüfung(en) mit Nachteilsausgleich. Bei der Raumplanung einen eigenen Raum dafür buchen: %s",

@@ -472,21 +472,6 @@ func (p *Plexams) RemovePrimussAncode(ctx context.Context, zpaAncode int, progra
 	return p.GetConnectedExam(ctx, zpaAncode)
 }
 
-// FixPrimussAncode renumbers a Primuss exam (exam + student regs + conflicts) within
-// a program and returns the freshly computed connected exam of the given ZPA exam.
-func (p *Plexams) FixPrimussAncode(ctx context.Context, zpaAncode int, program string, fromAncode, toAncode int) (*model.ConnectedExam, error) {
-	if _, err := p.ChangeAncode(ctx, program, fromAncode, toAncode); err != nil {
-		return nil, fmt.Errorf("cannot change primuss exam ancode %s/%d->%d: %w", program, fromAncode, toAncode, err)
-	}
-	if _, err := p.ChangeAncodeInStudentRegs(ctx, program, fromAncode, toAncode); err != nil {
-		return nil, fmt.Errorf("cannot change student regs ancode %s/%d->%d: %w", program, fromAncode, toAncode, err)
-	}
-	if _, err := p.ChangeAncodeInConflicts(ctx, program, fromAncode, toAncode); err != nil {
-		return nil, fmt.Errorf("cannot change conflicts ancode %s/%d->%d: %w", program, fromAncode, toAncode, err)
-	}
-	return p.GetConnectedExam(ctx, zpaAncode)
-}
-
 // ConnectExam connects a Primuss exam (same ancode, given program) to a ZPA exam by
 // adding the Primuss ancode mapping; the connected exam is computed live afterwards.
 func (p *Plexams) ConnectExam(ancode int, program string) error {

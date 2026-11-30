@@ -39,7 +39,6 @@ Mutation.deleteTodo PLANER
 Mutation.disconnectPreplanExam PLANER
 Mutation.exahm PLANER
 Mutation.fixExamRoomsPhase PLANER
-Mutation.fixPrimussAncode PLANER
 Mutation.generateAssembledExams PLANER
 Mutation.generatePreparation PLANER
 Mutation.generatePreplanAssignment PLANER

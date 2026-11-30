@@ -32,14 +32,6 @@ select * from primuss_exam
 where semester_id = $1 and ancode = $2
 order by program collate "C";
 
--- Renumbering a Primuss exam. The counter and both sides of every conflict follow
--- by ON UPDATE CASCADE, so this single statement replaces what used to be three
--- writes plus a $rename over field names.
--- name: ChangePrimussExamAncode :one
-update primuss_exam set ancode = $4
-where semester_id = $1 and program = $2 and ancode = $3
-returning *;
-
 -- name: DeletePrimussExamsForSemester :exec
 delete from primuss_exam where semester_id = $1;
 

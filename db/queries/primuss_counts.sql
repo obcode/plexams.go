@@ -4,12 +4,6 @@
 -- name: GetPrimussCount :one
 select total from primuss_count where semester_id = $1 and program = $2 and ancode = $3;
 
--- Normally a no-op: renumbering the exam already moved the counter along by
--- ON UPDATE CASCADE. It stays so the method works when called on its own.
--- name: ChangePrimussCountAncode :exec
-update primuss_count set ancode = $4
-where semester_id = $1 and program = $2 and ancode = $3;
-
 -- name: IncPrimussCount :exec
 update primuss_count set total = total + @delta::int
 where semester_id = @semester_id and program = @program and ancode = @ancode;

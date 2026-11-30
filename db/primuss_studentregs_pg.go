@@ -93,31 +93,6 @@ func (db *PG) StudentRegsForProgram(ctx context.Context, program string) ([]*mod
 	return studentRegsFromRows(rows), nil
 }
 
-// ChangeAncodeInStudentRegs renumbers the registrations of an exam.
-//
-// It still moves the counter first, as before. After ChangeAncode that is a
-// no-op (the counter followed the exam by cascade); the registrations, which
-// deliberately have no key to primuss_exam, are moved here.
-func (db *PG) ChangeAncodeInStudentRegs(ctx context.Context, program string, ancode, newAncode int) ([]*model.StudentReg, error) {
-	if err := db.ChangeAncodeInStudentRegsCount(ctx, program, ancode, newAncode); err != nil {
-		return nil, err
-	}
-
-	err := db.q(ctx).ChangeStudentRegsAncode(ctx, sqlc.ChangeStudentRegsAncodeParams{
-		SemesterID:      db.semesterID,
-		Program:         program,
-		PrimussAncode:   ancode,
-		PrimussAncode_2: newAncode,
-	})
-	if err != nil {
-		log.Error().Err(err).Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("error while trying to change ancode")
-		return nil, err
-	}
-
-	return db.GetPrimussStudentRegsForProgrammAncode(ctx, program, newAncode)
-}
-
 // DuplicateStudentRegs finds students registered several times for the same exam.
 //
 // Reported, never enforced: the Primuss source data really does contain such a

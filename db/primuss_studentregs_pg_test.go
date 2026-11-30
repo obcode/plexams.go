@@ -112,37 +112,6 @@ func TestStudentRegsGroupedPerAncodeAndPerStudent(t *testing.T) {
 	}
 }
 
-// The registrations have no key to primuss_exam, so the exam rename does not
-// reach them -- ChangeAncodeInStudentRegs is what moves them.
-func TestChangeAncodeInStudentRegs(t *testing.T) {
-	pg := pgtest.NewDB(t)
-	ctx := t.Context()
-
-	seedPrimussFixtures(t, pg, "IF-B")
-	seedPrimussExam(t, pg, "IF-B", 100, "Analysis")
-	seedStudentReg(t, pg, "IF-B", "IF-B", 100, "00000001", "Anfang, Anna")
-	seedStudentReg(t, pg, "IF-B", "IF-B", 100, "00000002", "Mitte, Martin")
-
-	if _, err := pg.ChangeAncode(ctx, "IF-B", 100, 111); err != nil {
-		t.Fatalf("ChangeAncode: %v", err)
-	}
-	regs, err := pg.ChangeAncodeInStudentRegs(ctx, "IF-B", 100, 111)
-	if err != nil {
-		t.Fatalf("ChangeAncodeInStudentRegs: %v", err)
-	}
-	if len(regs) != 2 {
-		t.Fatalf("len = %d, want 2", len(regs))
-	}
-	for _, reg := range regs {
-		if reg.PrimussAncode != 111 {
-			t.Errorf("PrimussAncode = %d, want 111", reg.PrimussAncode)
-		}
-	}
-	if n := count(t, pg, `select count(*) from studentreg where primuss_ancode = 100`); n != 0 {
-		t.Errorf("%d registrations still carry the old ancode", n)
-	}
-}
-
 func TestDuplicateStudentRegsAreReported(t *testing.T) {
 	pg := pgtest.NewDB(t)
 	ctx := t.Context()

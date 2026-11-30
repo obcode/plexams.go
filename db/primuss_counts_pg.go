@@ -27,26 +27,6 @@ func (db *PG) GetStudentRegsCount(ctx context.Context, program string, ancode in
 	return total, nil
 }
 
-// ChangeAncodeInStudentRegsCount renumbers the counter of an exam.
-//
-// After ChangeAncode this is already done -- the counter follows the exam by
-// ON UPDATE CASCADE -- and the statement then matches nothing. It stays because
-// ChangeAncodeInStudentRegs calls it directly and must keep working on its own.
-func (db *PG) ChangeAncodeInStudentRegsCount(ctx context.Context, program string, ancode, newAncode int) error {
-	err := db.q(ctx).ChangePrimussCountAncode(ctx, sqlc.ChangePrimussCountAncodeParams{
-		SemesterID: db.semesterID,
-		Program:    program,
-		Ancode:     ancode,
-		Ancode_2:   newAncode,
-	})
-	if err != nil {
-		log.Error().Err(err).Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("error while trying to change ancode in count")
-		return err
-	}
-	return nil
-}
-
 // StudentRegsCountMismatches reports the exams whose stored registrations
 // disagree with Primuss' recorded count.
 //

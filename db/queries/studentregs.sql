@@ -12,13 +12,6 @@ select * from studentreg
 where semester_id = $1 and program = $2
 order by primuss_ancode, name;
 
--- studentreg has no foreign key to primuss_exam, so this is a plain update and
--- not something the exam rename cascades into. That is deliberate: the
--- registrations are source data and nothing hand-entered hangs off them.
--- name: ChangeStudentRegsAncode :exec
-update studentreg set primuss_ancode = $4
-where semester_id = $1 and program = $2 and primuss_ancode = $3;
-
 -- Students registered more than once for the same exam. Reported, never
 -- enforced: the Primuss source data really does contain such a duplicate, so a
 -- unique key would reject the import instead of protecting anything.

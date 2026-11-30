@@ -9,30 +9,6 @@ import (
 	"context"
 )
 
-const changePrimussCountAncode = `-- name: ChangePrimussCountAncode :exec
-update primuss_count set ancode = $4
-where semester_id = $1 and program = $2 and ancode = $3
-`
-
-type ChangePrimussCountAncodeParams struct {
-	SemesterID string
-	Program    string
-	Ancode     int
-	Ancode_2   int
-}
-
-// Normally a no-op: renumbering the exam already moved the counter along by
-// ON UPDATE CASCADE. It stays so the method works when called on its own.
-func (q *Queries) ChangePrimussCountAncode(ctx context.Context, arg ChangePrimussCountAncodeParams) error {
-	_, err := q.db.Exec(ctx, changePrimussCountAncode,
-		arg.SemesterID,
-		arg.Program,
-		arg.Ancode,
-		arg.Ancode_2,
-	)
-	return err
-}
-
 const getPrimussCount = `-- name: GetPrimussCount :one
 select total from primuss_count where semester_id = $1 and program = $2 and ancode = $3
 `

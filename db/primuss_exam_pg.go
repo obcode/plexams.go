@@ -98,35 +98,6 @@ func (db *PG) PrimussExamExists(ctx context.Context, program string, ancode int)
 	return exists, nil
 }
 
-// ChangeAncode renumbers a Primuss exam within its program.
-//
-// The counter and both sides of every conflict follow by ON UPDATE CASCADE, so
-// this one statement does what used to take three writes plus a $rename over
-// field names -- and does it atomically, where the Mongo sequence left the data
-// inconsistent in between.
-func (db *PG) ChangeAncode(ctx context.Context, program string, ancode, newAncode int) (*model.PrimussExam, error) {
-	row, err := db.q(ctx).ChangePrimussExamAncode(ctx, sqlc.ChangePrimussExamAncodeParams{
-		SemesterID: db.semesterID,
-		Program:    program,
-		Ancode:     ancode,
-		Ancode_2:   newAncode,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		log.Debug().Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("no exam updated while trying to change ancode")
-		// Mongo fell through to a lookup of the new ancode, which is what the
-		// caller wants when the rename already happened.
-		return db.GetPrimussExam(ctx, program, newAncode)
-	}
-	if err != nil {
-		log.Error().Err(err).Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("error while trying to change ancode")
-		return nil, err
-	}
-
-	return primussExamFromRow(row), nil
-}
-
 // PrimussExamsForProgram returns all Primuss exams of one program.
 func (db *PG) PrimussExamsForProgram(ctx context.Context, program string) ([]*model.PrimussExam, error) {
 	rows, err := db.q(ctx).ListPrimussExamsForProgram(ctx, sqlc.ListPrimussExamsForProgramParams{

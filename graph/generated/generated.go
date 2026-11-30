@@ -859,7 +859,6 @@ type ComplexityRoot struct {
 		DisconnectPreplanExam         func(childComplexity int, id int) int
 		Exahm                         func(childComplexity int, ancode int) int
 		FixExamRoomsPhase             func(childComplexity int) int
-		FixPrimussAncode              func(childComplexity int, zpaAncode int, program string, fromAncode int, toAncode int) int
 		GenerateAssembledExams        func(childComplexity int) int
 		GeneratePreparation           func(childComplexity int) int
 		GeneratePreplanAssignment     func(childComplexity int, keepAssigned *bool) int
@@ -2147,7 +2146,6 @@ type MutationResolver interface {
 	ResetEmailTemplate(ctx context.Context, name string) (bool, error)
 	AddPrimussAncode(ctx context.Context, zpaAncode int, program string, primussAncode int) (*model.ConnectedExam, error)
 	RemovePrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error)
-	FixPrimussAncode(ctx context.Context, zpaAncode int, program string, fromAncode int, toAncode int) (*model.ConnectedExam, error)
 	SetStudentConflictDecision(ctx context.Context, ancode1 int, ancode2 int, mtknr string, decision model.ConflictDecision) (bool, error)
 	RemoveStudentConflictDecision(ctx context.Context, ancode1 int, ancode2 int, mtknr string) (bool, error)
 	SetExamsCanShareSlot(ctx context.Context, ancode1 int, ancode2 int) (bool, error)
@@ -6071,17 +6069,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.FixExamRoomsPhase(childComplexity), true
-	case "Mutation.fixPrimussAncode":
-		if e.ComplexityRoot.Mutation.FixPrimussAncode == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_fixPrimussAncode_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.FixPrimussAncode(childComplexity, args["zpaAncode"].(int), args["program"].(string), args["fromAncode"].(int), args["toAncode"].(int)), true
 	case "Mutation.generateAssembledExams":
 		if e.ComplexityRoot.Mutation.GenerateAssembledExams == nil {
 			break
@@ -13348,11 +13335,6 @@ extend type Mutation {
   Returns the (live computed) connected exam.
   """
   removePrimussAncode(zpaAncode: Int!, program: String!): ConnectedExam!
-  """
-  Renumber a Primuss exam (exam + student regs + conflicts) from fromAncode to
-  toAncode within a program. Returns the (live computed) connected exam.
-  """
-  fixPrimussAncode(zpaAncode: Int!, program: String!, fromAncode: Int!, toAncode: Int!): ConnectedExam!
 }
 
 type ExamWithRegsAndRooms {
@@ -20787,44 +20769,6 @@ func (ec *executionContext) field_Mutation_exahm_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["ancode"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_fixPrimussAncode_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "zpaAncode",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["zpaAncode"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "program",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNString2string(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["program"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "fromAncode",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["fromAncode"] = arg2
-	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "toAncode",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["toAncode"] = arg3
 	return args, nil
 }
 
@@ -38026,50 +37970,6 @@ func (ec *executionContext) fieldContext_Mutation_removePrimussAncode(ctx contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_removePrimussAncode_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_fixPrimussAncode(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_fixPrimussAncode(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().FixPrimussAncode(ctx, fc.Args["zpaAncode"].(int), fc.Args["program"].(string), fc.Args["fromAncode"].(int), fc.Args["toAncode"].(int))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.ConnectedExam) graphql.Marshaler {
-			return ec.marshalNConnectedExam2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐConnectedExam(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_fixPrimussAncode(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ConnectedExam(ctx, field)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_fixPrimussAncode_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -72782,13 +72682,6 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "removePrimussAncode":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removePrimussAncode(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "fixPrimussAncode":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_fixPrimussAncode(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

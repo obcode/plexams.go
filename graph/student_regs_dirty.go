@@ -15,7 +15,6 @@ var studentRegsDirtyOps = map[string]bool{
 	// connected exams (primuss <-> zpa mapping)
 	"addPrimussAncode":    true,
 	"removePrimussAncode": true,
-	"fixPrimussAncode":    true,
 	// which exams are planned
 	"zpaExamsToPlan":    true,
 	"addZpaExamToPlan":  true,

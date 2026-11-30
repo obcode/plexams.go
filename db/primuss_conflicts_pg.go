@@ -156,34 +156,3 @@ func (db *PG) GetPrimussConflictsPerAncode(ctx context.Context, program string) 
 
 	return result, nil
 }
-
-// ChangeAncodeInConflicts reports the conflicts of a renumbered exam.
-//
-// The rename itself no longer happens here: ChangeAncode updates primuss_exam and
-// both conflict keys follow by ON UPDATE CASCADE, including the entries that name
-// the exam as a counterpart. That cascade is what replaced the $rename over field
-// names, so by the time FixPrimussAncode reaches this method the work is done and
-// all that is left is to read the result back.
-//
-// Returns (nil, nil) when there is no exam under the new ancode, which is the
-// outcome the Mongo version produced when its filter matched nothing.
-func (db *PG) ChangeAncodeInConflicts(ctx context.Context, program string, ancode, newAncode int) (*model.Conflicts, error) {
-	rows, err := db.q(ctx).ListPrimussConflictsForAncode(ctx, sqlc.ListPrimussConflictsForAncodeParams{
-		SemesterID: db.semesterID,
-		Program:    program,
-		Ancode:     newAncode,
-	})
-	if err != nil {
-		log.Error().Err(err).Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("cannot read back the renumbered conflicts")
-		return nil, err
-	}
-
-	conflicts := conflictsFromRows(conflictRowsFromForAncode(rows))
-	if conflicts == nil {
-		log.Debug().Str("program", program).Int("from", ancode).Int("to", newAncode).
-			Msg("no conflicts updated while trying to change ancode")
-		return nil, nil
-	}
-	return conflicts, nil
-}

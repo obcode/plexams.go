@@ -9,31 +9,6 @@ import (
 	"context"
 )
 
-const changeStudentRegsAncode = `-- name: ChangeStudentRegsAncode :exec
-update studentreg set primuss_ancode = $4
-where semester_id = $1 and program = $2 and primuss_ancode = $3
-`
-
-type ChangeStudentRegsAncodeParams struct {
-	SemesterID      string
-	Program         string
-	PrimussAncode   int
-	PrimussAncode_2 int
-}
-
-// studentreg has no foreign key to primuss_exam, so this is a plain update and
-// not something the exam rename cascades into. That is deliberate: the
-// registrations are source data and nothing hand-entered hangs off them.
-func (q *Queries) ChangeStudentRegsAncode(ctx context.Context, arg ChangeStudentRegsAncodeParams) error {
-	_, err := q.db.Exec(ctx, changeStudentRegsAncode,
-		arg.SemesterID,
-		arg.Program,
-		arg.PrimussAncode,
-		arg.PrimussAncode_2,
-	)
-	return err
-}
-
 const deleteOneStudentReg = `-- name: DeleteOneStudentReg :execrows
 delete from studentreg where id = (
     select s.id from studentreg s

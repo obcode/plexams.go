@@ -9,43 +9,6 @@ import (
 	"context"
 )
 
-const changePrimussExamAncode = `-- name: ChangePrimussExamAncode :one
-update primuss_exam set ancode = $4
-where semester_id = $1 and program = $2 and ancode = $3
-returning semester_id, program, ancode, module, main_examer, exam_type, presence, raw
-`
-
-type ChangePrimussExamAncodeParams struct {
-	SemesterID string
-	Program    string
-	Ancode     int
-	Ancode_2   int
-}
-
-// Renumbering a Primuss exam. The counter and both sides of every conflict follow
-// by ON UPDATE CASCADE, so this single statement replaces what used to be three
-// writes plus a $rename over field names.
-func (q *Queries) ChangePrimussExamAncode(ctx context.Context, arg ChangePrimussExamAncodeParams) (PrimussExam, error) {
-	row := q.db.QueryRow(ctx, changePrimussExamAncode,
-		arg.SemesterID,
-		arg.Program,
-		arg.Ancode,
-		arg.Ancode_2,
-	)
-	var i PrimussExam
-	err := row.Scan(
-		&i.SemesterID,
-		&i.Program,
-		&i.Ancode,
-		&i.Module,
-		&i.MainExamer,
-		&i.ExamType,
-		&i.Presence,
-		&i.Raw,
-	)
-	return i, err
-}
-
 const deletePrimussExamsForSemester = `-- name: DeletePrimussExamsForSemester :exec
 delete from primuss_exam where semester_id = $1
 `

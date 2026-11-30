@@ -76,7 +76,7 @@ func (q *Queries) DeleteSameSlotForAncode(ctx context.Context, arg DeleteSameSlo
 }
 
 const getExamConstraint = `-- name: GetExamConstraint :one
-select semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish, online, location, exclude_days, possible_days, fixed_day, fixed_time from exam_constraint
+select semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish, online, location, exclude_days, possible_days, fixed_day, fixed_time, plan_without_regs, same_time_and_room_as from exam_constraint
 where semester_id = $1 and ancode = $2
 `
 
@@ -100,6 +100,8 @@ func (q *Queries) GetExamConstraint(ctx context.Context, arg GetExamConstraintPa
 		&i.PossibleDays,
 		&i.FixedDay,
 		&i.FixedTime,
+		&i.PlanWithoutRegs,
+		&i.SameTimeAndRoomAs,
 	)
 	return i, err
 }
@@ -232,7 +234,7 @@ func (q *Queries) ListAllowedRoomsForAncode(ctx context.Context, arg ListAllowed
 
 const listExamConstraints = `-- name: ListExamConstraints :many
 
-select semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish, online, location, exclude_days, possible_days, fixed_day, fixed_time from exam_constraint
+select semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish, online, location, exclude_days, possible_days, fixed_day, fixed_time, plan_without_regs, same_time_and_room_as from exam_constraint
 where semester_id = $1
 order by ancode
 `
@@ -264,6 +266,8 @@ func (q *Queries) ListExamConstraints(ctx context.Context, semesterID string) ([
 			&i.PossibleDays,
 			&i.FixedDay,
 			&i.FixedTime,
+			&i.PlanWithoutRegs,
+			&i.SameTimeAndRoomAs,
 		); err != nil {
 			return nil, err
 		}
@@ -387,8 +391,9 @@ func (q *Queries) ListSameSlotPairs(ctx context.Context, semesterID string) ([]L
 const upsertExamConstraint = `-- name: UpsertExamConstraint :exec
 insert into exam_constraint (
     semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish,
-    online, location, exclude_days, possible_days, fixed_day, fixed_time
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    online, location, exclude_days, possible_days, fixed_day, fixed_time,
+    plan_without_regs, same_time_and_room_as
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 on conflict (semester_id, ancode) do update set
     not_planned_by_me    = excluded.not_planned_by_me,
     not_planned_by_me_fk = excluded.not_planned_by_me_fk,
@@ -398,21 +403,25 @@ on conflict (semester_id, ancode) do update set
     exclude_days         = excluded.exclude_days,
     possible_days        = excluded.possible_days,
     fixed_day            = excluded.fixed_day,
-    fixed_time           = excluded.fixed_time
+    fixed_time           = excluded.fixed_time,
+    plan_without_regs    = excluded.plan_without_regs,
+    same_time_and_room_as = excluded.same_time_and_room_as
 `
 
 type UpsertExamConstraintParams struct {
-	SemesterID       string
-	Ancode           int
-	NotPlannedByMe   bool
-	NotPlannedByMeFk *string
-	DoNotPublish     bool
-	Online           bool
-	Location         *string
-	ExcludeDays      []time.Time
-	PossibleDays     []time.Time
-	FixedDay         *time.Time
-	FixedTime        *time.Time
+	SemesterID        string
+	Ancode            int
+	NotPlannedByMe    bool
+	NotPlannedByMeFk  *string
+	DoNotPublish      bool
+	Online            bool
+	Location          *string
+	ExcludeDays       []time.Time
+	PossibleDays      []time.Time
+	FixedDay          *time.Time
+	FixedTime         *time.Time
+	PlanWithoutRegs   bool
+	SameTimeAndRoomAs *int
 }
 
 func (q *Queries) UpsertExamConstraint(ctx context.Context, arg UpsertExamConstraintParams) error {
@@ -428,6 +437,8 @@ func (q *Queries) UpsertExamConstraint(ctx context.Context, arg UpsertExamConstr
 		arg.PossibleDays,
 		arg.FixedDay,
 		arg.FixedTime,
+		arg.PlanWithoutRegs,
+		arg.SameTimeAndRoomAs,
 	)
 	return err
 }

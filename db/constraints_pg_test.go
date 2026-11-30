@@ -301,3 +301,39 @@ func TestRmConstraints(t *testing.T) {
 		t.Errorf("RmConstraints on nothing: %v, ok=%v", err, ok)
 	}
 }
+
+// TestFollowerConstraintRoundTripAndOnDelete: planWithoutRegs and sameTimeAndRoomAs
+// survive a write and a read, an exam cannot follow itself, and deleting the followed
+// exam clears only the link -- the follower keeps its constraint row.
+func TestFollowerConstraintRoundTripAndOnDelete(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	seedExamFixtures(t, pg, 1, 2)
+
+	if _, err := pg.AddConstraints(ctx, 2, &model.Constraints{
+		Ancode: 2, PlanWithoutRegs: true, SameTimeAndRoomAs: intp(1),
+	}); err != nil {
+		t.Fatalf("AddConstraints: %v", err)
+	}
+	got, err := pg.GetConstraintsForAncode(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.PlanWithoutRegs || got.SameTimeAndRoomAs == nil || *got.SameTimeAndRoomAs != 1 {
+		t.Errorf("read back %+v, want planWithoutRegs and sameTimeAndRoomAs 1", got)
+	}
+
+	if _, err := pg.AddConstraints(ctx, 1, &model.Constraints{Ancode: 1, SameTimeAndRoomAs: intp(1)}); err == nil {
+		t.Error("an exam following itself was accepted")
+	}
+
+	exec(t, pg, `delete from exam where semester_id='2026-WS' and ancode=1`)
+	got, err = pg.GetConstraintsForAncode(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.SameTimeAndRoomAs != nil || !got.PlanWithoutRegs {
+		t.Errorf("after deleting the followed exam: %+v, want the row without the link", got)
+	}
+}

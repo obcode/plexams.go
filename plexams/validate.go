@@ -563,6 +563,9 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 	}
 
 	examNames := p.newExamNamer(ctx, nil)
+	if err := p.validateFollowers(ctx, v, constraintsMap, examNames); err != nil {
+		return nil, err
+	}
 	for _, constraint := range constraints {
 		v.step("prüfe die Vorgaben von Ancode %d", constraint.Ancode)
 		slot, err := p.SlotForAncode(ctx, constraint.Ancode)

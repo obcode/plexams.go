@@ -98,6 +98,8 @@ type examPlanBuildInfo struct {
 	// unplaceable sentinel) to why. Exams unplaced only because no candidate slot stayed free
 	// are not in here — the caller reports those with a capacity/conflict fallback.
 	unplaceableReason map[int]string
+	// noRegsSkipped: our own exams left out because they have no registrations.
+	noRegsSkipped []int
 }
 
 // buildExamPlanProblem assembles the exam-schedule optimization problem from the
@@ -207,10 +209,17 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		exahm := c != nil && c.RoomConstraints != nil && c.RoomConstraints.Exahm
 		seb := c != nil && c.RoomConstraints != nil && c.RoomConstraints.Seb
 		foreign := (c != nil && c.NotPlannedByMe) || (pe != nil && pe.External) || e.Ancode >= externalAncodeBase
+		// A follower is never scheduled itself; it takes over its host's time after the
+		// plan is written (syncFollowerPlanEntries). It has no students of its own, so it
+		// is no obstacle either.
+		if _, ok := followedHost(c); ok {
+			continue
+		}
 		// no registrations → no exam: our own 0-registration exams are not planned
-		// (dynamic — reincluded automatically once registrations appear). Foreign exams
-		// keep 0 of our regs on purpose and stay as time obstacles.
-		if e.StudentRegsCount == 0 && !foreign {
+		// (dynamic — reincluded automatically once registrations appear), unless the
+		// planner asked for it (planWithoutRegs). Foreign exams keep 0 of our regs on
+		// purpose and stay as time obstacles.
+		if e.StudentRegsCount == 0 && !foreign && (c == nil || !c.PlanWithoutRegs) {
 			noRegsSkipped = append(noRegsSkipped, e.Ancode)
 			continue
 		}
@@ -837,7 +846,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	prob.SetTimeWindow(timeSpec.mode, timeSpec.earliestMin, timeSpec.latestMin)
 	prob.SetHardSeparations(hardSep)
 	prob.SetOverrunTargets(overrun)
-	return prob, &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason}, nil
+	return prob, &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason, noRegsSkipped: noRegsSkipped}, nil
 }
 
 // GenerateExamSchedule builds and solves the exam schedule, streaming progress to the
@@ -890,6 +899,10 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 	// EXaHM/SEB exams with an NTA are placed on their base exam duration (the NTA is not
 	// gated against the Anny booking window — see buildExamPlanProblem). Remind the operator
 	// to book a separate NTA room for them during room planning.
+	if len(buildInfo.noRegsSkipped) > 0 {
+		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) ohne Anmeldungen werden nicht eingeplant (Vorgabe „trotz 0 Anmeldungen planen“ oder „gleicher Termin und Raum wie“ setzen, falls sie doch stattfinden): %s",
+			len(buildInfo.noRegsSkipped), p.newExamNamer(ctx, nil).list(buildInfo.noRegsSkipped)))
+	}
 	if len(buildInfo.exahmNtaAncodes) > 0 {
 		reporter.Println(fmt.Sprintf("Hinweis: %d EXaHM/SEB-Prüfung(en) mit Nachteilsausgleich. Bei der Raumplanung einen eigenen Raum dafür buchen: %s",
 			len(buildInfo.exahmNtaAncodes), p.newExamNamer(ctx, nil).list(buildInfo.exahmNtaAncodes)))
@@ -1057,6 +1070,7 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		}
 	}
 	result.Written = true
+	p.syncFollowers(ctx)
 	p.markCondition(ctx, doneCond)
 	reporter.StopProgress(fmt.Sprintf("gespeichert: %d Prüfungen haben jetzt einen Termin", result.Placed))
 	return result, nil
@@ -1114,6 +1128,7 @@ func (p *Plexams) FixExamRoomsPhase(ctx context.Context) (int, error) {
 		}
 		n++
 	}
+	p.syncFollowers(ctx)
 	p.markCondition(ctx, condExahmSebFixed)
 	return n, nil
 }
@@ -1154,6 +1169,7 @@ func (p *Plexams) ResetExamSchedule(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	p.syncFollowers(ctx)
 	p.unmarkCondition(ctx, condExamScheduleGenerated)
 	return n, nil
 }
@@ -1164,6 +1180,7 @@ func (p *Plexams) UnfixExamRoomsPhase(ctx context.Context) error {
 	if err := p.dbClient.ClearAllPhaseFixed(ctx); err != nil {
 		return err
 	}
+	p.syncFollowers(ctx)
 	p.unmarkCondition(ctx, condExahmSebFixed)
 	return nil
 }

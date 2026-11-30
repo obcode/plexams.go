@@ -108,6 +108,9 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 			if c != nil && c.NotPlannedByMe {
 				continue
 			}
+			if _, ok := followedHost(c); ok {
+				continue // takes over its host's rooms after solving (withFollowerRooms)
+			}
 			normalRegs, ntasNormal, ntasAlone := roomcalc.ExamRegsAndNTAs(exam)
 			extra := 0
 			if c != nil && c.RoomConstraints != nil && c.RoomConstraints.AdditionalSeats != nil {
@@ -368,6 +371,11 @@ func (p *Plexams) GenerateRoomPlan(ctx context.Context, dryRun bool, seed int64,
 	}
 
 	plannedRooms := p.assignmentsToPlannedRooms(assignments, roomInfoMap(prob), prePlannedSet(ctx, p))
+	plannedRooms, err = p.withFollowerRooms(ctx, plannedRooms)
+	if err != nil {
+		reporter.StopProgressFail("Die Räume der angehängten Prüfungen konnten nicht übernommen werden.")
+		return result, wrapGerman(err, "Die Räume der angehängten Prüfungen konnten nicht übernommen werden")
+	}
 	if err := p.dbClient.ReplacePlannedRooms(ctx, plannedRooms); err != nil {
 		reporter.StopProgressFail("Der Raumplan konnte nicht gespeichert werden.")
 		return result, wrapGerman(err, "Der Raumplan konnte nicht gespeichert werden")

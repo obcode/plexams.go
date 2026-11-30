@@ -17,8 +17,9 @@ where semester_id = $1 and ancode = $2;
 -- name: UpsertExamConstraint :exec
 insert into exam_constraint (
     semester_id, ancode, not_planned_by_me, not_planned_by_me_fk, do_not_publish,
-    online, location, exclude_days, possible_days, fixed_day, fixed_time
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    online, location, exclude_days, possible_days, fixed_day, fixed_time,
+    plan_without_regs, same_time_and_room_as
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 on conflict (semester_id, ancode) do update set
     not_planned_by_me    = excluded.not_planned_by_me,
     not_planned_by_me_fk = excluded.not_planned_by_me_fk,
@@ -28,7 +29,9 @@ on conflict (semester_id, ancode) do update set
     exclude_days         = excluded.exclude_days,
     possible_days        = excluded.possible_days,
     fixed_day            = excluded.fixed_day,
-    fixed_time           = excluded.fixed_time;
+    fixed_time           = excluded.fixed_time,
+    plan_without_regs    = excluded.plan_without_regs,
+    same_time_and_room_as = excluded.same_time_and_room_as;
 
 -- name: DeleteExamConstraint :execrows
 delete from exam_constraint where semester_id = $1 and ancode = $2;

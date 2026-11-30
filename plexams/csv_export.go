@@ -52,9 +52,12 @@ func newCSVImportResult(name string) *CSVImportResult {
 // csvDataset defines one human-readable dataset: its columns, how to build the rows,
 // and how to apply an uploaded file.
 type csvDataset struct {
-	Title      string
-	File       string
-	Header     []string
+	Title  string
+	File   string
+	Header []string
+	// MinColumns, when set, lets an upload stop after that many columns: files written
+	// before trailing columns were added still import (the missing cells read as empty).
+	MinColumns int
 	exportRows func(ctx context.Context) ([][]string, error)
 	importRows func(ctx context.Context, rows [][]string) (*CSVImportResult, error)
 }
@@ -287,6 +290,12 @@ func encodeCSV(header []string, rows [][]string) ([]byte, error) {
 // dataset (guarding against a file uploaded to the wrong dataset) and returns the data
 // rows (without the header).
 func decodeCSV(data []byte, expectedHeader []string) ([][]string, error) {
+	return decodeCSVMin(data, expectedHeader, len(expectedHeader))
+}
+
+// decodeCSVMin is decodeCSV for a dataset whose newest columns are optional: the header
+// may be any prefix of expectedHeader that has at least minColumns columns.
+func decodeCSVMin(data []byte, expectedHeader []string, minColumns int) ([][]string, error) {
 	data = bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF"))
 	r := csv.NewReader(bytes.NewReader(data))
 	r.FieldsPerRecord = -1 // tolerate short rows; we index defensively
@@ -298,18 +307,18 @@ func decodeCSV(data []byte, expectedHeader []string) ([][]string, error) {
 	if len(records) == 0 {
 		return nil, fmt.Errorf("empty CSV (no header)")
 	}
-	if !headerMatches(records[0], expectedHeader) {
+	if !headerMatches(records[0], expectedHeader, minColumns) {
 		return nil, fmt.Errorf("unexpected columns %v, expected %v — is this the right dataset?",
 			records[0], expectedHeader)
 	}
 	return records[1:], nil
 }
 
-func headerMatches(got, want []string) bool {
-	if len(got) != len(want) {
+func headerMatches(got, want []string, minColumns int) bool {
+	if len(got) > len(want) || len(got) < minColumns {
 		return false
 	}
-	for i := range want {
+	for i := range got {
 		if !strings.EqualFold(strings.TrimSpace(got[i]), want[i]) {
 			return false
 		}
@@ -342,11 +351,14 @@ func (p *Plexams) csvConstraints() csvDataset {
 		"excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot",
 		"allowedRooms", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL",
 		"maxStudents", "additionalSeats", "comments",
+		"planWithoutRegs", "sameTimeAndRoomAs",
 	}
 	return csvDataset{
 		Title:  "Constraints (inkl. notPlannedByMe)",
 		File:   "constraints.csv",
 		Header: header,
+		// planWithoutRegs and sameTimeAndRoomAs came later (2026-11)
+		MinColumns: len(header) - 2,
 		exportRows: func(ctx context.Context) ([][]string, error) {
 			cs, err := p.dbClient.GetConstraints(ctx)
 			if err != nil {
@@ -370,6 +382,7 @@ func (p *Plexams) csvConstraints() csvDataset {
 					dates2s(c.ExcludeDays), dates2s(c.PossibleDays), datePtr2s(c.FixedDay), dateTimePtr2s(c.FixedTime),
 					ints2s(c.SameSlot),
 					allowed, socket, lab, exahm, seb, kdp, maxStud, addSeats, comments,
+					b2s(c.PlanWithoutRegs), intPtr2s(c.SameTimeAndRoomAs),
 				})
 			}
 			return rows, nil
@@ -389,7 +402,8 @@ func (p *Plexams) csvConstraints() csvDataset {
 				sameSlot, err5 := s2ints(cell(row, 10))
 				maxStud, err6 := s2intPtr(cell(row, 17))
 				addSeats, err7 := s2intPtr(cell(row, 18))
-				if err := firstErr(err1, err2, err3, err4, err5, err6, err7); err != nil {
+				follows, err8 := s2intPtr(cell(row, 21)) // missing in files written before the column existed
+				if err := firstErr(err1, err2, err3, err4, err5, err6, err7, err8); err != nil {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("Zeile %d (ancode %d): %v", i+2, ancode, err))
 					continue
 				}
@@ -419,6 +433,8 @@ func (p *Plexams) csvConstraints() csvDataset {
 					FixedTime:          fixedTime,
 					SameSlot:           sameSlot,
 					RoomConstraints:    rc,
+					PlanWithoutRegs:    s2b(cell(row, 20)),
+					SameTimeAndRoomAs:  follows,
 				}
 				if _, err := p.dbClient.AddConstraints(ctx, ancode, c); err != nil {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("Zeile %d (ancode %d): %v", i+2, ancode, err))
@@ -1042,7 +1058,11 @@ func (p *Plexams) ImportDatasetCSV(ctx context.Context, name string, data []byte
 	if !ok {
 		return nil, apierr.Newf(apierr.CodeNotFound, "Einen Datensatz „%s“ gibt es nicht.", name)
 	}
-	rows, err := decodeCSV(data, ds.Header)
+	minColumns := ds.MinColumns
+	if minColumns == 0 {
+		minColumns = len(ds.Header)
+	}
+	rows, err := decodeCSVMin(data, ds.Header, minColumns)
 	if err != nil {
 		return nil, err
 	}

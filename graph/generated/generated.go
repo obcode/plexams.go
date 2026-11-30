@@ -236,9 +236,11 @@ type ComplexityRoot struct {
 		NotPlannedByMe     func(childComplexity int) int
 		NotPlannedByMeInFk func(childComplexity int) int
 		Online             func(childComplexity int) int
+		PlanWithoutRegs    func(childComplexity int) int
 		PossibleDays       func(childComplexity int) int
 		RoomConstraints    func(childComplexity int) int
 		SameSlot           func(childComplexity int) int
+		SameTimeAndRoomAs  func(childComplexity int) int
 	}
 
 	CountBucket struct {
@@ -3259,6 +3261,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Constraints.Online(childComplexity), true
+	case "Constraints.planWithoutRegs":
+		if e.ComplexityRoot.Constraints.PlanWithoutRegs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Constraints.PlanWithoutRegs(childComplexity), true
 	case "Constraints.possibleDays":
 		if e.ComplexityRoot.Constraints.PossibleDays == nil {
 			break
@@ -3277,6 +3285,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Constraints.SameSlot(childComplexity), true
+	case "Constraints.sameTimeAndRoomAs":
+		if e.ComplexityRoot.Constraints.SameTimeAndRoomAs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Constraints.SameTimeAndRoomAs(childComplexity), true
 
 	case "CountBucket.examCount":
 		if e.ComplexityRoot.CountBucket.ExamCount == nil {
@@ -13052,6 +13066,14 @@ type Constraints {
   location: String
   "the faculty that plans this exam when notPlannedByMe (e.g. \"FK10\" for Pasing ZPA exams)."
   notPlannedByMeInFK: String
+  "plan this exam even though it has no registrations (the schedule generator skips such exams otherwise)."
+  planWithoutRegs: Boolean!
+  """
+  Ancode of the exam this exam follows: it is never scheduled by itself, its time and its
+  rooms (without students) are copied from that exam. For a second ZPA exam that has no
+  registrations and is written together with another one.
+  """
+  sameTimeAndRoomAs: Int
   roomConstraints: RoomConstraints
 }
 
@@ -13092,6 +13114,10 @@ input ConstraintsInput {
   location: String
   "the faculty that plans this exam when notPlannedByMe (e.g. \"FK10\")."
   notPlannedByMeInFK: String
+  "plan this exam even though it has no registrations."
+  planWithoutRegs: Boolean
+  "ancode of the exam whose time and rooms this exam takes over."
+  sameTimeAndRoomAs: Int
   placesWithSocket: Boolean
   lab: Boolean
   exahm: Boolean
@@ -16982,6 +17008,10 @@ func (ec *executionContext) childFields_Constraints(ctx context.Context, field g
 		return ec.fieldContext_Constraints_location(ctx, field)
 	case "notPlannedByMeInFK":
 		return ec.fieldContext_Constraints_notPlannedByMeInFK(ctx, field)
+	case "planWithoutRegs":
+		return ec.fieldContext_Constraints_planWithoutRegs(ctx, field)
+	case "sameTimeAndRoomAs":
+		return ec.fieldContext_Constraints_sameTimeAndRoomAs(ctx, field)
 	case "roomConstraints":
 		return ec.fieldContext_Constraints_roomConstraints(ctx, field)
 	}
@@ -27190,6 +27220,52 @@ func (ec *executionContext) _Constraints_notPlannedByMeInFK(ctx context.Context,
 }
 func (ec *executionContext) fieldContext_Constraints_notPlannedByMeInFK(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Constraints", field, false, false, "String")
+}
+
+func (ec *executionContext) _Constraints_planWithoutRegs(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Constraints_planWithoutRegs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PlanWithoutRegs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Constraints_planWithoutRegs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Constraints_sameTimeAndRoomAs(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Constraints_sameTimeAndRoomAs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SameTimeAndRoomAs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Constraints_sameTimeAndRoomAs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Int")
 }
 
 func (ec *executionContext) _Constraints_roomConstraints(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
@@ -65785,7 +65861,7 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
+	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "planWithoutRegs", "sameTimeAndRoomAs", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -65869,6 +65945,20 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 				return it, err
 			}
 			it.NotPlannedByMeInFk = data
+		case "planWithoutRegs":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("planWithoutRegs"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PlanWithoutRegs = data
+		case "sameTimeAndRoomAs":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sameTimeAndRoomAs"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SameTimeAndRoomAs = data
 		case "placesWithSocket":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("placesWithSocket"))
 			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
@@ -68731,6 +68821,16 @@ func (ec *executionContext) _Constraints(ctx context.Context, sel ast.SelectionS
 			}
 		case "notPlannedByMeInFK":
 			out.Values[i] = ec._Constraints_notPlannedByMeInFK(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "planWithoutRegs":
+			out.Values[i] = ec._Constraints_planWithoutRegs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sameTimeAndRoomAs":
+			out.Values[i] = ec._Constraints_sameTimeAndRoomAs(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

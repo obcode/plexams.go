@@ -157,6 +157,15 @@ func (p *Plexams) AddConstraints(ctx context.Context, ancode int, constraintsInp
 				constraints.RoomConstraints.Comments = constraintsInput.Comments
 			}
 		}
+		if constraintsInput.PlanWithoutRegs != nil && *constraintsInput.PlanWithoutRegs {
+			constraints.PlanWithoutRegs = true
+		}
+		if constraintsInput.SameTimeAndRoomAs != nil && *constraintsInput.SameTimeAndRoomAs > 0 {
+			if err := p.checkFollowerConstraint(ctx, ancode, *constraintsInput.SameTimeAndRoomAs); err != nil {
+				return nil, err
+			}
+			constraints.SameTimeAndRoomAs = constraintsInput.SameTimeAndRoomAs
+		}
 		constraints.FixedDay = constraintsInput.FixedDay
 		constraints.FixedTime = constraintsInput.FixedTime
 		constraints.ExcludeDays = constraintsInput.ExcludeDays
@@ -202,7 +211,14 @@ func (p *Plexams) AddConstraints(ctx context.Context, ancode int, constraintsInp
 		}
 	}
 
-	return p.dbClient.AddConstraints(ctx, ancode, constraints)
+	saved, err := p.dbClient.AddConstraints(ctx, ancode, constraints)
+	if err != nil {
+		return nil, err
+	}
+	// sameTimeAndRoomAs set or cleared: the follower takes over its host's time now,
+	// not only at the next generation. An exam no longer following keeps its time.
+	p.syncFollowers(ctx)
+	return saved, nil
 }
 
 func (p *Plexams) addAncodeToSameSlotConstraints(ctx context.Context, ancode int, ancodesToAdd []int) (*model.Constraints, error) {

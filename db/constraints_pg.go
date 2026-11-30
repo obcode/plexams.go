@@ -52,6 +52,8 @@ func constraintsFromRow(row sqlc.ExamConstraint) *model.Constraints {
 		Online:             row.Online,
 		Location:           row.Location,
 		NotPlannedByMeInFk: row.NotPlannedByMeFk,
+		PlanWithoutRegs:    row.PlanWithoutRegs,
+		SameTimeAndRoomAs:  row.SameTimeAndRoomAs,
 	}
 }
 
@@ -196,17 +198,19 @@ func (db *PG) GetConstraints(ctx context.Context) ([]*model.Constraints, error) 
 func (db *PG) AddConstraints(ctx context.Context, ancode int, constraints *model.Constraints) (*model.Constraints, error) {
 	err := db.InTransaction(ctx, func(ctx context.Context) error {
 		if err := db.q(ctx).UpsertExamConstraint(ctx, sqlc.UpsertExamConstraintParams{
-			SemesterID:       db.semesterID,
-			Ancode:           ancode,
-			NotPlannedByMe:   constraints.NotPlannedByMe,
-			NotPlannedByMeFk: constraints.NotPlannedByMeInFk,
-			DoNotPublish:     constraints.DoNotPublish,
-			Online:           constraints.Online,
-			Location:         constraints.Location,
-			ExcludeDays:      timeValues(constraints.ExcludeDays),
-			PossibleDays:     timeValues(constraints.PossibleDays),
-			FixedDay:         constraints.FixedDay,
-			FixedTime:        constraints.FixedTime,
+			SemesterID:        db.semesterID,
+			Ancode:            ancode,
+			NotPlannedByMe:    constraints.NotPlannedByMe,
+			NotPlannedByMeFk:  constraints.NotPlannedByMeInFk,
+			DoNotPublish:      constraints.DoNotPublish,
+			Online:            constraints.Online,
+			Location:          constraints.Location,
+			ExcludeDays:       timeValues(constraints.ExcludeDays),
+			PossibleDays:      timeValues(constraints.PossibleDays),
+			FixedDay:          constraints.FixedDay,
+			FixedTime:         constraints.FixedTime,
+			PlanWithoutRegs:   constraints.PlanWithoutRegs,
+			SameTimeAndRoomAs: constraints.SameTimeAndRoomAs,
 		}); err != nil {
 			return err
 		}

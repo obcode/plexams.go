@@ -175,6 +175,7 @@ func (p *Plexams) SetPreplanExamFixed(ctx context.Context, id int, fixed bool) (
 					Msg("cannot remove pre-planned slot on un-fix")
 			}
 		}
+		p.syncFollowers(ctx)
 	}
 
 	return preplanExam, nil

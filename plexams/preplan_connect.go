@@ -63,6 +63,7 @@ func (p *Plexams) ConnectPreplanExamToAncode(ctx context.Context, id, ancode int
 			return nil, wrapGerman(err, "Ancode %d ließ sich nicht fest auf %s setzen",
 				ancode, slotLabelDE(*preExam.PlannedStarttime))
 		}
+		p.syncFollowers(ctx)
 	}
 
 	return preExam, nil
@@ -100,6 +101,7 @@ func (p *Plexams) DisconnectPreplanExam(ctx context.Context, id int) (*model.Pre
 			if err := p.dbClient.RemovePlanEntry(ctx, *freedAncode); err != nil {
 				log.Error().Err(err).Int("ancode", *freedAncode).Msg("cannot remove pre-planned slot on disconnect")
 			}
+			p.syncFollowers(ctx)
 		}
 	}
 	return preExam, nil

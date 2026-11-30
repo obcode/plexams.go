@@ -32,6 +32,9 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 		log.Error().Err(err).Int("ancode", ancode).Msg("exam does not exist or does not need to be planned")
 		return false, apierr.Newf(apierr.CodeNotFound, "Ancode %d ist keine aufbereitete Prüfung und lässt sich deshalb nicht einplanen. Unter „Aufbereitete Prüfungen“ neu generieren; fehlt sie dann noch, unter „Prüfungen auswählen & Vorgaben“ prüfen, ob sie geplant werden soll.", ancode)
 	}
+	if err := p.refuseFollower(ctx, ancode); err != nil {
+		return false, err
+	}
 	// A lock survives a move by hand: it says "the generator keeps this exam where
 	// the planner put it", and moving it is exactly that. The generator never calls
 	// this for a locked exam, so its runs are unaffected.
@@ -41,11 +44,15 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 	} else if existing != nil {
 		locked = existing.Locked
 	}
-	return p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{
+	ok, err := p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{
 		Starttime: &starttime,
 		Ancode:    ancode,
 		Locked:    locked,
 	})
+	if err == nil {
+		p.syncFollowers(ctx)
+	}
+	return ok, err
 }
 
 // SetExamLocked locks or unlocks the time of a planned exam: "Terminplan generieren"
@@ -58,10 +65,18 @@ func (p *Plexams) SetExamLocked(ctx context.Context, ancode int, locked bool) (*
 	if entry == nil || entry.Starttime == nil {
 		return nil, apierr.Newf(apierr.CodeNotFound, "Ancode %d hat noch keinen Termin. Erst im Prüfungsplan einen Termin setzen, dann fixieren.", ancode)
 	}
-	if locked {
-		return p.dbClient.LockExam(ctx, ancode)
+	if err := p.refuseFollower(ctx, ancode); err != nil {
+		return nil, err
 	}
-	return p.dbClient.UnlockExam(ctx, ancode)
+	if locked {
+		entry, err = p.dbClient.LockExam(ctx, ancode)
+	} else {
+		entry, err = p.dbClient.UnlockExam(ctx, ancode)
+	}
+	if err == nil {
+		p.syncFollowers(ctx)
+	}
+	return entry, err
 }
 
 func (p *Plexams) AddExamToSlottime(ctx context.Context, ancode int, slottime time.Time) (bool, error) {

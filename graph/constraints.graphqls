@@ -31,6 +31,14 @@ type Constraints {
   location: String
   "the faculty that plans this exam when notPlannedByMe (e.g. \"FK10\" for Pasing ZPA exams)."
   notPlannedByMeInFK: String
+  "plan this exam even though it has no registrations (the schedule generator skips such exams otherwise)."
+  planWithoutRegs: Boolean!
+  """
+  Ancode of the exam this exam follows: it is never scheduled by itself, its time and its
+  rooms (without students) are copied from that exam. For a second ZPA exam that has no
+  registrations and is written together with another one.
+  """
+  sameTimeAndRoomAs: Int
   roomConstraints: RoomConstraints
 }
 
@@ -71,6 +79,10 @@ input ConstraintsInput {
   location: String
   "the faculty that plans this exam when notPlannedByMe (e.g. \"FK10\")."
   notPlannedByMeInFK: String
+  "plan this exam even though it has no registrations."
+  planWithoutRegs: Boolean
+  "ancode of the exam whose time and rooms this exam takes over."
+  sameTimeAndRoomAs: Int
   placesWithSocket: Boolean
   lab: Boolean
   exahm: Boolean

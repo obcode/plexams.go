@@ -91,7 +91,7 @@ func (p *Plexams) AssignInvigilations(ctx context.Context, dryRun bool, opts inv
 		// A fixed non-self position comes from the pre-planning.
 		_, prePlanned := problem.Fixed[posIdx]
 		start := pos.Start
-		toSave = append(toSave, model.Invigilation{
+		toSave = append(toSave, &model.Invigilation{
 			// Starttime is the source of truth; day/slot are derived on read.
 			Starttime: &start,
 			RoomName:  roomName,

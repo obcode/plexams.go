@@ -9,6 +9,7 @@ import (
 
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/plexams/apierr"
 	"github.com/rs/zerolog/log"
 )
 
@@ -187,6 +188,9 @@ func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, u
 					Msg("cannot get reserve invigilator for slot")
 				return nil, err
 			}
+			if invigilator == nil {
+				return nil, apierr.Newf(apierr.CodeInvalidInput, "Für %s ist keine Reserveaufsicht geplant. Erst die Aufsichtenplanung vervollständigen, dann mit Aufsichten übertragen.", slotLabelDE(start))
+			}
 			reserveInvigilatorID = invigilator.ID
 		}
 
@@ -210,6 +214,9 @@ func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, u
 								log.Error().Err(err).Int("ancode", exam.Ancode).Str("room", roomForAncode.RoomName).
 									Msg("cannot get invigilator for room")
 								return nil, err
+							}
+							if invigilator == nil {
+								return nil, apierr.Newf(apierr.CodeInvalidInput, "Für Raum %s am %s (Ancode %d) ist keine Aufsicht geplant. Erst die Aufsichten neu generieren oder ergänzen, dann mit Aufsichten übertragen.", roomForAncode.RoomName, slotLabelDE(start), exam.Ancode)
 							}
 							invigilatorID = invigilator.ID
 						}

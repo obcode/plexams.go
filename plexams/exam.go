@@ -206,6 +206,7 @@ OUTER:
 	}
 
 	return &model.ConnectedExam{
+		AddedPrograms:     []string{},
 		ZpaExam:           zpaExam,
 		PrimussExams:      primussExams,
 		OtherPrimussExams: otherPrimussExams,
@@ -343,6 +344,7 @@ func computeConnectedExternalExam(externalExam *model.ZPAExam, idx *primussExamI
 	}
 
 	return &model.ConnectedExam{
+		AddedPrograms:     []string{},
 		ZpaExam:           externalExam,
 		PrimussExams:      primussExams,
 		OtherPrimussExams: nil,
@@ -402,9 +404,16 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 		return nil, err
 	}
 
+	added, err := p.dbClient.GetAddedAncodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	exams := make([]*model.ConnectedExam, 0, len(zpaExams))
 	for _, zpaExam := range zpaExams {
-		exams = append(exams, p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed))
+		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
+		exam.AddedPrograms = programsOf(added[zpaExam.AnCode])
+		exams = append(exams, exam)
 	}
 
 	externalExams, err := p.dbClient.ExternalExams(ctx)
@@ -417,6 +426,17 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 	sort.Slice(exams, func(i, j int) bool { return exams[i].ZpaExam.AnCode < exams[j].ZpaExam.AnCode })
 
 	return exams, nil
+}
+
+// programsOf returns the sorted programs of manually added Primuss mappings; never
+// nil, as the GraphQL field is non-null.
+func programsOf(added []model.ZPAPrimussAncodes) []string {
+	programs := make([]string, 0, len(added))
+	for _, a := range added {
+		programs = append(programs, a.Program)
+	}
+	sort.Strings(programs)
+	return programs
 }
 
 // GetConnectedExam computes a single connected exam on the fly.
@@ -443,7 +463,13 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 			log.Error().Err(err).Int("ancode", ancode).Msg("cannot get zpa exam")
 			return nil, err
 		}
-		return p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed), nil
+		added, err := p.dbClient.GetAddedAncodesForAncode(ctx, ancode)
+		if err != nil {
+			return nil, err
+		}
+		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
+		exam.AddedPrograms = programsOf(added)
+		return exam, nil
 	}
 
 	externalExam, err := p.dbClient.ExternalExam(ctx, ancode)

@@ -205,6 +205,7 @@ type ComplexityRoot struct {
 	}
 
 	ConnectedExam struct {
+		AddedPrograms     func(childComplexity int) int
 		OtherPrimussExams func(childComplexity int) int
 		PrimussExams      func(childComplexity int) int
 		Warnings          func(childComplexity int) int
@@ -3124,6 +3125,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ConflictsPerProgramAncode.Program(childComplexity), true
 
+	case "ConnectedExam.addedPrograms":
+		if e.ComplexityRoot.ConnectedExam.AddedPrograms == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConnectedExam.AddedPrograms(childComplexity), true
 	case "ConnectedExam.otherPrimussExams":
 		if e.ComplexityRoot.ConnectedExam.OtherPrimussExams == nil {
 			break
@@ -13351,6 +13358,12 @@ type ConnectedExam {
   otherPrimussExams: [PrimussExam!]!
   "Findings from connecting ZPA and Primuss data, graded by level."
   warnings: [ConnectedExamWarning!]!
+  """
+  Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
+  removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
+  removed, only overridden per program by adding another one.
+  """
+  addedPrograms: [String!]!
 }
 
 "A finding from connecting a ZPA exam to its Primuss registrations."
@@ -16932,6 +16945,8 @@ func (ec *executionContext) childFields_ConnectedExam(ctx context.Context, field
 		return ec.fieldContext_ConnectedExam_otherPrimussExams(ctx, field)
 	case "warnings":
 		return ec.fieldContext_ConnectedExam_warnings(ctx, field)
+	case "addedPrograms":
+		return ec.fieldContext_ConnectedExam_addedPrograms(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ConnectedExam", field.Name)
 }
@@ -26704,6 +26719,29 @@ func (ec *executionContext) fieldContext_ConnectedExam_warnings(_ context.Contex
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _ConnectedExam_addedPrograms(ctx context.Context, field graphql.CollectedField, obj *model.ConnectedExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConnectedExam_addedPrograms(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AddedPrograms, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ConnectedExam_addedPrograms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConnectedExam", field, false, false, "String")
 }
 
 func (ec *executionContext) _ConnectedExamWarning_level(ctx context.Context, field graphql.CollectedField, obj *model.ConnectedExamWarning) (ret graphql.Marshaler) {
@@ -68537,6 +68575,11 @@ func (ec *executionContext) _ConnectedExam(ctx context.Context, sel ast.Selectio
 			}
 		case "warnings":
 			out.Values[i] = ec._ConnectedExam_warnings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "addedPrograms":
+			out.Values[i] = ec._ConnectedExam_addedPrograms(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

@@ -173,6 +173,10 @@ type ConnectedExam struct {
 	OtherPrimussExams []*PrimussExam `json:"otherPrimussExams"`
 	// Findings from connecting ZPA and Primuss data, graded by level.
 	Warnings []*ConnectedExamWarning `json:"warnings"`
+	// Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
+	// removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
+	// removed, only overridden per program by adding another one.
+	AddedPrograms []string `json:"addedPrograms"`
 }
 
 // A finding from connecting a ZPA exam to its Primuss registrations.

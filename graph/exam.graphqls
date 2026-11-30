@@ -40,6 +40,12 @@ type ConnectedExam {
   otherPrimussExams: [PrimussExam!]!
   "Findings from connecting ZPA and Primuss data, graded by level."
   warnings: [ConnectedExamWarning!]!
+  """
+  Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
+  removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
+  removed, only overridden per program by adding another one.
+  """
+  addedPrograms: [String!]!
 }
 
 "A finding from connecting a ZPA exam to its Primuss registrations."

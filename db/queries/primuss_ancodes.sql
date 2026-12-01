@@ -6,7 +6,10 @@
 -- name: AddPrimussAncode :exec
 insert into exam_primuss_ancode (semester_id, ancode, program, primuss_ancode, source)
 values ($1, $2, $3, $4, 'added')
-on conflict (semester_id, ancode, program, primuss_ancode) do update set source = 'added';
+on conflict (semester_id, ancode, program, primuss_ancode) do update set source = 'added'
+-- an external exam's own mapping is its identity for the joint import: mapping it
+-- to the number it already has must not turn that row into a manual one
+where exam_primuss_ancode.source <> 'external';
 
 -- The other half of the Mongo ReplaceOne, whose filter was (ancode, program):
 -- setting a different Primuss ancode for the same program replaced the mapping

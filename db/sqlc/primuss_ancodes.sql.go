@@ -13,6 +13,7 @@ const addPrimussAncode = `-- name: AddPrimussAncode :exec
 insert into exam_primuss_ancode (semester_id, ancode, program, primuss_ancode, source)
 values ($1, $2, $3, $4, 'added')
 on conflict (semester_id, ancode, program, primuss_ancode) do update set source = 'added'
+where exam_primuss_ancode.source <> 'external'
 `
 
 type AddPrimussAncodeParams struct {
@@ -26,6 +27,9 @@ type AddPrimussAncodeParams struct {
 // its own collection holding ONLY the added ones, with a unique index on
 // (ancode, program); the ZPA-delivered mappings lived inside the zpaexams
 // document. Here both live in one table and are told apart by `source`.
+//
+// an external exam's own mapping is its identity for the joint import: mapping it
+// to the number it already has must not turn that row into a manual one
 func (q *Queries) AddPrimussAncode(ctx context.Context, arg AddPrimussAncodeParams) error {
 	_, err := q.db.Exec(ctx, addPrimussAncode,
 		arg.SemesterID,

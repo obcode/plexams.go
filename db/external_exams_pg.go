@@ -102,6 +102,26 @@ func (db *PG) SetExternalExamFaculty(ctx context.Context, ancode int, faculty st
 	return err
 }
 
+// UpdateExternalExamData overwrites module, examiner, exam type, duration and the
+// repeater flag of an external exam with corrected values from a joint re-import.
+// Returns whether anything changed.
+func (db *PG) UpdateExternalExamData(ctx context.Context, exam *model.ZPAExam) (bool, error) {
+	n, err := db.q(ctx).UpdateExternalExamData(ctx, sqlc.UpdateExternalExamDataParams{
+		SemesterID:     db.semesterID,
+		Ancode:         exam.AnCode,
+		Module:         exam.Module,
+		MainExamer:     exam.MainExamer,
+		ExamType:       exam.ExamType,
+		DurationMin:    exam.Duration,
+		IsRepeaterExam: exam.IsRepeaterExam,
+	})
+	if err != nil {
+		log.Error().Err(err).Int("ancode", exam.AnCode).Msg("cannot update external exam")
+		return false, err
+	}
+	return n > 0, nil
+}
+
 // ExternalExam returns one externally owned exam. Missing is an error, not
 // (nil, nil) -- the Mongo version handed the driver's not-found error through,
 // and plexams/joint.go reads it as "not added yet".

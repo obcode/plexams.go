@@ -96,7 +96,21 @@ func (p *Plexams) ImportJointExams(ctx context.Context, csvText string) (*model.
 				}
 				key := primussKey{exam.Program, exam.PrimussAncode}
 				validKeys[key] = true
-				if _, ok := existing[key]; ok {
+				if ancode, ok := existing[key]; ok {
+					// keep ancode and plan entry, but take over corrections from the
+					// CSV (e.g. a fixed examiner) -- before, a re-import left the
+					// generated exam with the data of its first import
+					changed, err := p.dbClient.UpdateExternalExamData(ctx, &model.ZPAExam{
+						AnCode: ancode, Module: exam.Module, MainExamer: exam.MainExamer,
+						ExamType: exam.ExamType, Duration: exam.Duration, IsRepeaterExam: exam.IsRepeaterExam,
+					})
+					if err != nil {
+						return err
+					}
+					if changed {
+						log.Info().Int("ancode", ancode).Str("program", exam.Program).
+							Int("primussAncode", exam.PrimussAncode).Msg("updated joint exam from re-import")
+					}
 					result.ExamsExisting++
 					continue
 				}

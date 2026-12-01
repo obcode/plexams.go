@@ -3,6 +3,7 @@ package plexams
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -327,9 +328,37 @@ func normalizeModule(s string) string {
 	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
 }
 
+// withAddedPrimussAncodes returns a copy of an external exam whose Primuss ancodes
+// are overridden per program by the manual mappings (source 'added'), exactly as
+// mergePrimussAncodes does for ZPA exams. The stored external mapping stays the
+// exam's identity for the joint import; only the connection follows the override.
+func withAddedPrimussAncodes(exam *model.ZPAExam, added []model.ZPAPrimussAncodes) *model.ZPAExam {
+	if len(added) == 0 {
+		return exam
+	}
+	byProgram := make(map[string]int, len(exam.PrimussAncodes)+len(added))
+	for _, pa := range append(slices.Clone(exam.PrimussAncodes), added...) {
+		byProgram[pa.Program] = pa.Ancode
+	}
+	programs := make([]string, 0, len(byProgram))
+	for program := range byProgram {
+		programs = append(programs, program)
+	}
+	sort.Strings(programs)
+	merged := make([]model.ZPAPrimussAncodes, 0, len(programs))
+	for _, program := range programs {
+		merged = append(merged, model.ZPAPrimussAncodes{Program: program, Ancode: byProgram[program]})
+	}
+	cp := *exam
+	cp.PrimussAncodes = merged
+	return &cp
+}
+
 // computeConnectedExternalExam connects one non-ZPA (locally created) exam to its
-// Primuss registrations using the preloaded index (pure, no DB access).
-func computeConnectedExternalExam(externalExam *model.ZPAExam, idx *primussExamIndex) *model.ConnectedExam {
+// Primuss registrations using the preloaded index (pure, no DB access). Manual
+// mappings (added) override the imported Primuss ancode per program.
+func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimussAncodes, idx *primussExamIndex) *model.ConnectedExam {
+	externalExam := withAddedPrimussAncodes(stored, added)
 	primussExams := make([]*model.PrimussExam, 0)
 	warnings := make([]*model.ConnectedExamWarning, 0)
 	for _, primuss := range externalExam.PrimussAncodes {
@@ -344,7 +373,7 @@ func computeConnectedExternalExam(externalExam *model.ZPAExam, idx *primussExamI
 	}
 
 	return &model.ConnectedExam{
-		AddedPrograms:     []string{},
+		AddedPrograms:     programsOf(added),
 		ZpaExam:           externalExam,
 		PrimussExams:      primussExams,
 		OtherPrimussExams: nil,
@@ -373,6 +402,13 @@ func (p *Plexams) claimedPrimussKeys(ctx context.Context) (map[primussKey]bool, 
 	}
 	add(zpaExams)
 	if external, err := p.dbClient.ExternalExams(ctx); err == nil {
+		added, err := p.dbClient.GetAddedAncodes(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i, e := range external {
+			external[i] = withAddedPrimussAncodes(e, added[e.AnCode])
+		}
 		add(external)
 	}
 	return claimed, nil
@@ -419,7 +455,7 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 	externalExams, err := p.dbClient.ExternalExams(ctx)
 	if err == nil {
 		for _, externalExam := range externalExams {
-			exams = append(exams, computeConnectedExternalExam(externalExam, idx))
+			exams = append(exams, computeConnectedExternalExam(externalExam, added[externalExam.AnCode], idx))
 		}
 	}
 
@@ -477,7 +513,11 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 		log.Error().Err(err).Int("ancode", ancode).Msg("cannot get non zpa exam")
 		return nil, err
 	}
-	return computeConnectedExternalExam(externalExam, idx), nil
+	added, err := p.dbClient.GetAddedAncodesForAncode(ctx, ancode)
+	if err != nil {
+		return nil, err
+	}
+	return computeConnectedExternalExam(externalExam, added, idx), nil
 }
 
 // AddPrimussAncode adds a Primuss ancode mapping to a ZPA exam and returns the

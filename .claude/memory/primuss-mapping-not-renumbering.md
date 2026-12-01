@@ -21,3 +21,15 @@ outside the import (manual add/remove of single regs excepted). ZPA mappings can
 be removed, only overridden; `ConnectedExam.addedPrograms` tells the GUI which
 programs carry a removable manual mapping (✕ vs. „aus ZPA“).
 [[studentreg-dual-ancodes]] [[mucdai-import-linking]]
+
+**External (joint) exams too (fixed 2026-12-01):** the manual mapping was stored for
+generated exams (ancode ≥ 90000) but ignored — `computeConnectedExternalExam` only
+read the `source='external'` row from the joint CSV. Now `withAddedPrimussAncodes`
+overrides it per program in `GetConnectedExam(s)` and `claimedPrimussKeys`. The
+`external` row stays the exam's identity for the joint import
+(`existingExternalByPrimuss`), so never merge `added` into `db.ExternalExams` itself:
+the re-import would then miss the key, delete the exam with its plan entry and create
+a new ancode. `AddPrimussAncode` no longer flips an `external` row to `added`.
+Same day: a joint re-import now updates module/examiner/type/duration of an existing
+generated exam (`UpdateExternalExamData`) instead of only counting it as existing.
+Anlass: DH (MUC.HEALTH) — the CSV's „Nr“ (101, 103, 104) is not the Primuss ancode (1–5).

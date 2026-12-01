@@ -116,6 +116,15 @@ insert into exam (
     $1, $2, 'external', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
 );
 
+-- The data a joint CSV re-import may correct on an existing external exam.
+-- Ancode, Primuss mapping, plan entry and faculty stay untouched.
+-- name: UpdateExternalExamData :execrows
+update exam set module = $3, main_examer = $4, exam_type = $5,
+    duration_min = $6, is_repeater_exam = $7
+where semester_id = $1 and ancode = $2 and source = 'external'
+  and (module, main_examer, exam_type, duration_min, is_repeater_exam)
+      is distinct from ($3, $4, $5, $6, $7);
+
 -- Only an external exam: deleting a ZPA one by hand is not what this method is
 -- for, and the ZPA import must never delete at all.
 -- name: DeleteExternalExam :exec

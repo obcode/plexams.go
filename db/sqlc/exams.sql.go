@@ -561,6 +561,42 @@ func (q *Queries) SetExternalExamFaculty(ctx context.Context, arg SetExternalExa
 	return err
 }
 
+const updateExternalExamData = `-- name: UpdateExternalExamData :execrows
+update exam set module = $3, main_examer = $4, exam_type = $5,
+    duration_min = $6, is_repeater_exam = $7
+where semester_id = $1 and ancode = $2 and source = 'external'
+  and (module, main_examer, exam_type, duration_min, is_repeater_exam)
+      is distinct from ($3, $4, $5, $6, $7)
+`
+
+type UpdateExternalExamDataParams struct {
+	SemesterID     string
+	Ancode         int
+	Module         string
+	MainExamer     string
+	ExamType       string
+	DurationMin    int
+	IsRepeaterExam bool
+}
+
+// The data a joint CSV re-import may correct on an existing external exam.
+// Ancode, Primuss mapping, plan entry and faculty stay untouched.
+func (q *Queries) UpdateExternalExamData(ctx context.Context, arg UpdateExternalExamDataParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateExternalExamData,
+		arg.SemesterID,
+		arg.Ancode,
+		arg.Module,
+		arg.MainExamer,
+		arg.ExamType,
+		arg.DurationMin,
+		arg.IsRepeaterExam,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertZPAExam = `-- name: UpsertZPAExam :exec
 insert into exam (
     semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id,

@@ -363,7 +363,7 @@ func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimus
 	warnings := make([]*model.ConnectedExamWarning, 0)
 	if isJointOrphan(stored) {
 		warnings = append(warnings, primussRefWarning("warning",
-			"Diese Prüfung gehört zu keiner Zeile aus dem Import des gemeinsamen Studiengangs mehr. Ein erneuter Import erkennt sie nicht wieder und legt die Prüfung womöglich ein zweites Mal an. Unten die passende Zeile auswählen und „Mit Import-Zeile verbinden“ klicken.",
+			"Diese Prüfung gehört zu keiner Zeile aus dem Import des gemeinsamen Studiengangs mehr. Ein erneuter Import erkennt sie nicht wieder und legt die Prüfung womöglich ein zweites Mal an. Die passende Zeile auswählen und „Mit Import-Zeile verbinden“ klicken.",
 			"", 0, "", ""))
 	}
 	for _, primuss := range externalExam.PrimussAncodes {

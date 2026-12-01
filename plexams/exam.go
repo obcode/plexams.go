@@ -361,6 +361,11 @@ func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimus
 	externalExam := withAddedPrimussAncodes(stored, added)
 	primussExams := make([]*model.PrimussExam, 0)
 	warnings := make([]*model.ConnectedExamWarning, 0)
+	if len(stored.PrimussAncodes) == 0 {
+		warnings = append(warnings, primussRefWarning("warning",
+			"Diese Prüfung gehört zu keiner Zeile aus dem Import des gemeinsamen Studiengangs mehr. Ein erneuter Import erkennt sie nicht wieder und legt die Prüfung womöglich ein zweites Mal an.",
+			"", 0, "", ""))
+	}
 	for _, primuss := range externalExam.PrimussAncodes {
 		primussExam, ok := idx.get(primuss.Program, primuss.Ancode)
 		if !ok {
@@ -414,6 +419,64 @@ func (p *Plexams) claimedPrimussKeys(ctx context.Context) (map[primussKey]bool, 
 	return claimed, nil
 }
 
+// primussOwner is an exam a Primuss exam is connected to.
+type primussOwner struct {
+	ancode int
+	module string
+}
+
+// primussOwners maps every Primuss exam (program, ancode) to the exams to plan and
+// external exams it is connected to, with manual mappings applied.
+func (p *Plexams) primussOwners(ctx context.Context) (map[primussKey][]primussOwner, error) {
+	zpaExams, err := p.GetZpaExamsToPlan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	external, err := p.dbClient.ExternalExams(ctx)
+	if err != nil {
+		return nil, err
+	}
+	added, err := p.dbClient.GetAddedAncodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	exams := slices.Clone(zpaExams)
+	for _, e := range external {
+		exams = append(exams, withAddedPrimussAncodes(e, added[e.AnCode]))
+	}
+	owners := make(map[primussKey][]primussOwner)
+	for _, e := range exams {
+		for _, pa := range e.PrimussAncodes {
+			if pa.Ancode > 0 {
+				key := primussKey{pa.Program, pa.Ancode}
+				owners[key] = append(owners[key], primussOwner{e.AnCode, e.Module})
+			}
+		}
+	}
+	return owners, nil
+}
+
+// addSharedPrimussWarnings warns on an exam whose Primuss exam is also connected to
+// another exam: its registrations would be counted for both, and the two exams
+// would look like a conflict of every student with themselves.
+func addSharedPrimussWarnings(exam *model.ConnectedExam, owners map[primussKey][]primussOwner) {
+	for _, pe := range exam.PrimussExams {
+		others := make([]string, 0)
+		for _, o := range owners[primussKey{pe.Program, pe.AnCode}] {
+			if o.ancode != exam.ZpaExam.AnCode {
+				others = append(others, fmt.Sprintf("%d (%s)", o.ancode, o.module))
+			}
+		}
+		if len(others) == 0 {
+			continue
+		}
+		exam.Warnings = append(exam.Warnings, primussRefWarning("error",
+			fmt.Sprintf("Primuss %s/%d ist auch mit %s verbunden. Die Anmeldungen würden doppelt gezählt; bitte nur eine Prüfung damit verbinden.",
+				pe.Program, pe.AnCode, strings.Join(others, ", ")),
+			pe.Program, pe.AnCode, pe.Module, pe.MainExamer))
+	}
+}
+
 // GetConnectedExams computes all connected exams on the fly: it loads all Primuss
 // exams once into an index and connects every ZPA-exam-to-plan and non-ZPA exam in
 // memory, so the result is always consistent with the current data (no cache).
@@ -457,6 +520,14 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 		for _, externalExam := range externalExams {
 			exams = append(exams, computeConnectedExternalExam(externalExam, added[externalExam.AnCode], idx))
 		}
+	}
+
+	owners, err := p.primussOwners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, exam := range exams {
+		addSharedPrimussWarnings(exam, owners)
 	}
 
 	sort.Slice(exams, func(i, j int) bool { return exams[i].ZpaExam.AnCode < exams[j].ZpaExam.AnCode })
@@ -505,7 +576,7 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 		}
 		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
 		exam.AddedPrograms = programsOf(added)
-		return exam, nil
+		return p.withSharedPrimussWarnings(ctx, exam)
 	}
 
 	externalExam, err := p.dbClient.ExternalExam(ctx, ancode)
@@ -517,7 +588,16 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 	if err != nil {
 		return nil, err
 	}
-	return computeConnectedExternalExam(externalExam, added, idx), nil
+	return p.withSharedPrimussWarnings(ctx, computeConnectedExternalExam(externalExam, added, idx))
+}
+
+func (p *Plexams) withSharedPrimussWarnings(ctx context.Context, exam *model.ConnectedExam) (*model.ConnectedExam, error) {
+	owners, err := p.primussOwners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	addSharedPrimussWarnings(exam, owners)
+	return exam, nil
 }
 
 // AddPrimussAncode adds a Primuss ancode mapping to a ZPA exam and returns the

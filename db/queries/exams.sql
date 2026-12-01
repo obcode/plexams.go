@@ -150,5 +150,12 @@ insert into exam_primuss_ancode (semester_id, ancode, program, primuss_ancode, s
 values ($1, $2, $3, $4, 'external')
 on conflict (semester_id, ancode, program, primuss_ancode) do nothing;
 
+-- Gives an external exam its own mapping back, also when an older version turned
+-- that row into a manual one ('added'): it is the exam's key for the joint import.
+-- name: RestoreExternalPrimussAncode :exec
+insert into exam_primuss_ancode (semester_id, ancode, program, primuss_ancode, source)
+values ($1, $2, $3, $4, 'external')
+on conflict (semester_id, ancode, program, primuss_ancode) do update set source = 'external';
+
 -- name: DeletePlanEntry :exec
 delete from plan_entry where semester_id = $1 and ancode = $2;

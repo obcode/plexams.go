@@ -528,6 +528,31 @@ func (q *Queries) ListZPAPrimussAncodesForExam(ctx context.Context, arg ListZPAP
 	return items, nil
 }
 
+const restoreExternalPrimussAncode = `-- name: RestoreExternalPrimussAncode :exec
+insert into exam_primuss_ancode (semester_id, ancode, program, primuss_ancode, source)
+values ($1, $2, $3, $4, 'external')
+on conflict (semester_id, ancode, program, primuss_ancode) do update set source = 'external'
+`
+
+type RestoreExternalPrimussAncodeParams struct {
+	SemesterID    string
+	Ancode        int
+	Program       string
+	PrimussAncode int
+}
+
+// Gives an external exam its own mapping back, also when an older version turned
+// that row into a manual one ('added'): it is the exam's key for the joint import.
+func (q *Queries) RestoreExternalPrimussAncode(ctx context.Context, arg RestoreExternalPrimussAncodeParams) error {
+	_, err := q.db.Exec(ctx, restoreExternalPrimussAncode,
+		arg.SemesterID,
+		arg.Ancode,
+		arg.Program,
+		arg.PrimussAncode,
+	)
+	return err
+}
+
 const setExamToPlan = `-- name: SetExamToPlan :exec
 insert into exam_to_plan (semester_id, ancode, to_plan)
 values ($1, $2, $3)

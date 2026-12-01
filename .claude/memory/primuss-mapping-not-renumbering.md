@@ -33,3 +33,13 @@ a new ancode. `AddPrimussAncode` no longer flips an `external` row to `added`.
 Same day: a joint re-import now updates module/examiner/type/duration of an existing
 generated exam (`UpdateExternalExamData`) instead of only counting it as existing.
 Anlass: DH (MUC.HEALTH) — the CSV's „Nr“ (101, 103, 104) is not the Primuss ancode (1–5).
+
+**Orphaned joint exams (2026-12-01, same day):** in production 90013 (DH/101, planned)
+lost its `external` row — most likely the pre-fix flip via the GUI's free-text
+mapping (DH/101 → turned `added`, then DH/1 replaced it). The next re-import created
+90040 for DH/101 and left 90013 orphaned. Now: `restoreOrphanedJointKeys` (import)
+gives an external exam without any `external` row its key back from the stored
+`joint_link`, unless another exam carries the key already (then a human decides);
+the connected view warns on orphans and, at level `error`, on any Primuss exam
+connected to more than one exam (`primussOwners`/`addSharedPrimussWarnings`).
+The production case itself needed a manual SQL repair (90040 delete, row restore).

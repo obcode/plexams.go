@@ -122,6 +122,22 @@ func (db *PG) UpdateExternalExamData(ctx context.Context, exam *model.ZPAExam) (
 	return n > 0, nil
 }
 
+// RestoreExternalPrimussAncode gives an external exam its imported Primuss mapping
+// (program, primussAncode) back -- the key by which the joint import recognises it.
+func (db *PG) RestoreExternalPrimussAncode(ctx context.Context, ancode int, program string, primussAncode int) error {
+	err := db.q(ctx).RestoreExternalPrimussAncode(ctx, sqlc.RestoreExternalPrimussAncodeParams{
+		SemesterID:    db.semesterID,
+		Ancode:        ancode,
+		Program:       program,
+		PrimussAncode: primussAncode,
+	})
+	if err != nil {
+		log.Error().Err(err).Int("ancode", ancode).Str("program", program).
+			Int("primussAncode", primussAncode).Msg("cannot restore external primuss ancode")
+	}
+	return err
+}
+
 // ExternalExam returns one externally owned exam. Missing is an error, not
 // (nil, nil) -- the Mongo version handed the driver's not-found error through,
 // and plexams/joint.go reads it as "not added yet".

@@ -69,6 +69,10 @@ func (p *Plexams) ImportJointExams(ctx context.Context, csvText string) (*model.
 		if maxAncode >= nextAncode {
 			nextAncode = maxAncode + 1
 		}
+		// exams that lost their imported key can be recognised by the stored link
+		if err := p.restoreOrphanedJointKeys(ctx, existing); err != nil {
+			return err
+		}
 
 		importedPrograms := make(map[string]bool, len(programs))
 		for _, program := range programs {
@@ -227,6 +231,49 @@ func (p *Plexams) backfillExternalExamFaculties(ctx context.Context) error {
 		if err := p.dbClient.SetExternalExamFaculty(ctx, exam.AnCode, fk); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// restoreOrphanedJointKeys gives an external exam its imported Primuss mapping
+// back when it lost it, and adds it to existing. Before 2026-12-01, a manual
+// mapping onto the exam's own number turned the imported row into a manual one,
+// and the next manual mapping deleted it. The re-import then no longer found the
+// exam, generated a second one (new ancode, no plan entry) and kept the old one
+// as an orphan. The stored joint link still knows which ancode belonged to the key.
+func (p *Plexams) restoreOrphanedJointKeys(ctx context.Context, existing map[primussKey]int) error {
+	external, err := p.dbClient.ExternalExams(ctx)
+	if err != nil {
+		return err
+	}
+	orphans := make(map[int]bool)
+	for _, exam := range external {
+		if len(exam.PrimussAncodes) == 0 {
+			orphans[exam.AnCode] = true
+		}
+	}
+	if len(orphans) == 0 {
+		return nil
+	}
+	links, err := p.dbClient.JointLinks(ctx)
+	if err != nil {
+		return err
+	}
+	for _, l := range links {
+		key := primussKey{l.Program, l.PrimussAncode}
+		if l.Kind != jointLinkExternal || l.Ancode == nil || !orphans[*l.Ancode] {
+			continue
+		}
+		if _, taken := existing[key]; taken {
+			continue // another exam carries the key by now; that needs a human
+		}
+		if err := p.dbClient.RestoreExternalPrimussAncode(ctx, *l.Ancode, l.Program, l.PrimussAncode); err != nil {
+			return err
+		}
+		existing[key] = *l.Ancode
+		delete(orphans, *l.Ancode)
+		log.Warn().Int("ancode", *l.Ancode).Str("program", l.Program).Int("primussAncode", l.PrimussAncode).
+			Msg("restored the lost imported primuss mapping of a joint exam")
 	}
 	return nil
 }

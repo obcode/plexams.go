@@ -361,9 +361,9 @@ func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimus
 	externalExam := withAddedPrimussAncodes(stored, added)
 	primussExams := make([]*model.PrimussExam, 0)
 	warnings := make([]*model.ConnectedExamWarning, 0)
-	if len(stored.PrimussAncodes) == 0 {
+	if isJointOrphan(stored) {
 		warnings = append(warnings, primussRefWarning("warning",
-			"Diese Prüfung gehört zu keiner Zeile aus dem Import des gemeinsamen Studiengangs mehr. Ein erneuter Import erkennt sie nicht wieder und legt die Prüfung womöglich ein zweites Mal an.",
+			"Diese Prüfung gehört zu keiner Zeile aus dem Import des gemeinsamen Studiengangs mehr. Ein erneuter Import erkennt sie nicht wieder und legt die Prüfung womöglich ein zweites Mal an. Unten die passende Zeile auswählen und „Mit Import-Zeile verbinden“ klicken.",
 			"", 0, "", ""))
 	}
 	for _, primuss := range externalExam.PrimussAncodes {
@@ -516,10 +516,17 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 	}
 
 	externalExams, err := p.dbClient.ExternalExams(ctx)
+	orphans := make(map[int]*model.ZPAExam)
 	if err == nil {
 		for _, externalExam := range externalExams {
 			exams = append(exams, computeConnectedExternalExam(externalExam, added[externalExam.AnCode], idx))
+			if isJointOrphan(externalExam) {
+				orphans[externalExam.AnCode] = externalExam
+			}
 		}
+	}
+	if err := p.addJointOrphanCandidates(ctx, exams, orphans); err != nil {
+		return nil, err
 	}
 
 	owners, err := p.primussOwners(ctx)
@@ -588,7 +595,13 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 	if err != nil {
 		return nil, err
 	}
-	return p.withSharedPrimussWarnings(ctx, computeConnectedExternalExam(externalExam, added, idx))
+	exam := computeConnectedExternalExam(externalExam, added, idx)
+	if isJointOrphan(externalExam) {
+		if err := p.addJointOrphanCandidates(ctx, []*model.ConnectedExam{exam}, map[int]*model.ZPAExam{ancode: externalExam}); err != nil {
+			return nil, err
+		}
+	}
+	return p.withSharedPrimussWarnings(ctx, exam)
 }
 
 func (p *Plexams) withSharedPrimussWarnings(ctx context.Context, exam *model.ConnectedExam) (*model.ConnectedExam, error) {

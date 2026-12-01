@@ -205,11 +205,12 @@ type ComplexityRoot struct {
 	}
 
 	ConnectedExam struct {
-		AddedPrograms     func(childComplexity int) int
-		OtherPrimussExams func(childComplexity int) int
-		PrimussExams      func(childComplexity int) int
-		Warnings          func(childComplexity int) int
-		ZpaExam           func(childComplexity int) int
+		AddedPrograms         func(childComplexity int) int
+		JointOrphanCandidates func(childComplexity int) int
+		OtherPrimussExams     func(childComplexity int) int
+		PrimussExams          func(childComplexity int) int
+		Warnings              func(childComplexity int) int
+		ZpaExam               func(childComplexity int) int
 	}
 
 	ConnectedExamWarning struct {
@@ -839,6 +840,7 @@ type ComplexityRoot struct {
 		AddTodoComment                func(childComplexity int, todoID int, body string) int
 		AddTodoLink                   func(childComplexity int, todoID int, link model.TodoLinkInput) int
 		AddZpaExamToPlan              func(childComplexity int, ancode int) int
+		AdoptJointExam                func(childComplexity int, ancode int, program string, primussAncode int) int
 		ApplyNTAList                  func(childComplexity int, items []*model.NTAListApplyItem) int
 		ApplyRoomRequestsPreview      func(childComplexity int, force bool) int
 		BlockRoomAt                   func(childComplexity int, room string, starttime time.Time, reason *string) int
@@ -2179,6 +2181,7 @@ type MutationResolver interface {
 	SetExternalExamTime(ctx context.Context, ancode int, date string, time string) (bool, error)
 	SetJointZpaLink(ctx context.Context, program string, primussAncode int, zpaAncode int) (*model.JointExam, error)
 	RemoveJointLink(ctx context.Context, program string, primussAncode int) (*model.JointExam, error)
+	AdoptJointExam(ctx context.Context, ancode int, program string, primussAncode int) (*model.ConnectedExam, error)
 	DeleteJointExams(ctx context.Context, program *string) (*model.DeleteJointResult, error)
 	AddNta(ctx context.Context, input model.NTAInput) (*model.NTA, error)
 	UpdateNta(ctx context.Context, input model.NTAInput) (*model.NTA, error)
@@ -3131,6 +3134,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConnectedExam.AddedPrograms(childComplexity), true
+	case "ConnectedExam.jointOrphanCandidates":
+		if e.ComplexityRoot.ConnectedExam.JointOrphanCandidates == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConnectedExam.JointOrphanCandidates(childComplexity), true
 	case "ConnectedExam.otherPrimussExams":
 		if e.ComplexityRoot.ConnectedExam.OtherPrimussExams == nil {
 			break
@@ -5850,6 +5859,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AddZpaExamToPlan(childComplexity, args["ancode"].(int)), true
+	case "Mutation.adoptJointExam":
+		if e.ComplexityRoot.Mutation.AdoptJointExam == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adoptJointExam_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdoptJointExam(childComplexity, args["ancode"].(int), args["program"].(string), args["primussAncode"].(int)), true
 	case "Mutation.applyNTAList":
 		if e.ComplexityRoot.Mutation.ApplyNTAList == nil {
 			break
@@ -13364,6 +13384,12 @@ type ConnectedExam {
   removed, only overridden per program by adding another one.
   """
   addedPrograms: [String!]!
+  """
+  Only for a generated exam of a joint program that no longer belongs to a row of
+  the joint import (orphaned): the import rows it can be given back with
+  adoptJointExam, the most likely ones (same module) first. null otherwise.
+  """
+  jointOrphanCandidates: [JointExam!]
 }
 
 "A finding from connecting a ZPA exam to its Primuss registrations."
@@ -14373,6 +14399,14 @@ extend type Mutation {
   Remove the (manual) link of a MUC.DAI exam and fall back to automatic detection.
   """
   removeJointLink(program: String!, primussAncode: Int!): JointExam!
+  """
+  Give an orphaned generated exam (ancode) its row of the joint import
+  (program + primussAncode) back. Ancode, date, constraints and manual Primuss
+  mappings of the orphan stay; module and examiners are taken from the import. An
+  exam generated for that row in the meantime is deleted; its manual Primuss
+  mappings move over. Refused if that duplicate already has a date or constraints.
+  """
+  adoptJointExam(ancode: Int!, program: String!, primussAncode: Int!): ConnectedExam!
 }
 
 extend type Query {
@@ -16947,6 +16981,8 @@ func (ec *executionContext) childFields_ConnectedExam(ctx context.Context, field
 		return ec.fieldContext_ConnectedExam_warnings(ctx, field)
 	case "addedPrograms":
 		return ec.fieldContext_ConnectedExam_addedPrograms(ctx, field)
+	case "jointOrphanCandidates":
+		return ec.fieldContext_ConnectedExam_jointOrphanCandidates(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ConnectedExam", field.Name)
 }
@@ -20432,6 +20468,36 @@ func (ec *executionContext) field_Mutation_addZpaExamToPlan_args(ctx context.Con
 		return nil, err
 	}
 	args["ancode"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adoptJointExam_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "program",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["program"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "primussAncode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["primussAncode"] = arg2
 	return args, nil
 }
 
@@ -26742,6 +26808,38 @@ func (ec *executionContext) _ConnectedExam_addedPrograms(ctx context.Context, fi
 }
 func (ec *executionContext) fieldContext_ConnectedExam_addedPrograms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConnectedExam", field, false, false, "String")
+}
+
+func (ec *executionContext) _ConnectedExam_jointOrphanCandidates(ctx context.Context, field graphql.CollectedField, obj *model.ConnectedExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConnectedExam_jointOrphanCandidates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.JointOrphanCandidates, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.JointExam) graphql.Marshaler {
+			return ec.marshalOJointExam2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐJointExamᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConnectedExam_jointOrphanCandidates(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ConnectedExam",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_JointExam(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _ConnectedExamWarning_level(ctx context.Context, field graphql.CollectedField, obj *model.ConnectedExamWarning) (ret graphql.Marshaler) {
@@ -39332,6 +39430,50 @@ func (ec *executionContext) fieldContext_Mutation_removeJointLink(ctx context.Co
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_removeJointLink_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adoptJointExam(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adoptJointExam(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdoptJointExam(ctx, fc.Args["ancode"].(int), fc.Args["program"].(string), fc.Args["primussAncode"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ConnectedExam) graphql.Marshaler {
+			return ec.marshalNConnectedExam2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐConnectedExam(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adoptJointExam(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ConnectedExam(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adoptJointExam_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -68583,6 +68725,11 @@ func (ec *executionContext) _ConnectedExam(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "jointOrphanCandidates":
+			out.Values[i] = ec._ConnectedExam_jointOrphanCandidates(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -72949,6 +73096,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "removeJointLink":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removeJointLink(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adoptJointExam":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adoptJointExam(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -85332,6 +85486,25 @@ func (ec *executionContext) marshalOJiraUser2ᚖgithubᚗcomᚋobcodeᚋplexams�
 		return graphql.Null
 	}
 	return ec._JiraUser(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOJointExam2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐJointExamᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.JointExam) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNJointExam2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐJointExam(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalOJointProgramTimes2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐJointProgramTimesᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.JointProgramTimes) graphql.Marshaler {

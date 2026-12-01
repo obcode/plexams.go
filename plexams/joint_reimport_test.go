@@ -219,3 +219,104 @@ func hasWarning(exam *model.ConnectedExam, substr string) bool {
 	}
 	return false
 }
+
+// The production case of 2026-12-01: the planned exam is an orphan, and the
+// re-import generated a duplicate that now carries the import row. adoptJointExam
+// gives the row back to the orphan and removes the duplicate, so the planner can
+// fix it without SQL.
+func TestAdoptJointExamReplacesDuplicate(t *testing.T) {
+	p := jointImportPlexams(t)
+	ctx := t.Context()
+
+	existing, _, err := p.existingExternalByPrimuss(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dup := existing[primussKey{"DE", 12}]
+	const orphan = 90013
+	if err := p.dbClient.AddExternalExam(ctx, &model.ZPAExam{AnCode: orphan, Module: "Mathe", MainExamer: "Prof Alt", Faculty: "FK03"}); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2027, 2, 2, 9, 0, 0, 0, time.Local)
+	if _, err := p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{Ancode: orphan, Starttime: &start, External: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.dbClient.ReplacePrimussExams(ctx, "DE", []db.PrimussExamRow{
+		{Ancode: 2, Module: "Mathe", MainExamer: "Prof A", Raw: map[string]any{}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.AddPrimussAncode(ctx, dup, "DE", 2); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := p.GetConnectedExam(ctx, orphan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.JointOrphanCandidates) == 0 || before.JointOrphanCandidates[0].PrimussAncode != 12 {
+		t.Fatalf("candidates = %+v, want DE/12 (same module) first", before.JointOrphanCandidates)
+	}
+	if notOrphan, _ := p.GetConnectedExam(ctx, dup); notOrphan.JointOrphanCandidates != nil {
+		t.Errorf("candidates on a non-orphan: %+v", notOrphan.JointOrphanCandidates)
+	}
+
+	got, err := p.AdoptJointExam(ctx, orphan, "DE", 12)
+	if err != nil {
+		t.Fatalf("AdoptJointExam: %v", err)
+	}
+	if got.ZpaExam.MainExamer != "Prof A" || got.JointOrphanCandidates != nil || hasWarning(got, "keiner Zeile") {
+		t.Errorf("adopted = %q, candidates %v, warnings %+v", got.ZpaExam.MainExamer, got.JointOrphanCandidates, got.Warnings)
+	}
+	if len(got.PrimussExams) != 1 || got.PrimussExams[0].AnCode != 2 {
+		t.Errorf("manual mapping not moved over: %+v", got.PrimussExams)
+	}
+	if _, err := p.dbClient.ExternalExam(ctx, dup); err == nil {
+		t.Errorf("duplicate %d still there", dup)
+	}
+	if entry, err := p.dbClient.PlanEntry(ctx, orphan); err != nil || entry == nil || !entry.Starttime.Equal(start) {
+		t.Errorf("plan entry lost: %+v, %v", entry, err)
+	}
+	links, err := p.dbClient.JointLinks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range links {
+		if l.Program == "DE" && l.PrimussAncode == 12 && (l.Ancode == nil || *l.Ancode != orphan) {
+			t.Errorf("link DE/12 -> %v, want %d", l.Ancode, orphan)
+		}
+	}
+
+	res, err := p.ImportJointExams(ctx, jointCSVHeader+"12;Mathe;schriftlich;90;Prof A;;DE;FK03\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.ExamsCreated != 0 || res.ExamsRemoved != 0 {
+		t.Errorf("re-import after adopting = %+v, want nothing created/removed", res)
+	}
+}
+
+// A duplicate that already has a date is not deleted silently.
+func TestAdoptJointExamRefusesPlannedDuplicate(t *testing.T) {
+	p := jointImportPlexams(t)
+	ctx := t.Context()
+
+	existing, _, err := p.existingExternalByPrimuss(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dup := existing[primussKey{"DE", 12}]
+	start := time.Date(2027, 2, 3, 9, 0, 0, 0, time.Local)
+	if _, err := p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{Ancode: dup, Starttime: &start, External: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.dbClient.AddExternalExam(ctx, &model.ZPAExam{AnCode: 90013, Module: "Mathe"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.AdoptJointExam(ctx, 90013, "DE", 12); err == nil || !strings.Contains(err.Error(), "schon einen Termin") {
+		t.Errorf("err = %v, want refusal because of the date", err)
+	}
+	if _, err := p.dbClient.ExternalExam(ctx, dup); err != nil {
+		t.Errorf("duplicate deleted despite the refusal: %v", err)
+	}
+}

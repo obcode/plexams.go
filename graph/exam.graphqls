@@ -46,6 +46,12 @@ type ConnectedExam {
   removed, only overridden per program by adding another one.
   """
   addedPrograms: [String!]!
+  """
+  Only for a generated exam of a joint program that no longer belongs to a row of
+  the joint import (orphaned): the import rows it can be given back with
+  adoptJointExam, the most likely ones (same module) first. null otherwise.
+  """
+  jointOrphanCandidates: [JointExam!]
 }
 
 "A finding from connecting a ZPA exam to its Primuss registrations."

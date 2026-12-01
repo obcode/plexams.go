@@ -31,6 +31,11 @@ func (r *mutationResolver) RemoveJointLink(ctx context.Context, program string, 
 	return r.plexams.RemoveJointLink(ctx, program, primussAncode)
 }
 
+// AdoptJointExam is the resolver for the adoptJointExam field.
+func (r *mutationResolver) AdoptJointExam(ctx context.Context, ancode int, program string, primussAncode int) (*model.ConnectedExam, error) {
+	return r.plexams.AdoptJointExam(ctx, ancode, program, primussAncode)
+}
+
 // DeleteJointExams is the resolver for the deleteJointExams field.
 func (r *mutationResolver) DeleteJointExams(ctx context.Context, program *string) (*model.DeleteJointResult, error) {
 	return r.plexams.DeleteJointExams(ctx, program)

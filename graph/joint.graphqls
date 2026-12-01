@@ -23,6 +23,14 @@ extend type Mutation {
   Remove the (manual) link of a MUC.DAI exam and fall back to automatic detection.
   """
   removeJointLink(program: String!, primussAncode: Int!): JointExam!
+  """
+  Give an orphaned generated exam (ancode) its row of the joint import
+  (program + primussAncode) back. Ancode, date, constraints and manual Primuss
+  mappings of the orphan stay; module and examiners are taken from the import. An
+  exam generated for that row in the meantime is deleted; its manual Primuss
+  mappings move over. Refused if that duplicate already has a date or constraints.
+  """
+  adoptJointExam(ancode: Int!, program: String!, primussAncode: Int!): ConnectedExam!
 }
 
 extend type Query {

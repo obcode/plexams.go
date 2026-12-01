@@ -43,3 +43,8 @@ gives an external exam without any `external` row its key back from the stored
 the connected view warns on orphans and, at level `error`, on any Primuss exam
 connected to more than one exam (`primussOwners`/`addSharedPrimussWarnings`).
 The production case itself needed a manual SQL repair (90040 delete, row restore).
+Repair without SQL (same day): mutation **`adoptJointExam(ancode, program, primussAncode)`**
+gives an orphan its import row back, deletes the exam generated for that row in the
+meantime (refused if it has a date or constraints; its manual mappings move over),
+takes module/examiner from the import and relinks. `ConnectedExam.jointOrphanCandidates`
+(non-null only for orphans, same module first) feeds the GUI's picker on /exam/connected.

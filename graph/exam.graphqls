@@ -142,6 +142,8 @@ type PlannedExam {
   maxDuration: Int!
   planEntry: PlanEntry
   plannedRooms: [PlannedRoom!]
+  "students listed in several Sammellisten, see AssembledExam.duplicateRegs"
+  duplicateRegs: [DuplicateStudentReg!]
 }
 
 type JointExam {

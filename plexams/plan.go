@@ -394,6 +394,7 @@ OUTER:
 			StudentRegsCount: exam.StudentRegsCount,
 			Ntas:             exam.Ntas,
 			MaxDuration:      exam.MaxDuration,
+			DuplicateRegs:    exam.DuplicateRegs,
 		})
 	}
 

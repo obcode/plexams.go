@@ -47,6 +47,8 @@ type PlannedExam struct {
 	MaxDuration      int                    `json:"maxDuration"`
 	PlanEntry        *PlanEntry             `json:"planEntry,omitempty"`
 	PlannedRooms     []*PlannedRoom         `json:"plannedRooms,omitempty"`
+	// DuplicateRegs: see AssembledExam.DuplicateRegs.
+	DuplicateRegs []*DuplicateStudentReg `json:"duplicateRegs,omitempty"`
 }
 
 // Ancodes returns the exam's internal/external ancode bundle (bound to the GraphQL

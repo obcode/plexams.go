@@ -1166,6 +1166,7 @@ type ComplexityRoot struct {
 		Ancodes          func(childComplexity int) int
 		Conflicts        func(childComplexity int) int
 		Constraints      func(childComplexity int) int
+		DuplicateRegs    func(childComplexity int) int
 		MainExamer       func(childComplexity int) int
 		MaxDuration      func(childComplexity int) int
 		Ntas             func(childComplexity int) int
@@ -7939,6 +7940,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PlannedExam.Constraints(childComplexity), true
+	case "PlannedExam.duplicateRegs":
+		if e.ComplexityRoot.PlannedExam.DuplicateRegs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlannedExam.DuplicateRegs(childComplexity), true
 	case "PlannedExam.mainExamer":
 		if e.ComplexityRoot.PlannedExam.MainExamer == nil {
 			break
@@ -13663,6 +13670,8 @@ type PlannedExam {
   maxDuration: Int!
   planEntry: PlanEntry
   plannedRooms: [PlannedRoom!]
+  "students listed in several Sammellisten, see AssembledExam.duplicateRegs"
+  duplicateRegs: [DuplicateStudentReg!]
 }
 
 type JointExam {
@@ -18889,6 +18898,8 @@ func (ec *executionContext) childFields_PlannedExam(ctx context.Context, field g
 		return ec.fieldContext_PlannedExam_planEntry(ctx, field)
 	case "plannedRooms":
 		return ec.fieldContext_PlannedExam_plannedRooms(ctx, field)
+	case "duplicateRegs":
+		return ec.fieldContext_PlannedExam_duplicateRegs(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PlannedExam", field.Name)
 }
@@ -46294,6 +46305,38 @@ func (ec *executionContext) fieldContext_PlannedExam_plannedRooms(_ context.Cont
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_PlannedRoom(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PlannedExam_duplicateRegs(ctx context.Context, field graphql.CollectedField, obj *model.PlannedExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlannedExam_duplicateRegs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DuplicateRegs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DuplicateStudentReg) graphql.Marshaler {
+			return ec.marshalODuplicateStudentReg2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDuplicateStudentRegᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PlannedExam_duplicateRegs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PlannedExam",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DuplicateStudentReg(ctx, field)
 		},
 	}
 	return fc, nil
@@ -75932,6 +75975,11 @@ func (ec *executionContext) _PlannedExam(ctx context.Context, sel ast.SelectionS
 			}
 		case "plannedRooms":
 			out.Values[i] = ec._PlannedExam_plannedRooms(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "duplicateRegs":
+			out.Values[i] = ec._PlannedExam_duplicateRegs(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}

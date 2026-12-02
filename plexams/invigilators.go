@@ -92,6 +92,7 @@ func (p *Plexams) examsAt(ctx context.Context, start time.Time) ([]*model.Planne
 			StudentRegsCount: exam.StudentRegsCount,
 			Ntas:             exam.Ntas,
 			MaxDuration:      exam.MaxDuration,
+			DuplicateRegs:    exam.DuplicateRegs,
 			PlanEntry:        planEntry,
 			PlannedRooms:     rooms,
 		})

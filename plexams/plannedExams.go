@@ -53,6 +53,7 @@ func (p *Plexams) PlannedExam(ctx context.Context, ancode int) (*model.PlannedEx
 		StudentRegsCount: exam.StudentRegsCount,
 		Ntas:             exam.Ntas,
 		MaxDuration:      exam.MaxDuration,
+		DuplicateRegs:    exam.DuplicateRegs,
 		PlanEntry:        planEntry,
 		PlannedRooms:     plannedRooms,
 	}, err
@@ -94,6 +95,7 @@ func (p *Plexams) PlannedExams(ctx context.Context) ([]*model.PlannedExam, error
 				StudentRegsCount: exam.StudentRegsCount,
 				Ntas:             exam.Ntas,
 				MaxDuration:      exam.MaxDuration,
+				DuplicateRegs:    exam.DuplicateRegs,
 				PlanEntry:        planEntryMap[exam.Ancode],
 				PlannedRooms:     plannedRooms,
 			})

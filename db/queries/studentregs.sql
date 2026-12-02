@@ -48,3 +48,7 @@ values ($1, $2, $3, $4, $5);
 -- name: ListStudentMtknrsByName :many
 select distinct mtknr from studentreg
 where semester_id = $1 and name ~ $2;
+
+-- AASPF code to degree letter (B/M), see the table comment in 00004_primuss.sql.
+-- name: ListAaspfDegrees :many
+select aaspf, degree from aaspf_degree;

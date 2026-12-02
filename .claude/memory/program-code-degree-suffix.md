@@ -28,8 +28,15 @@ Primuss Sammellisten file names have always carried the degree (`…-IF-B-226.xl
   missing program gives a German message instead of the raw FK violation
   `primuss_exam_program_fkey` (which is what the first DC-B upload hit).
   A DC-M file never lands in the Bachelor DC: degree mismatch is an error.
-- **ZPA outbound**: `zpaCodeForProgram` (zpaCode or shortname) → `DC-M` is posted as
-  `DC-M`. Unverified whether ZPA expects exactly that for student regs.
+- **ZPA outbound (exam plan)**: `zpaCodeForProgram` (zpaCode or shortname) → `DC-M` is
+  posted as `DC-M`.
+- **ZPA outbound (student regs, 2026-12-02)**: the ZPA checks each registration against
+  the student's *enrolment* and rejects any other program ("Does not meet student's
+  program: WT != WD"). So the upload sends the student's own program (Primuss column
+  `Stg` = `studentreg.student_program`), degree from AASPF via `aaspf_degree` picks DC vs
+  DC-M; unknown programs (other faculties, e.g. RS) go as Primuss spells them; empty Stg
+  falls back to the Sammelliste's program. `zpaProgramForReg` in
+  [plexams/zpa_student_program.go].
 - `validateStudyProgram`: fk07 Kürzel/ZPA code `^[A-Z]{2,4}(-[BM])?$`; no forced suffix.
   `defaultZpaCode` only reads the `zpacodes.<shortname>` override.
 

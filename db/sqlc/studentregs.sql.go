@@ -69,6 +69,31 @@ func (q *Queries) InsertStudentReg(ctx context.Context, arg InsertStudentRegPara
 	return err
 }
 
+const listAaspfDegrees = `-- name: ListAaspfDegrees :many
+select aaspf, degree from aaspf_degree
+`
+
+// AASPF code to degree letter (B/M), see the table comment in 00004_primuss.sql.
+func (q *Queries) ListAaspfDegrees(ctx context.Context) ([]AaspfDegree, error) {
+	rows, err := q.db.Query(ctx, listAaspfDegrees)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AaspfDegree{}
+	for rows.Next() {
+		var i AaspfDegree
+		if err := rows.Scan(&i.Aaspf, &i.Degree); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDuplicateStudentRegs = `-- name: ListDuplicateStudentRegs :many
 select primuss_ancode as ancode, mtknr, count(*)::int as n
 from studentreg

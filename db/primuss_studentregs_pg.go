@@ -23,6 +23,7 @@ func studentRegFromRow(row sqlc.Studentreg) *model.StudentReg {
 		Group:         row.GroupName,
 		Name:          row.Name,
 		Presence:      row.Presence,
+		Aaspf:         row.Aaspf,
 	}
 }
 
@@ -189,4 +190,18 @@ func (db *PG) AddStudentReg(ctx context.Context, program string, ancode int, mtk
 			Delta:      1,
 		})
 	})
+}
+
+// AaspfDegrees maps the Primuss AASPF codes to a degree letter ("B", "M").
+func (db *PG) AaspfDegrees(ctx context.Context) (map[int]string, error) {
+	rows, err := db.q(ctx).ListAaspfDegrees(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get the aaspf degrees")
+		return nil, err
+	}
+	degrees := make(map[int]string, len(rows))
+	for _, row := range rows {
+		degrees[row.Aaspf] = row.Degree
+	}
+	return degrees, nil
 }

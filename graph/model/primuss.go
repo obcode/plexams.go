@@ -20,6 +20,9 @@ type StudentReg struct {
 	Group         string `bson:"Stgru"`
 	Name          string `bson:"name"`
 	Presence      string `bson:"praesenz_fern"`
+	// Aaspf is the Primuss degree code of the registration (84 = Bachelor,
+	// 90 = Master, see table aaspf_degree); nil if Primuss left it empty.
+	Aaspf *int `bson:"-"`
 }
 
 type Conflicts struct {

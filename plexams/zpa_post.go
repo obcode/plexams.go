@@ -22,6 +22,19 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	zpaStudentRegs := make([]*model.ZPAStudentReg, 0)
 	studentNames := make(map[string]string)
 
+	programs, err := p.dbClient.StudyPrograms(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	degrees, err := p.dbClient.AaspfDegrees(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The ZPA checks a registration against the student's enrolment, so it gets
+	// the student's own program (Primuss column Stg), not the program of the
+	// Sammelliste the registration came with.
+	programChanged := 0
+
 	for _, program := range p.zpa.fk07programs {
 		studentRegs, err := p.dbClient.StudentRegsForProgram(ctx, program)
 		if err != nil {
@@ -32,10 +45,17 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		zpaCode := p.zpaCodeForProgram(ctx, program)
 		for _, studentReg := range studentRegs {
 			zpaStudentReg := p.zpa.client.StudentReg2ZPAStudentReg(studentReg)
-			zpaStudentReg.Program = zpaCode
+			zpaStudentReg.Program = zpaProgramForReg(studentReg, zpaCode, degrees, programs)
+			if zpaStudentReg.Program != zpaCode {
+				programChanged++
+			}
 			studentNames[studentReg.Mtknr] = studentReg.Name
 			zpaStudentRegs = append(zpaStudentRegs, zpaStudentReg)
 		}
+	}
+
+	if programChanged > 0 {
+		reporter.Printf("%d Anmeldungen gehen mit dem Studiengang der Einschreibung statt dem der Sammelliste ins ZPA\n", programChanged)
 	}
 
 	// delete all studentRegs for semester and ancodes

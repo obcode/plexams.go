@@ -125,17 +125,12 @@ func (p *Plexams) PrepareAssembledExams() error {
 		}
 
 		spinner.Message("adding primuss data")
-		studentRegsCount := 0
-		ntas := make([]*model.NTA, 0)
-
 		enhancedPrimussExams := make([]*model.EnhancedPrimussExam, 0, len(connectedExam.PrimussExams))
 		for _, primussExam := range connectedExam.PrimussExams {
-			enhanced := enhancePrimussExam(primussExam, ntaMap, zpaStudentsMap, studentRegsIdx, conflictsIdx)
-
-			ntas = append(ntas, enhanced.Ntas...)
-			studentRegsCount += len(enhanced.StudentRegs)
-			enhancedPrimussExams = append(enhancedPrimussExams, enhanced)
+			enhancedPrimussExams = append(enhancedPrimussExams,
+				enhancePrimussExam(primussExam, ntaMap, zpaStudentsMap, studentRegsIdx, conflictsIdx))
 		}
+		studentRegsCount, ntas := distinctStudentsAndNtas(enhancedPrimussExams)
 
 		conflictsMap := make(map[int]*model.ZPAConflict)
 		for _, enhanced := range enhancedPrimussExams {
@@ -416,4 +411,26 @@ func (p *Plexams) ConflictingAncodes(ctx context.Context, ancode int) ([]*model.
 	}
 
 	return conflicts, nil
+}
+
+// distinctStudentsAndNtas counts the students of an exam and collects its NTAs,
+// each student once. A student in two Sammellisten for the same exam (e.g. WD
+// and WT) is listed twice; the per-program lists keep what Primuss delivers, but
+// the count (seats, room requests) and the NTAs must not double them.
+func distinctStudentsAndNtas(exams []*model.EnhancedPrimussExam) (int, []*model.NTA) {
+	students := make(map[string]bool)
+	seenNtas := make(map[string]bool)
+	ntas := make([]*model.NTA, 0)
+	for _, e := range exams {
+		for _, reg := range e.StudentRegs {
+			students[reg.Mtknr] = true
+		}
+		for _, nta := range e.Ntas {
+			if !seenNtas[nta.Mtknr] {
+				seenNtas[nta.Mtknr] = true
+				ntas = append(ntas, nta)
+			}
+		}
+	}
+	return len(students), ntas
 }

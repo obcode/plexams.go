@@ -14,6 +14,17 @@ type AssembledExam struct {
 	StudentRegsCount int                    `json:"studentRegsCount"`
 	Ntas             []*NTA                 `json:"ntas"`
 	MaxDuration      int                    `json:"maxDuration"`
+	// DuplicateRegs lists the students that were in more than one Sammelliste
+	// for this exam; nil in caches written before it existed.
+	DuplicateRegs []*DuplicateStudentReg `json:"duplicateRegs,omitempty"`
+}
+
+// DuplicateStudentReg is a student listed in several Sammellisten for one exam.
+type DuplicateStudentReg struct {
+	Mtknr       string   `json:"mtknr"`
+	Name        string   `json:"name"`
+	KeptIn      string   `json:"keptIn"`
+	RemovedFrom []string `json:"removedFrom"`
 }
 
 // Ancodes returns the exam's internal/external ancode bundle (bound to the GraphQL

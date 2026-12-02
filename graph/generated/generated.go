@@ -127,6 +127,7 @@ type ComplexityRoot struct {
 		Ancodes          func(childComplexity int) int
 		Conflicts        func(childComplexity int) int
 		Constraints      func(childComplexity int) int
+		DuplicateRegs    func(childComplexity int) int
 		MainExamer       func(childComplexity int) int
 		MaxDuration      func(childComplexity int) int
 		Ntas             func(childComplexity int) int
@@ -274,6 +275,13 @@ type ComplexityRoot struct {
 		Default    func(childComplexity int) int
 		Overridden func(childComplexity int) int
 		Override   func(childComplexity int) int
+	}
+
+	DuplicateStudentReg struct {
+		KeptIn      func(childComplexity int) int
+		Mtknr       func(childComplexity int) int
+		Name        func(childComplexity int) int
+		RemovedFrom func(childComplexity int) int
 	}
 
 	EmailAttachmentInfo struct {
@@ -2870,6 +2878,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AssembledExam.Constraints(childComplexity), true
+	case "AssembledExam.duplicateRegs":
+		if e.ComplexityRoot.AssembledExam.DuplicateRegs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AssembledExam.DuplicateRegs(childComplexity), true
 	case "AssembledExam.mainExamer":
 		if e.ComplexityRoot.AssembledExam.MainExamer == nil {
 			break
@@ -3429,6 +3443,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DryRunTestMailStatus.Override(childComplexity), true
+
+	case "DuplicateStudentReg.keptIn":
+		if e.ComplexityRoot.DuplicateStudentReg.KeptIn == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DuplicateStudentReg.KeptIn(childComplexity), true
+	case "DuplicateStudentReg.mtknr":
+		if e.ComplexityRoot.DuplicateStudentReg.Mtknr == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DuplicateStudentReg.Mtknr(childComplexity), true
+	case "DuplicateStudentReg.name":
+		if e.ComplexityRoot.DuplicateStudentReg.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DuplicateStudentReg.Name(childComplexity), true
+	case "DuplicateStudentReg.removedFrom":
+		if e.ComplexityRoot.DuplicateStudentReg.RemovedFrom == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DuplicateStudentReg.RemovedFrom(childComplexity), true
 
 	case "EmailAttachmentInfo.contentType":
 		if e.ComplexityRoot.EmailAttachmentInfo.ContentType == nil {
@@ -13579,6 +13618,22 @@ type AssembledExam {
   studentRegsCount: Int!
   ntas: [NTA!]!
   maxDuration: Int!
+  """
+  Students listed in more than one Sammelliste for this exam. They stay only in
+  the list of the program they are enrolled in (or the first one) and are taken
+  out of the others. Null for exams assembled before this was introduced.
+  """
+  duplicateRegs: [DuplicateStudentReg!]
+}
+
+"A student listed in several Sammellisten for the same exam."
+type DuplicateStudentReg {
+  mtknr: String!
+  name: String!
+  "the program (Sammelliste) the registration stays in"
+  keptIn: String!
+  "the programs (Sammellisten) it was taken out of"
+  removedFrom: [String!]!
 }
 
 type ZPAConflict {
@@ -17047,6 +17102,8 @@ func (ec *executionContext) childFields_AssembledExam(ctx context.Context, field
 		return ec.fieldContext_AssembledExam_ntas(ctx, field)
 	case "maxDuration":
 		return ec.fieldContext_AssembledExam_maxDuration(ctx, field)
+	case "duplicateRegs":
+		return ec.fieldContext_AssembledExam_duplicateRegs(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AssembledExam", field.Name)
 }
@@ -17309,6 +17366,20 @@ func (ec *executionContext) childFields_DryRunTestMailStatus(ctx context.Context
 		return ec.fieldContext_DryRunTestMailStatus_overridden(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type DryRunTestMailStatus", field.Name)
+}
+
+func (ec *executionContext) childFields_DuplicateStudentReg(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "mtknr":
+		return ec.fieldContext_DuplicateStudentReg_mtknr(ctx, field)
+	case "name":
+		return ec.fieldContext_DuplicateStudentReg_name(ctx, field)
+	case "keptIn":
+		return ec.fieldContext_DuplicateStudentReg_keptIn(ctx, field)
+	case "removedFrom":
+		return ec.fieldContext_DuplicateStudentReg_removedFrom(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DuplicateStudentReg", field.Name)
 }
 
 func (ec *executionContext) childFields_EmailAttachmentInfo(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -25993,6 +26064,38 @@ func (ec *executionContext) fieldContext_AssembledExam_maxDuration(_ context.Con
 	return graphql.NewScalarFieldContext("AssembledExam", field, false, false, "Int")
 }
 
+func (ec *executionContext) _AssembledExam_duplicateRegs(ctx context.Context, field graphql.CollectedField, obj *model.AssembledExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AssembledExam_duplicateRegs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DuplicateRegs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.DuplicateStudentReg) graphql.Marshaler {
+			return ec.marshalODuplicateStudentReg2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDuplicateStudentRegᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AssembledExam_duplicateRegs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AssembledExam",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DuplicateStudentReg(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AssembledExamsChange_ancode(ctx context.Context, field graphql.CollectedField, obj *model.AssembledExamsChange) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -28004,6 +28107,98 @@ func (ec *executionContext) _DryRunTestMailStatus_overridden(ctx context.Context
 }
 func (ec *executionContext) fieldContext_DryRunTestMailStatus_overridden(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("DryRunTestMailStatus", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _DuplicateStudentReg_mtknr(ctx context.Context, field graphql.CollectedField, obj *model.DuplicateStudentReg) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DuplicateStudentReg_mtknr(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mtknr, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DuplicateStudentReg_mtknr(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DuplicateStudentReg", field, false, false, "String")
+}
+
+func (ec *executionContext) _DuplicateStudentReg_name(ctx context.Context, field graphql.CollectedField, obj *model.DuplicateStudentReg) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DuplicateStudentReg_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DuplicateStudentReg_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DuplicateStudentReg", field, false, false, "String")
+}
+
+func (ec *executionContext) _DuplicateStudentReg_keptIn(ctx context.Context, field graphql.CollectedField, obj *model.DuplicateStudentReg) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DuplicateStudentReg_keptIn(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.KeptIn, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DuplicateStudentReg_keptIn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DuplicateStudentReg", field, false, false, "String")
+}
+
+func (ec *executionContext) _DuplicateStudentReg_removedFrom(ctx context.Context, field graphql.CollectedField, obj *model.DuplicateStudentReg) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DuplicateStudentReg_removedFrom(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RemovedFrom, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DuplicateStudentReg_removedFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DuplicateStudentReg", field, false, false, "String")
 }
 
 func (ec *executionContext) _EmailAttachmentInfo_kind(ctx context.Context, field graphql.CollectedField, obj *model.EmailAttachmentInfo) (ret graphql.Marshaler) {
@@ -68908,6 +69103,11 @@ func (ec *executionContext) _AssembledExam(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "duplicateRegs":
+			out.Values[i] = ec._AssembledExam_duplicateRegs(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -69857,6 +70057,54 @@ func (ec *executionContext) _DryRunTestMailStatus(ctx context.Context, sel ast.S
 			}
 		case "overridden":
 			out.Values[i] = ec._DryRunTestMailStatus_overridden(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var duplicateStudentRegImplementors = []string{"DuplicateStudentReg"}
+
+func (ec *executionContext) _DuplicateStudentReg(ctx context.Context, sel ast.SelectionSet, obj *model.DuplicateStudentReg) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, duplicateStudentRegImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DuplicateStudentReg")
+		case "mtknr":
+			out.Values[i] = ec._DuplicateStudentReg_mtknr(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._DuplicateStudentReg_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "keptIn":
+			out.Values[i] = ec._DuplicateStudentReg_keptIn(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "removedFrom":
+			out.Values[i] = ec._DuplicateStudentReg_removedFrom(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -82480,6 +82728,14 @@ func (ec *executionContext) marshalNDryRunTestMailStatus2ᚖgithubᚗcomᚋobcod
 	return ec._DryRunTestMailStatus(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNDuplicateStudentReg2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDuplicateStudentReg(ctx context.Context, sel ast.SelectionSet, v *model.DuplicateStudentReg) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DuplicateStudentReg!")
+		return graphql.Null
+	}
+	return ec._DuplicateStudentReg(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNEmailAttachmentInfo2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐEmailAttachmentInfoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.EmailAttachmentInfo) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -86189,6 +86445,25 @@ func (ec *executionContext) marshalOConstraints2ᚖgithubᚗcomᚋobcodeᚋplexa
 		return graphql.Null
 	}
 	return ec._Constraints(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalODuplicateStudentReg2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDuplicateStudentRegᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.DuplicateStudentReg) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDuplicateStudentReg2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDuplicateStudentReg(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalOExamScheduleReport2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleReport(ctx context.Context, sel ast.SelectionSet, v *model.ExamScheduleReport) graphql.Marshaler {

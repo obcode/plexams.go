@@ -104,6 +104,22 @@ type AssembledExam {
   studentRegsCount: Int!
   ntas: [NTA!]!
   maxDuration: Int!
+  """
+  Students listed in more than one Sammelliste for this exam. They stay only in
+  the list of the program they are enrolled in (or the first one) and are taken
+  out of the others. Null for exams assembled before this was introduced.
+  """
+  duplicateRegs: [DuplicateStudentReg!]
+}
+
+"A student listed in several Sammellisten for the same exam."
+type DuplicateStudentReg {
+  mtknr: String!
+  name: String!
+  "the program (Sammelliste) the registration stays in"
+  keptIn: String!
+  "the programs (Sammellisten) it was taken out of"
+  removedFrom: [String!]!
 }
 
 type ZPAConflict {

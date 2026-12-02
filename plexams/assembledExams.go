@@ -130,6 +130,7 @@ func (p *Plexams) PrepareAssembledExams() error {
 			enhancedPrimussExams = append(enhancedPrimussExams,
 				enhancePrimussExam(primussExam, ntaMap, zpaStudentsMap, studentRegsIdx, conflictsIdx))
 		}
+		duplicateRegs := dedupeAcrossPrograms(enhancedPrimussExams)
 		studentRegsCount, ntas := distinctStudentsAndNtas(enhancedPrimussExams)
 
 		conflictsMap := make(map[int]*model.ZPAConflict)
@@ -212,6 +213,7 @@ func (p *Plexams) PrepareAssembledExams() error {
 			StudentRegsCount: studentRegsCount,
 			Ntas:             ntas,
 			MaxDuration:      maxDuration,
+			DuplicateRegs:    duplicateRegs,
 		})
 
 		err = spinner.Stop()
@@ -433,4 +435,77 @@ func distinctStudentsAndNtas(exams []*model.EnhancedPrimussExam) (int, []*model.
 		}
 	}
 	return len(students), ntas
+}
+
+// dedupeAcrossPrograms keeps a student listed in several Sammellisten of one exam
+// (e.g. DC and IF) in one list only: the list of the program the student is
+// enrolled in (Primuss column Stg), otherwise the first list. The student is
+// taken out of the other lists, NTAs included, and reported.
+func dedupeAcrossPrograms(exams []*model.EnhancedPrimussExam) []*model.DuplicateStudentReg {
+	type occurrence struct {
+		exam *model.EnhancedPrimussExam
+		reg  *model.EnhancedStudentReg
+	}
+	byStudent := make(map[string][]occurrence)
+	var order []string
+	for _, e := range exams {
+		for _, reg := range e.StudentRegs {
+			if _, ok := byStudent[reg.Mtknr]; !ok {
+				order = append(order, reg.Mtknr)
+			}
+			byStudent[reg.Mtknr] = append(byStudent[reg.Mtknr], occurrence{e, reg})
+		}
+	}
+
+	remove := make(map[*model.EnhancedPrimussExam]map[string]bool)
+	duplicates := make([]*model.DuplicateStudentReg, 0)
+	for _, mtknr := range order {
+		occs := byStudent[mtknr]
+		if len(occs) < 2 {
+			continue
+		}
+		keep := 0
+		for i, o := range occs {
+			if o.reg.Program != "" && o.reg.Program == o.exam.Exam.Program {
+				keep = i
+				break
+			}
+		}
+		dup := &model.DuplicateStudentReg{
+			Mtknr:       mtknr,
+			Name:        occs[keep].reg.Name,
+			KeptIn:      occs[keep].exam.Exam.Program,
+			RemovedFrom: []string{},
+		}
+		for i, o := range occs {
+			if i == keep {
+				continue
+			}
+			if remove[o.exam] == nil {
+				remove[o.exam] = make(map[string]bool)
+			}
+			remove[o.exam][mtknr] = true
+			dup.RemovedFrom = append(dup.RemovedFrom, o.exam.Exam.Program)
+		}
+		duplicates = append(duplicates, dup)
+	}
+
+	for e, gone := range remove {
+		regs := e.StudentRegs[:0]
+		for _, reg := range e.StudentRegs {
+			if !gone[reg.Mtknr] {
+				regs = append(regs, reg)
+			}
+		}
+		e.StudentRegs = regs
+		ntas := make([]*model.NTA, 0, len(e.Ntas))
+		for _, nta := range e.Ntas {
+			if !gone[nta.Mtknr] {
+				ntas = append(ntas, nta)
+			}
+		}
+		e.Ntas = ntas
+	}
+	sort.Slice(duplicates, func(i, j int) bool { return duplicates[i].Name < duplicates[j].Name })
+	return duplicates
 }

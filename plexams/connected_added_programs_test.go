@@ -50,3 +50,23 @@ func TestDisconnectedZPAMappingIsSkipped(t *testing.T) {
 		t.Errorf("added = %v, disconnected = %v", exam.AddedPrograms, exam.DisconnectedPrograms)
 	}
 }
+
+// After switching a program off, the row must not suggest that program again.
+func TestDropSuggestionsForDisconnected(t *testing.T) {
+	wt, wd := "WT", "WD"
+	exam := &model.ConnectedExam{
+		OtherPrimussExams: []*model.PrimussExam{{Program: "WT", AnCode: 114}, {Program: "IF", AnCode: 114}},
+		Warnings: []*model.ConnectedExamWarning{
+			{Level: "warning", Message: "gleiche Nummer auch in WT/114", Program: &wt},
+			{Level: "info", Message: "WD-Schreibweise", Program: &wd},
+			{Level: "warning", Message: "ohne Bezug"},
+		},
+	}
+	dropSuggestionsFor(exam, []string{"WT"})
+	if len(exam.OtherPrimussExams) != 1 || exam.OtherPrimussExams[0].Program != "IF" {
+		t.Errorf("otherPrimussExams = %v, want only IF", exam.OtherPrimussExams)
+	}
+	if len(exam.Warnings) != 2 {
+		t.Errorf("warnings = %d, want 2 (WT hint dropped)", len(exam.Warnings))
+	}
+}

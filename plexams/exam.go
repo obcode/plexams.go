@@ -518,6 +518,7 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
 		exam.AddedPrograms = programsOf(added[zpaExam.AnCode], false)
 		exam.DisconnectedPrograms = programsOf(added[zpaExam.AnCode], true)
+		dropSuggestionsFor(exam, exam.DisconnectedPrograms)
 		exams = append(exams, exam)
 	}
 
@@ -563,6 +564,21 @@ func programsOf(added []model.ZPAPrimussAncodes, disconnected bool) []string {
 	return programs
 }
 
+// dropSuggestionsFor removes the "same number in program X" / "maybe X/n" hints and
+// candidates for programs a planner switched off on purpose: they would only
+// suggest connecting the very Primuss exam that was just disconnected.
+func dropSuggestionsFor(exam *model.ConnectedExam, programs []string) {
+	if len(programs) == 0 {
+		return
+	}
+	exam.OtherPrimussExams = slices.DeleteFunc(exam.OtherPrimussExams, func(pe *model.PrimussExam) bool {
+		return slices.Contains(programs, pe.Program)
+	})
+	exam.Warnings = slices.DeleteFunc(exam.Warnings, func(w *model.ConnectedExamWarning) bool {
+		return w.Program != nil && slices.Contains(programs, *w.Program)
+	})
+}
+
 // GetConnectedExam computes a single connected exam on the fly.
 func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.ConnectedExam, error) {
 	allPrograms, err := p.dbClient.GetPrograms(ctx)
@@ -594,6 +610,7 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
 		exam.AddedPrograms = programsOf(added, false)
 		exam.DisconnectedPrograms = programsOf(added, true)
+		dropSuggestionsFor(exam, exam.DisconnectedPrograms)
 		return p.withSharedPrimussWarnings(ctx, exam)
 	}
 

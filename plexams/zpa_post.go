@@ -76,7 +76,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 
 	reporter.Step(fmt.Sprintf("übertrage %d Anmeldungen in Paketen zu je %d ins ZPA", len(zpaStudentRegs), chunkSize))
 
-	for from := 0; from <= len(zpaStudentRegs); from += chunkSize {
+	for from := 0; from < len(zpaStudentRegs); from += chunkSize {
 		to := from + chunkSize
 		if to > len(zpaStudentRegs) {
 			to = len(zpaStudentRegs)

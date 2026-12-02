@@ -50,26 +50,10 @@ func (zpa *ZPA) get(path string, v any) error {
 }
 
 func (zpa *ZPA) post(path string, rawBody any) (status string, body []byte, err error) {
-	realBody, err := json.Marshal(rawBody)
+	resp, body, err := zpa.postRaw(path, rawBody)
 	if err != nil {
-		return "", nil, fmt.Errorf("cannot encode ZPA request body for %s: %w", path, err)
+		return "", nil, err
 	}
-
-	req, err := http.NewRequest("POST", fmt.Sprintf("%s/%s", zpa.baseurl, path), bytes.NewBuffer(realBody))
-	if err != nil {
-		return "", nil, fmt.Errorf("cannot build ZPA request for %s: %w", path, err)
-	}
-	req.Header.Add("Accept", "*/*")
-	req.Header.Add("Content-Type", "application/json")
-	req.Header.Add("Authorization", fmt.Sprintf("Token %s", zpa.token.Token))
-
-	resp, err := zpa.client.Do(req)
-	if err != nil {
-		return "", nil, unreachable("Übertragung nach "+path, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck
-
-	body, _ = io.ReadAll(resp.Body)
 	// A non-2xx HTTP status is a real upload failure. Turn it into an error
 	// (keeping the response body, which carries ZPA's error message) so callers
 	// don't mistake a rejected upload for a successful one.
@@ -77,4 +61,30 @@ func (zpa *ZPA) post(path string, rawBody any) (status string, body []byte, err 
 		return resp.Status, body, refused("Übertragung nach "+path, resp, body)
 	}
 	return resp.Status, body, nil
+}
+
+// postRaw sends the request and returns the answer whatever its status; only a
+// failure to reach the ZPA is an error.
+func (zpa *ZPA) postRaw(path string, rawBody any) (*http.Response, []byte, error) {
+	realBody, err := json.Marshal(rawBody)
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot encode ZPA request body for %s: %w", path, err)
+	}
+
+	req, err := http.NewRequest("POST", fmt.Sprintf("%s/%s", zpa.baseurl, path), bytes.NewBuffer(realBody))
+	if err != nil {
+		return nil, nil, fmt.Errorf("cannot build ZPA request for %s: %w", path, err)
+	}
+	req.Header.Add("Accept", "*/*")
+	req.Header.Add("Content-Type", "application/json")
+	req.Header.Add("Authorization", fmt.Sprintf("Token %s", zpa.token.Token))
+
+	resp, err := zpa.client.Do(req)
+	if err != nil {
+		return nil, nil, unreachable("Übertragung nach "+path, err)
+	}
+	defer resp.Body.Close() //nolint:errcheck
+
+	body, _ := io.ReadAll(resp.Body)
+	return resp, body, nil
 }

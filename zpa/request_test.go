@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/apierr"
 )
 
@@ -62,5 +63,34 @@ func TestGetValidJSON(t *testing.T) {
 	}
 	if len(out) != 2 || out[0].Name != "A" {
 		t.Errorf("unexpected decode: %+v", out)
+	}
+}
+
+func TestPostStudentRegsPerItemErrorsAreNotAFailure(t *testing.T) {
+	zpa, srv := testZPA(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`[{},{"program":"Does not meet student's program: DA != RS"},{}]`))
+	})
+	defer srv.Close()
+
+	regs := []*model.ZPAStudentReg{{}, {}, {}}
+	_, body, err := zpa.PostStudentRegsToZPA(regs)
+	if err != nil {
+		t.Fatalf("per-item errors must not fail the upload, got: %v", err)
+	}
+	if !strings.Contains(string(body), "Does not meet") {
+		t.Errorf("body must be passed on, got: %s", body)
+	}
+}
+
+func TestPostStudentRegsOther400IsAFailure(t *testing.T) {
+	zpa, srv := testZPA(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"detail":"invalid semester"}`))
+	})
+	defer srv.Close()
+
+	if _, _, err := zpa.PostStudentRegsToZPA([]*model.ZPAStudentReg{{}, {}}); err == nil {
+		t.Fatal("a 400 without a per-item answer must stay an error")
 	}
 }

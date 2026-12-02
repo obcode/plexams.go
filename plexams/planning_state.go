@@ -33,7 +33,6 @@ const (
 	condConstraintsEntered        = "constraintsEntered"
 	condExamPlanningInfoSent      = "examPlanningInfoSent"
 	condAssembledExams            = "assembledExams"
-	condStudentRegs               = "studentRegs"
 	condStudentRegsUploaded       = "studentRegsUploaded"
 	condPrimussDataAllSent        = "primussDataAllSent"
 	condNTARoomAloneSent          = "ntaRoomAloneSent"
@@ -80,8 +79,7 @@ var planningConditionDefs = []planstate.CondDef{
 	{Key: condPrimussImported, Title: "Primuss-Anmeldedaten importiert", Phase: "phase0"},
 	{Key: condZpaPrimussConnected, Title: "ZPA- & Primuss-Prüfungen verknüpft", Phase: "phase0"},
 	{Key: condConstraintsEntered, Title: "Vorgaben der Prüfungen eingetragen", Phase: "phase0"},
-	{Key: condAssembledExams, Title: "Aufbereitete Prüfungen erstellt", Phase: "phase0"},
-	{Key: condStudentRegs, Title: "Anmeldungen je Studierender:m erstellt", Phase: "phase0"},
+	{Key: condAssembledExams, Title: "Aufbereitete Prüfungen & Anmeldungen je Studierender:m erstellt", Phase: "phase0"},
 	{Key: condStudentRegsUploaded, Title: "Anmeldungen ins ZPA hochgeladen", Phase: "phase0"},
 	{Key: condPrimussDataAllSent, Title: "Primuss-Daten an alle verschickt", Phase: "phase0"},
 	{Key: condNTARoomAloneSent, Title: "Info an NTAs mit eigenem Raum verschickt", Phase: "phase0"},

@@ -168,6 +168,5 @@ func (p *Plexams) PrepareStudentRegs() error {
 	if err := p.dbClient.SetStudentRegsDirty(ctx, false, "", time.Now()); err != nil {
 		log.Error().Err(err).Msg("cannot clear student-regs dirty flag")
 	}
-	p.markCondition(ctx, condStudentRegs)
 	return nil
 }

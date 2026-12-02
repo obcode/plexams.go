@@ -20,6 +20,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	}
 
 	zpaStudentRegs := make([]*model.ZPAStudentReg, 0)
+	studentNames := make(map[string]string)
 
 	for _, program := range p.zpa.fk07programs {
 		studentRegs, err := p.dbClient.StudentRegsForProgram(ctx, program)
@@ -32,6 +33,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		for _, studentReg := range studentRegs {
 			zpaStudentReg := p.zpa.client.StudentReg2ZPAStudentReg(studentReg)
 			zpaStudentReg.Program = zpaCode
+			studentNames[studentReg.Mtknr] = studentReg.Name
 			zpaStudentRegs = append(zpaStudentRegs, zpaStudentReg)
 		}
 	}
@@ -101,6 +103,8 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	if err != nil {
 		return nil, nil, err
 	}
+
+	p.reportRejectedRegs(ctx, reporter, regsWithErrors, studentNames)
 
 	p.markCondition(ctx, condStudentRegsUploaded)
 	reporter.StopProgress(fmt.Sprintf("%d Anmeldungen übertragen: %d im ZPA gespeichert, %d hat das ZPA nicht angenommen", len(zpaStudentRegs), stored, len(regsWithErrors)))

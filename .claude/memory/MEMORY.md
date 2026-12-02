@@ -60,3 +60,4 @@
 - [Exam source lookup](exam-source-lookup.md) — GetZpaExamByAncode also returns external exams (shared table); source filter since 2026-11-27; ExamByAncode for any source
 - [exam follower constraint](exam-follower-constraint.md) — planWithoutRegs + sameTimeAndRoomAs (follower takes host's time and rooms); sync hooks, live-constraints rule in the room plan, the invigilation-save bug found on the way (2026-11-30)
 - [Primuss: zuordnen statt umnummerieren](primuss-mapping-not-renumbering.md) — fixPrimussAncode entfernt (2026-11-30); Korrektur nur über manuelle Zuordnung, die ZPA pro Studiengang überschreibt; addedPrograms
+- [Prüfungen: Studiengangsgruppen](assembled-exam-program-groups.md) — doppelte Anmeldungen, Gruppe ohne Primuss-Liste (IN aus WD-Liste), Mails auch mit RS; 2026-12-02

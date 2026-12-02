@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/logrusorgru/aurora"
@@ -43,6 +44,16 @@ func (p *Plexams) PrepareAssembledExams() error {
 		} else {
 			log.Debug().Str("mtknr", nta.Mtknr).Msg("NOT adding deactivated nta")
 		}
+	}
+
+	studyPrograms, err := p.dbClient.StudyPrograms(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get study programs")
+		return err
+	}
+	knownPrograms := make(map[string]bool, len(studyPrograms))
+	for _, sp := range studyPrograms {
+		knownPrograms[sp.Shortname] = true
 	}
 
 	zpaStudents, err := p.GetZPAStudents(ctx)
@@ -131,6 +142,8 @@ func (p *Plexams) PrepareAssembledExams() error {
 				enhancePrimussExam(primussExam, ntaMap, zpaStudentsMap, studentRegsIdx, conflictsIdx))
 		}
 		duplicateRegs := dedupeAcrossPrograms(enhancedPrimussExams)
+		enhancedPrimussExams = moveToEnrolmentPrograms(enhancedPrimussExams, connectedExam.ZpaExam.AnCode,
+			func(program string) bool { return knownPrograms[program] })
 		studentRegsCount, ntas := distinctStudentsAndNtas(enhancedPrimussExams)
 
 		conflictsMap := make(map[int]*model.ZPAConflict)
@@ -508,4 +521,97 @@ func dedupeAcrossPrograms(exams []*model.EnhancedPrimussExam) []*model.Duplicate
 	}
 	sort.Slice(duplicates, func(i, j int) bool { return duplicates[i].Name < duplicates[j].Name })
 	return duplicates
+}
+
+// moveToEnrolmentPrograms takes students out of a Sammelliste when they are
+// enrolled in another program that the exam has no Sammelliste for, and puts them
+// into a group of their own program, marked withoutPrimussList. Example: a Master
+// IN student who has to repeat a Bachelor module registers through the WD list;
+// the exam then shows WD without her and IN with her, and a filter on IN finds it.
+//
+// known says which programs qualify: for the assembled exams the programs of the
+// master data (another faculty's student stays in the list they came with), for
+// the registration mails every program. A program with the same letters as the list (DC vs.
+// DC-M) is not a different program here.
+func moveToEnrolmentPrograms(exams []*model.EnhancedPrimussExam, zpaAncode int, known func(string) bool) []*model.EnhancedPrimussExam {
+	letters := func(program string) string {
+		base, _, _ := strings.Cut(program, "-")
+		return base
+	}
+	hasList := make(map[string]bool)
+	for _, e := range exams {
+		hasList[letters(e.Exam.Program)] = true
+	}
+
+	groups := make(map[string]*model.EnhancedPrimussExam)
+	var order []string
+	for _, e := range exams {
+		keep := e.StudentRegs[:0]
+		moved := make(map[string]string) // mtknr -> program
+		for _, reg := range e.StudentRegs {
+			target := reg.Program
+			if target == "" || !known(target) || letters(target) == letters(e.Exam.Program) || hasList[letters(target)] {
+				keep = append(keep, reg)
+				continue
+			}
+			g, ok := groups[target]
+			if !ok {
+				g = &model.EnhancedPrimussExam{
+					Exam: &model.PrimussExam{
+						AnCode:     zpaAncode,
+						Module:     e.Exam.Module,
+						MainExamer: e.Exam.MainExamer,
+						Program:    target,
+						ExamType:   e.Exam.ExamType,
+						Presence:   e.Exam.Presence,
+					},
+					StudentRegs:        []*model.EnhancedStudentReg{},
+					Conflicts:          []*model.Conflict{},
+					Ntas:               []*model.NTA{},
+					WithoutPrimussList: true,
+				}
+				groups[target] = g
+				order = append(order, target)
+			}
+			g.StudentRegs = append(g.StudentRegs, reg)
+			moved[reg.Mtknr] = target
+		}
+		e.StudentRegs = keep
+		if len(moved) == 0 {
+			continue
+		}
+		ntas := make([]*model.NTA, 0, len(e.Ntas))
+		for _, nta := range e.Ntas {
+			if target, ok := moved[nta.Mtknr]; ok {
+				groups[target].Ntas = append(groups[target].Ntas, nta)
+				continue
+			}
+			ntas = append(ntas, nta)
+		}
+		e.Ntas = ntas
+	}
+
+	sort.Strings(order)
+	for _, program := range order {
+		exams = append(exams, groups[program])
+	}
+	return exams
+}
+
+// examForMail returns a copy of the exam for the registration mail to the
+// examiner, where every student enrolled in a program without its own Sammelliste
+// for this exam, another faculty's included (e.g. RS), is listed under that
+// program. The stored exam is not changed.
+func examForMail(exam *model.AssembledExam) *model.AssembledExam {
+	mail := *exam
+	mail.PrimussExams = make([]*model.EnhancedPrimussExam, 0, len(exam.PrimussExams))
+	for _, pe := range exam.PrimussExams {
+		c := *pe
+		c.StudentRegs = append([]*model.EnhancedStudentReg(nil), pe.StudentRegs...)
+		c.Ntas = append([]*model.NTA(nil), pe.Ntas...)
+		mail.PrimussExams = append(mail.PrimussExams, &c)
+	}
+	mail.PrimussExams = moveToEnrolmentPrograms(mail.PrimussExams, exam.Ancode,
+		func(program string) bool { return program != "" })
+	return &mail
 }

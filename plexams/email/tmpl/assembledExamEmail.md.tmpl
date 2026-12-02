@@ -15,7 +15,7 @@ Sofern uns bekannt, sind Studierende mit Nachteilsausgleich unten angegeben. Sol
 Anmerkung: E-Mail-Adressen von Studierenden gibt es nur wenn der jeweilige Studierende im ZPA vorhanden ist.
 {{ range .Exam.PrimussExams }}
 {{ if ne (len .StudentRegs) 0 }}
-**Studiengang {{ .Exam.Program }}** — Anmeldungen:
+**Studiengang {{ .Exam.Program }}**{{ if .WithoutPrimussList }} (über die Sammelliste eines anderen Studiengangs angemeldet){{ end }} — Anmeldungen:
 {{ range .StudentRegs }}
 - {{ .Name }}{{ if ne .ZpaStudent nil }} ({{ .ZpaStudent.Gender }}) <{{ .ZpaStudent.Email }}>{{ end }}
 {{- end }}

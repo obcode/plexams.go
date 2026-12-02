@@ -333,10 +333,11 @@ type ComplexityRoot struct {
 	}
 
 	EnhancedPrimussExam struct {
-		Conflicts   func(childComplexity int) int
-		Exam        func(childComplexity int) int
-		Ntas        func(childComplexity int) int
-		StudentRegs func(childComplexity int) int
+		Conflicts          func(childComplexity int) int
+		Exam               func(childComplexity int) int
+		Ntas               func(childComplexity int) int
+		StudentRegs        func(childComplexity int) int
+		WithoutPrimussList func(childComplexity int) int
 	}
 
 	EnhancedStudentReg struct {
@@ -3679,6 +3680,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.EnhancedPrimussExam.StudentRegs(childComplexity), true
+	case "EnhancedPrimussExam.withoutPrimussList":
+		if e.ComplexityRoot.EnhancedPrimussExam.WithoutPrimussList == nil {
+			break
+		}
+
+		return e.ComplexityRoot.EnhancedPrimussExam.WithoutPrimussList(childComplexity), true
 
 	case "EnhancedStudentReg.group":
 		if e.ComplexityRoot.EnhancedStudentReg.Group == nil {
@@ -15498,6 +15505,12 @@ type EnhancedPrimussExam {
   studentRegs: [EnhancedStudentReg!]!
   conflicts: [Conflict!]!
   ntas: [NTA!]!
+  """
+  True for a group Plexams built itself: students enrolled in a program the exam
+  has no Sammelliste for (e.g. an IN student in the WD list), moved here from the
+  list they came with. exam.ancode is then the ZPA ancode.
+  """
+  withoutPrimussList: Boolean!
 }
 
 type PrimussExamWithCount {
@@ -17488,6 +17501,8 @@ func (ec *executionContext) childFields_EnhancedPrimussExam(ctx context.Context,
 		return ec.fieldContext_EnhancedPrimussExam_conflicts(ctx, field)
 	case "ntas":
 		return ec.fieldContext_EnhancedPrimussExam_ntas(ctx, field)
+	case "withoutPrimussList":
+		return ec.fieldContext_EnhancedPrimussExam_withoutPrimussList(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type EnhancedPrimussExam", field.Name)
 }
@@ -29026,6 +29041,29 @@ func (ec *executionContext) fieldContext_EnhancedPrimussExam_ntas(_ context.Cont
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _EnhancedPrimussExam_withoutPrimussList(ctx context.Context, field graphql.CollectedField, obj *model.EnhancedPrimussExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_EnhancedPrimussExam_withoutPrimussList(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WithoutPrimussList, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_EnhancedPrimussExam_withoutPrimussList(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("EnhancedPrimussExam", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _EnhancedStudentReg_mtknr(ctx context.Context, field graphql.CollectedField, obj *model.EnhancedStudentReg) (ret graphql.Marshaler) {
@@ -70471,6 +70509,11 @@ func (ec *executionContext) _EnhancedPrimussExam(ctx context.Context, sel ast.Se
 			}
 		case "ntas":
 			out.Values[i] = ec._EnhancedPrimussExam_ntas(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "withoutPrimussList":
+			out.Values[i] = ec._EnhancedPrimussExam_withoutPrimussList(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

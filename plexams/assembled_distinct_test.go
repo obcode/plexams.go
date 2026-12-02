@@ -58,3 +58,59 @@ func TestDedupeAcrossProgramsFallsBackToFirstList(t *testing.T) {
 		t.Errorf("want the student kept in the first list WD: %+v", dups)
 	}
 }
+
+func TestMoveToEnrolmentPrograms(t *testing.T) {
+	known := map[string]bool{"WD": true, "WT": true, "IN": true, "DC": true, "DC-M": true, "IF": true}
+	nta := &model.NTA{Mtknr: "in"}
+	wd := &model.EnhancedPrimussExam{
+		Exam: &model.PrimussExam{Program: "WD", AnCode: 246, Module: "M"},
+		StudentRegs: []*model.EnhancedStudentReg{
+			{Mtknr: "wd", Program: "WD"},
+			{Mtknr: "in", Program: "IN"}, // own program, no IN list -> moved
+			{Mtknr: "rs", Program: "RS"}, // other faculty -> stays
+			{Mtknr: "if", Program: "IF"}, // the exam has an IF list -> stays
+		},
+		Ntas: []*model.NTA{nta},
+	}
+	ifx := &model.EnhancedPrimussExam{Exam: &model.PrimussExam{Program: "IF"}}
+	dcm := &model.EnhancedPrimussExam{
+		Exam:        &model.PrimussExam{Program: "DC-M"},
+		StudentRegs: []*model.EnhancedStudentReg{{Mtknr: "dc", Program: "DC"}}, // same letters -> stays
+	}
+
+	out := moveToEnrolmentPrograms([]*model.EnhancedPrimussExam{wd, ifx, dcm}, 999, func(p string) bool { return known[p] })
+
+	if len(out) != 4 {
+		t.Fatalf("want one extra group, got %d lists", len(out))
+	}
+	in := out[3]
+	if !in.WithoutPrimussList || in.Exam.Program != "IN" || in.Exam.AnCode != 999 || in.Exam.Module != "M" {
+		t.Errorf("unexpected group: %+v / %+v", in, in.Exam)
+	}
+	if len(in.StudentRegs) != 1 || in.StudentRegs[0].Mtknr != "in" || len(in.Ntas) != 1 {
+		t.Errorf("IN group must hold the student and her NTA: %+v", in)
+	}
+	if len(wd.StudentRegs) != 3 || len(wd.Ntas) != 0 {
+		t.Errorf("WD must keep wd, rs, if and lose the NTA: %+v", wd.StudentRegs)
+	}
+	if len(dcm.StudentRegs) != 1 {
+		t.Error("a DC student in the DC-M list must stay")
+	}
+}
+
+func TestExamForMailListsOtherFacultiesSeparately(t *testing.T) {
+	wd := &model.EnhancedPrimussExam{
+		Exam:        &model.PrimussExam{Program: "WD"},
+		StudentRegs: []*model.EnhancedStudentReg{{Mtknr: "1", Program: "WD"}, {Mtknr: "2", Program: "RS"}},
+	}
+	exam := &model.AssembledExam{Ancode: 246, PrimussExams: []*model.EnhancedPrimussExam{wd}}
+
+	mail := examForMail(exam)
+
+	if len(mail.PrimussExams) != 2 || mail.PrimussExams[1].Exam.Program != "RS" {
+		t.Fatalf("want an RS section in the mail: %+v", mail.PrimussExams)
+	}
+	if len(exam.PrimussExams) != 1 || len(wd.StudentRegs) != 2 {
+		t.Error("the stored exam must not change")
+	}
+}

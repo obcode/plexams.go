@@ -104,7 +104,7 @@ func (p *Plexams) sendAssembledExamMail(exam *model.AssembledExam, teachersMap m
 	if err := p.sendAssembledExamMailToTeacher(run, to, &AssembledExamMailData{
 		FromDate:       p.semesterConfig.From.Format("02.01.2006"),
 		ToDate:         p.semesterConfig.Days[len(p.semesterConfig.Days)-1].Date.Format("02.01.2006"),
-		Exam:           exam,
+		Exam:           examForMail(exam),
 		Teacher:        teacher,
 		PlanerName:     p.planer.Name,
 		HasStudentRegs: hasStudentRegs,

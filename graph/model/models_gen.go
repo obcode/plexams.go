@@ -402,6 +402,10 @@ type EnhancedPrimussExam struct {
 	StudentRegs []*EnhancedStudentReg `json:"studentRegs"`
 	Conflicts   []*Conflict           `json:"conflicts"`
 	Ntas        []*NTA                `json:"ntas"`
+	// True for a group Plexams built itself: students enrolled in a program the exam
+	// has no Sammelliste for (e.g. an IN student in the WD list), moved here from the
+	// list they came with. exam.ancode is then the ZPA ancode.
+	WithoutPrimussList bool `json:"withoutPrimussList"`
 }
 
 type EnhancedStudentReg struct {

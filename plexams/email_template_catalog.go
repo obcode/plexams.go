@@ -107,6 +107,7 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 			v("{{ .ToDate }}", "Ende des Prüfungszeitraums.", "24.07.2026"),
 			v("{{ range .Exam.PrimussExams }}", "Schleife über die Primuss-Prüfungen (je Studiengang).", "1 Studiengang"),
 			v("{{ .Exam.Program }}", "Studiengangskürzel (innerhalb der Schleife).", "IF"),
+			v("{{ .WithoutPrimussList }}", "Wahr, wenn der Studiengang keine eigene Sammelliste hat und die Studierenden über die Liste eines anderen Studiengangs angemeldet sind (innerhalb der Schleife).", "false"),
 			v("{{ range .StudentRegs }}", "Schleife über die Anmeldungen eines Studiengangs.", "2 Anmeldungen"),
 			v("{{ .Name }}", "Name der/des angemeldeten Studierenden.", "Anna Beispiel"),
 			v("{{ .ZpaStudent.Gender }}", "Geschlecht laut ZPA (nur wenn im ZPA vorhanden).", "w"),

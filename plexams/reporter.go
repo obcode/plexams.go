@@ -111,3 +111,25 @@ func (r *ConsoleReporter) StopProgressFail(finalMsg string) {
 	_ = r.spinner.StopFail()
 	r.spinner = nil
 }
+
+// CodedWarner is implemented by reporters that can tag a warning with a stable
+// code, so a client can react to it (e.g. offer a link) without parsing text.
+type CodedWarner interface {
+	WarnCodef(code, format string, a ...any)
+}
+
+// Warning codes on stream lines (see LogLine.code).
+const (
+	// WarnCodeZPARegRejections: the ZPA refused registrations on upload.
+	WarnCodeZPARegRejections = "ZPA_REG_REJECTIONS"
+)
+
+// warnCodef emits a coded warning where the reporter supports it, a plain one
+// otherwise.
+func warnCodef(r Reporter, code, format string, a ...any) {
+	if cw, ok := r.(CodedWarner); ok {
+		cw.WarnCodef(code, format, a...)
+		return
+	}
+	r.Warnf(format, a...)
+}

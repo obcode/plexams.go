@@ -188,7 +188,7 @@ func (p *Plexams) reportRejectedRegs(ctx context.Context, reporter Reporter, rej
 	}
 	rejections, err := p.resolveRejections(ctx, rejected, names)
 	if err != nil {
-		reporter.Warnf("Das ZPA hat %d Anmeldungen nicht angenommen; die Gründe konnten nicht aufbereitet werden.", len(rejected))
+		warnCodef(reporter, WarnCodeZPARegRejections, "Das ZPA hat %d Anmeldungen nicht angenommen; die Gründe konnten nicht aufbereitet werden.", len(rejected))
 		return
 	}
 
@@ -207,11 +207,10 @@ func (p *Plexams) reportRejectedRegs(ctx context.Context, reporter Reporter, rej
 		g.ancodes[r.Ancode] = true
 	}
 
-	reporter.Warnf("Das ZPA hat %d Anmeldungen nicht angenommen:", len(rejected))
+	warnCodef(reporter, WarnCodeZPARegRejections, "Das ZPA hat %d Anmeldungen nicht angenommen:", len(rejected))
 	for _, k := range model.AllZPARegRejectionKind {
 		if g, ok := groups[k]; ok {
 			reporter.Printf("  %s: %d Anmeldungen, %d Prüfungen\n", kindLabel(k), g.count, len(g.ancodes))
 		}
 	}
-	reporter.Printf("Einzelheiten: Seite „Abgelehnte Anmeldungen“ (/zpa/rejections)\n")
 }

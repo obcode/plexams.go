@@ -16160,7 +16160,9 @@ type LogLine {
   text: String!
   """
   Set on an ERROR line whose cause is known: a stable code (BUSY, PUBLISHED_LOCKED,
-  ALREADY_SENT, ...) a client can react to without parsing text.
+  ALREADY_SENT, ...) a client can react to without parsing text. Also set on a few
+  WARN lines that point to a follow-up page: ZPA_REG_REJECTIONS (the ZPA refused
+  registrations; details under the rejected registrations).
   """
   code: String
   progress: OptimizerProgress

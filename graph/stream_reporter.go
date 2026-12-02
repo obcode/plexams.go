@@ -47,6 +47,11 @@ func (r *streamReporter) Warnf(format string, a ...any) {
 	r.emit(model.LogLevelWarn, fmt.Sprintf(format, a...))
 }
 
+// WarnCodef emits a warning tagged with a stable code (plexams.CodedWarner).
+func (r *streamReporter) WarnCodef(code, format string, a ...any) {
+	r.send(&model.LogLine{Level: model.LogLevelWarn, Text: fmt.Sprintf(format, a...), Code: &code})
+}
+
 func (r *streamReporter) Step(msg string) {
 	r.send(&model.LogLine{Level: model.LogLevelProgress, Text: msg})
 }

@@ -21,9 +21,16 @@ extend type Mutation {
   addPrimussAncode(zpaAncode: Int!, program: String!, primussAncode: Int!): ConnectedExam!
   """
   Remove a (manually added) Primuss ancode mapping of a program from a ZPA exam.
+  A ZPA mapping it overrode or switched off applies again.
   Returns the (live computed) connected exam.
   """
   removePrimussAncode(zpaAncode: Int!, program: String!): ConnectedExam!
+  """
+  Switch off the Primuss mapping of a program for an exam, also one that comes from
+  ZPA (e.g. ZPA links the Primuss exam to the wrong exam). Undone by
+  removePrimussAncode. Returns the (live computed) connected exam.
+  """
+  disconnectPrimussAncode(zpaAncode: Int!, program: String!): ConnectedExam!
 }
 
 type ExamWithRegsAndRooms {
@@ -43,9 +50,15 @@ type ConnectedExam {
   """
   Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
   removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
-  removed, only overridden per program by adding another one.
+  removed, only overridden per program by adding another one or switched off with
+  disconnectPrimussAncode.
   """
   addedPrograms: [String!]!
+  """
+  Programs whose mapping was switched off by hand (disconnectPrimussAncode); they
+  are not in primussExams. removePrimussAncode restores the ZPA mapping.
+  """
+  disconnectedPrograms: [String!]!
   """
   Only for a generated exam of a joint program that no longer belongs to a row of
   the joint import (orphaned): the import rows it can be given back with

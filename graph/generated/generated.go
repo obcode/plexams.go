@@ -206,6 +206,7 @@ type ComplexityRoot struct {
 
 	ConnectedExam struct {
 		AddedPrograms         func(childComplexity int) int
+		DisconnectedPrograms  func(childComplexity int) int
 		JointOrphanCandidates func(childComplexity int) int
 		OtherPrimussExams     func(childComplexity int) int
 		PrimussExams          func(childComplexity int) int
@@ -860,6 +861,7 @@ type ComplexityRoot struct {
 		DeleteStudyProgram            func(childComplexity int, shortname string) int
 		DeleteTodo                    func(childComplexity int, id int) int
 		DisconnectPreplanExam         func(childComplexity int, id int) int
+		DisconnectPrimussAncode       func(childComplexity int, zpaAncode int, program string) int
 		Exahm                         func(childComplexity int, ancode int) int
 		FixExamRoomsPhase             func(childComplexity int) int
 		GenerateAssembledExams        func(childComplexity int) int
@@ -2149,6 +2151,7 @@ type MutationResolver interface {
 	ResetEmailTemplate(ctx context.Context, name string) (bool, error)
 	AddPrimussAncode(ctx context.Context, zpaAncode int, program string, primussAncode int) (*model.ConnectedExam, error)
 	RemovePrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error)
+	DisconnectPrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error)
 	SetStudentConflictDecision(ctx context.Context, ancode1 int, ancode2 int, mtknr string, decision model.ConflictDecision) (bool, error)
 	RemoveStudentConflictDecision(ctx context.Context, ancode1 int, ancode2 int, mtknr string) (bool, error)
 	SetExamsCanShareSlot(ctx context.Context, ancode1 int, ancode2 int) (bool, error)
@@ -3134,6 +3137,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConnectedExam.AddedPrograms(childComplexity), true
+	case "ConnectedExam.disconnectedPrograms":
+		if e.ComplexityRoot.ConnectedExam.DisconnectedPrograms == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConnectedExam.DisconnectedPrograms(childComplexity), true
 	case "ConnectedExam.jointOrphanCandidates":
 		if e.ComplexityRoot.ConnectedExam.JointOrphanCandidates == nil {
 			break
@@ -6079,6 +6088,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DisconnectPreplanExam(childComplexity, args["id"].(int)), true
+	case "Mutation.disconnectPrimussAncode":
+		if e.ComplexityRoot.Mutation.DisconnectPrimussAncode == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_disconnectPrimussAncode_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DisconnectPrimussAncode(childComplexity, args["zpaAncode"].(int), args["program"].(string)), true
 	case "Mutation.exahm":
 		if e.ComplexityRoot.Mutation.Exahm == nil {
 			break
@@ -13359,9 +13379,16 @@ extend type Mutation {
   addPrimussAncode(zpaAncode: Int!, program: String!, primussAncode: Int!): ConnectedExam!
   """
   Remove a (manually added) Primuss ancode mapping of a program from a ZPA exam.
+  A ZPA mapping it overrode or switched off applies again.
   Returns the (live computed) connected exam.
   """
   removePrimussAncode(zpaAncode: Int!, program: String!): ConnectedExam!
+  """
+  Switch off the Primuss mapping of a program for an exam, also one that comes from
+  ZPA (e.g. ZPA links the Primuss exam to the wrong exam). Undone by
+  removePrimussAncode. Returns the (live computed) connected exam.
+  """
+  disconnectPrimussAncode(zpaAncode: Int!, program: String!): ConnectedExam!
 }
 
 type ExamWithRegsAndRooms {
@@ -13381,9 +13408,15 @@ type ConnectedExam {
   """
   Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
   removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
-  removed, only overridden per program by adding another one.
+  removed, only overridden per program by adding another one or switched off with
+  disconnectPrimussAncode.
   """
   addedPrograms: [String!]!
+  """
+  Programs whose mapping was switched off by hand (disconnectPrimussAncode); they
+  are not in primussExams. removePrimussAncode restores the ZPA mapping.
+  """
+  disconnectedPrograms: [String!]!
   """
   Only for a generated exam of a joint program that no longer belongs to a row of
   the joint import (orphaned): the import rows it can be given back with
@@ -16981,6 +17014,8 @@ func (ec *executionContext) childFields_ConnectedExam(ctx context.Context, field
 		return ec.fieldContext_ConnectedExam_warnings(ctx, field)
 	case "addedPrograms":
 		return ec.fieldContext_ConnectedExam_addedPrograms(ctx, field)
+	case "disconnectedPrograms":
+		return ec.fieldContext_ConnectedExam_disconnectedPrograms(ctx, field)
 	case "jointOrphanCandidates":
 		return ec.fieldContext_ConnectedExam_jointOrphanCandidates(ctx, field)
 	}
@@ -20836,6 +20871,28 @@ func (ec *executionContext) field_Mutation_disconnectPreplanExam_args(ctx contex
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_disconnectPrimussAncode_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "zpaAncode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["zpaAncode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "program",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["program"] = arg1
 	return args, nil
 }
 
@@ -26807,6 +26864,29 @@ func (ec *executionContext) _ConnectedExam_addedPrograms(ctx context.Context, fi
 	)
 }
 func (ec *executionContext) fieldContext_ConnectedExam_addedPrograms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConnectedExam", field, false, false, "String")
+}
+
+func (ec *executionContext) _ConnectedExam_disconnectedPrograms(ctx context.Context, field graphql.CollectedField, obj *model.ConnectedExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConnectedExam_disconnectedPrograms(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DisconnectedPrograms, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ConnectedExam_disconnectedPrograms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConnectedExam", field, false, false, "String")
 }
 
@@ -38106,6 +38186,50 @@ func (ec *executionContext) fieldContext_Mutation_removePrimussAncode(ctx contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_removePrimussAncode_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_disconnectPrimussAncode(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_disconnectPrimussAncode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DisconnectPrimussAncode(ctx, fc.Args["zpaAncode"].(int), fc.Args["program"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ConnectedExam) graphql.Marshaler {
+			return ec.marshalNConnectedExam2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐConnectedExam(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_disconnectPrimussAncode(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ConnectedExam(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_disconnectPrimussAncode_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -68725,6 +68849,11 @@ func (ec *executionContext) _ConnectedExam(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "disconnectedPrograms":
+			out.Values[i] = ec._ConnectedExam_disconnectedPrograms(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "jointOrphanCandidates":
 			out.Values[i] = ec._ConnectedExam_jointOrphanCandidates(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -72872,6 +73001,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "removePrimussAncode":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removePrimussAncode(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "disconnectPrimussAncode":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_disconnectPrimussAncode(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

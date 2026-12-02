@@ -13,8 +13,9 @@ import (
 // affect the student regs, so they are not listed.)
 var studentRegsDirtyOps = map[string]bool{
 	// connected exams (primuss <-> zpa mapping)
-	"addPrimussAncode":    true,
-	"removePrimussAncode": true,
+	"addPrimussAncode":        true,
+	"removePrimussAncode":     true,
+	"disconnectPrimussAncode": true,
 	// which exams are planned
 	"zpaExamsToPlan":    true,
 	"addZpaExamToPlan":  true,

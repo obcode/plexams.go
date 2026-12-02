@@ -175,8 +175,12 @@ type ConnectedExam struct {
 	Warnings []*ConnectedExamWarning `json:"warnings"`
 	// Programs whose Primuss mapping was added by hand (addPrimussAncode) and can be
 	// removed with removePrimussAncode. All other mappings come from ZPA; they cannot be
-	// removed, only overridden per program by adding another one.
+	// removed, only overridden per program by adding another one or switched off with
+	// disconnectPrimussAncode.
 	AddedPrograms []string `json:"addedPrograms"`
+	// Programs whose mapping was switched off by hand (disconnectPrimussAncode); they
+	// are not in primussExams. removePrimussAncode restores the ZPA mapping.
+	DisconnectedPrograms []string `json:"disconnectedPrograms"`
 	// Only for a generated exam of a joint program that no longer belongs to a row of
 	// the joint import (orphaned): the import rows it can be given back with
 	// adoptJointExam, the most likely ones (same module) first. null otherwise.

@@ -30,6 +30,11 @@ func (r *mutationResolver) RemovePrimussAncode(ctx context.Context, zpaAncode in
 	return r.plexams.RemovePrimussAncode(ctx, zpaAncode, program)
 }
 
+// DisconnectPrimussAncode is the resolver for the disconnectPrimussAncode field.
+func (r *mutationResolver) DisconnectPrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error) {
+	return r.plexams.DisconnectPrimussAncode(ctx, zpaAncode, program)
+}
+
 // MainExamer is the resolver for the mainExamer field.
 func (r *plannedExamResolver) MainExamer(ctx context.Context, obj *model.PlannedExam) (*model.Teacher, error) {
 	return r.plexams.GetTeacher(ctx, obj.ZpaExam.MainExamerID)

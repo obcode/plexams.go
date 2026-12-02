@@ -18,8 +18,19 @@ button by mistake for a mere re-mapping.
 
 **How to apply:** don't reintroduce writes to `primuss_exam`/`studentreg`/conflicts
 outside the import (manual add/remove of single regs excepted). ZPA mappings cannot
-be removed, only overridden; `ConnectedExam.addedPrograms` tells the GUI which
-programs carry a removable manual mapping (✕ vs. „aus ZPA“).
+be deleted (the next ZPA import brings them back), only overridden per program;
+`ConnectedExam.addedPrograms` tells the GUI which programs carry a removable manual
+mapping (✕ vs. „aus ZPA“).
+
+**Switching a ZPA mapping off (2026-12-02):** `disconnectPrimussAncode(zpaAncode,
+program)` stores an `added` row with `primuss_ancode = 0`; it overrides the ZPA row
+like any manual mapping, and every lookup already skips ancodes ≤ 0 (-1 is
+`cleanupPrimussAncodes`' placeholder for a group without a number). Such programs
+are listed in `ConnectedExam.disconnectedPrograms`, not in `addedPrograms`;
+`removePrimussAncode` deletes the row and the ZPA mapping applies again.
+`addPrimussAncode` refuses ancodes ≤ 0. Anlass: ZPA linked IF/WD/WT 362 to exam 362
+(other examiner) while the planner had them on 434 as well — a shared-Primuss error
+with no way to drop the ZPA side.
 [[studentreg-dual-ancodes]] [[mucdai-import-linking]]
 
 **External (joint) exams too (fixed 2026-12-01):** the manual mapping was stored for

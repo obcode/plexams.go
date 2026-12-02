@@ -207,11 +207,12 @@ OUTER:
 	}
 
 	return &model.ConnectedExam{
-		AddedPrograms:     []string{},
-		ZpaExam:           zpaExam,
-		PrimussExams:      primussExams,
-		OtherPrimussExams: otherPrimussExams,
-		Warnings:          warnings,
+		AddedPrograms:        []string{},
+		DisconnectedPrograms: []string{},
+		ZpaExam:              zpaExam,
+		PrimussExams:         primussExams,
+		OtherPrimussExams:    otherPrimussExams,
+		Warnings:             warnings,
 	}
 }
 
@@ -367,6 +368,9 @@ func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimus
 			"", 0, "", ""))
 	}
 	for _, primuss := range externalExam.PrimussAncodes {
+		if primuss.Ancode <= 0 {
+			continue // switched off by hand (DisconnectPrimussAncode)
+		}
 		primussExam, ok := idx.get(primuss.Program, primuss.Ancode)
 		if !ok {
 			warnings = append(warnings, primussRefWarning("info",
@@ -378,11 +382,12 @@ func computeConnectedExternalExam(stored *model.ZPAExam, added []model.ZPAPrimus
 	}
 
 	return &model.ConnectedExam{
-		AddedPrograms:     programsOf(added),
-		ZpaExam:           externalExam,
-		PrimussExams:      primussExams,
-		OtherPrimussExams: nil,
-		Warnings:          warnings,
+		AddedPrograms:        programsOf(added, false),
+		DisconnectedPrograms: programsOf(added, true),
+		ZpaExam:              externalExam,
+		PrimussExams:         primussExams,
+		OtherPrimussExams:    nil,
+		Warnings:             warnings,
 	}
 }
 
@@ -511,7 +516,8 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 	exams := make([]*model.ConnectedExam, 0, len(zpaExams))
 	for _, zpaExam := range zpaExams {
 		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
-		exam.AddedPrograms = programsOf(added[zpaExam.AnCode])
+		exam.AddedPrograms = programsOf(added[zpaExam.AnCode], false)
+		exam.DisconnectedPrograms = programsOf(added[zpaExam.AnCode], true)
 		exams = append(exams, exam)
 	}
 
@@ -543,11 +549,15 @@ func (p *Plexams) GetConnectedExams(ctx context.Context) ([]*model.ConnectedExam
 }
 
 // programsOf returns the sorted programs of manually added Primuss mappings; never
-// nil, as the GraphQL field is non-null.
-func programsOf(added []model.ZPAPrimussAncodes) []string {
+// nil, as the GraphQL field is non-null. With disconnected it returns the programs
+// whose mapping was switched off (manual mapping to ancode 0, see
+// DisconnectPrimussAncode), otherwise those mapped to a real Primuss exam.
+func programsOf(added []model.ZPAPrimussAncodes, disconnected bool) []string {
 	programs := make([]string, 0, len(added))
 	for _, a := range added {
-		programs = append(programs, a.Program)
+		if (a.Ancode <= 0) == disconnected {
+			programs = append(programs, a.Program)
+		}
 	}
 	sort.Strings(programs)
 	return programs
@@ -582,7 +592,8 @@ func (p *Plexams) GetConnectedExam(ctx context.Context, ancode int) (*model.Conn
 			return nil, err
 		}
 		exam := p.computeConnectedZPAExam(zpaExam, allPrograms, idx, claimed)
-		exam.AddedPrograms = programsOf(added)
+		exam.AddedPrograms = programsOf(added, false)
+		exam.DisconnectedPrograms = programsOf(added, true)
 		return p.withSharedPrimussWarnings(ctx, exam)
 	}
 
@@ -616,14 +627,30 @@ func (p *Plexams) withSharedPrimussWarnings(ctx context.Context, exam *model.Con
 // AddPrimussAncode adds a Primuss ancode mapping to a ZPA exam and returns the
 // freshly computed connected exam.
 func (p *Plexams) AddPrimussAncode(ctx context.Context, zpaAncode int, program string, primussAncode int) (*model.ConnectedExam, error) {
+	if primussAncode <= 0 {
+		return nil, fmt.Errorf("Primuss-Ancode %d ist ungültig; zum Trennen einer Zuordnung „trennen“ verwenden", primussAncode)
+	}
 	if err := p.dbClient.AddAncode(ctx, zpaAncode, program, primussAncode); err != nil {
 		return nil, err
 	}
 	return p.GetConnectedExam(ctx, zpaAncode)
 }
 
+// DisconnectPrimussAncode switches off the Primuss mapping of a program for an exam,
+// including one ZPA delivers (which cannot be deleted, as the next ZPA import would
+// bring it back). It is stored as a manual mapping to ancode 0, which overrides the
+// ZPA one per program and is skipped wherever Primuss data is looked up. Undone by
+// RemovePrimussAncode. Used when ZPA links a Primuss exam to the wrong exam.
+func (p *Plexams) DisconnectPrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error) {
+	if err := p.dbClient.AddAncode(ctx, zpaAncode, program, 0); err != nil {
+		return nil, err
+	}
+	return p.GetConnectedExam(ctx, zpaAncode)
+}
+
 // RemovePrimussAncode removes a (manually added) Primuss ancode mapping of a program
-// from a ZPA exam and returns the freshly computed connected exam.
+// from a ZPA exam and returns the freshly computed connected exam. For a mapping that
+// overrode or switched off a ZPA one, the ZPA mapping applies again.
 func (p *Plexams) RemovePrimussAncode(ctx context.Context, zpaAncode int, program string) (*model.ConnectedExam, error) {
 	if _, err := p.dbClient.RemoveAddedAncode(ctx, zpaAncode, program); err != nil {
 		return nil, err

@@ -13,8 +13,9 @@ import (
 // imports. Keep this in sync when adding such mutations/subscriptions.
 var assembledExamsDirtyOps = map[string]bool{
 	// connected exams (primuss <-> zpa mapping)
-	"addPrimussAncode":    true,
-	"removePrimussAncode": true,
+	"addPrimussAncode":        true,
+	"removePrimussAncode":     true,
+	"disconnectPrimussAncode": true,
 	// which exams are planned
 	"zpaExamsToPlan":    true,
 	"addZpaExamToPlan":  true,

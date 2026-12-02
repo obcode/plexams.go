@@ -38,6 +38,7 @@ Mutation.deleteSpecialInterest PLANER
 Mutation.deleteStudyProgram PLANER
 Mutation.deleteTodo PLANER
 Mutation.disconnectPreplanExam PLANER
+Mutation.disconnectPrimussAncode PLANER
 Mutation.exahm PLANER
 Mutation.fixExamRoomsPhase PLANER
 Mutation.generateAssembledExams PLANER

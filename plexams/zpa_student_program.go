@@ -66,3 +66,23 @@ func zpaProgramForReg(reg *model.StudentReg, examZpaCode string, degrees map[int
 	}
 	return examZpaCode
 }
+
+// dedupeZPAStudentRegs keeps the first registration per (ancode, mtknr) and
+// returns how many were dropped.
+func dedupeZPAStudentRegs(regs []*model.ZPAStudentReg) ([]*model.ZPAStudentReg, int) {
+	type key struct {
+		ancode int
+		mtknr  string
+	}
+	seen := make(map[key]bool, len(regs))
+	out := make([]*model.ZPAStudentReg, 0, len(regs))
+	for _, r := range regs {
+		k := key{r.AnCode, r.Mtknr}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, r)
+	}
+	return out, len(regs) - len(out)
+}

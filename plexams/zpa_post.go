@@ -54,6 +54,14 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		}
 	}
 
+	// A student in two Sammellisten for the same exam (e.g. WD and WT) is two
+	// registrations in Plexams but one in the ZPA, which keeps a duplicate silently.
+	// Send each (ancode, mtknr) once and say so, so the counts can be explained.
+	zpaStudentRegs, duplicates := dedupeZPAStudentRegs(zpaStudentRegs)
+	if duplicates > 0 {
+		reporter.Printf("%d Anmeldungen sind doppelt (dieselbe Person für dieselbe Prüfung aus zwei Sammellisten) und gehen nur einmal ins ZPA\n", duplicates)
+	}
+
 	if programChanged > 0 {
 		reporter.Printf("%d Anmeldungen gehen mit dem Studiengang der Einschreibung statt dem der Sammelliste ins ZPA\n", programChanged)
 	}

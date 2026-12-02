@@ -43,3 +43,16 @@ func TestZpaProgramForRegFallsBackToExamProgram(t *testing.T) {
 		t.Errorf("without Stg want the exam's program WD, got %q", got)
 	}
 }
+
+func TestDedupeZPAStudentRegs(t *testing.T) {
+	regs := []*model.ZPAStudentReg{
+		{AnCode: 246, Mtknr: "1", Program: "WD"},
+		{AnCode: 246, Mtknr: "1", Program: "WD"}, // from the WT list as well
+		{AnCode: 246, Mtknr: "2"},
+		{AnCode: 247, Mtknr: "1"},
+	}
+	out, dropped := dedupeZPAStudentRegs(regs)
+	if dropped != 1 || len(out) != 3 {
+		t.Errorf("want 3 kept, 1 dropped; got %d kept, %d dropped", len(out), dropped)
+	}
+}

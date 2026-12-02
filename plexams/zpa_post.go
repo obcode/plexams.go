@@ -58,6 +58,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 
 	regsWithErrors := make([]*model.RegWithError, 0)
 	chunkSize := 77
+	stored := 0
 
 	// Writing a local JSON copy is optional: the CLI passes a filename, the
 	// GraphQL mutation passes "" to skip it.
@@ -84,29 +85,16 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 
 		reporter.Step(fmt.Sprintf("übertrage Anmeldungen %d bis %d", from, to-1))
 
-		_, body, err := p.zpa.client.PostStudentRegsToZPA(zpaStudentRegs[from:to])
+		res, err := uploadStudentRegChunk(p.zpa.client.PostStudentRegsToZPA, zpaStudentRegs[from:to])
 		if err != nil {
-			log.Error().Err(err).Msg("error while posting student regs to zpa")
+			log.Error().Err(err).Int("from", from).Msg("error while posting student regs to zpa")
 			return nil, nil, err
 		}
-
-		zpaStudentRegErrors := make([]*model.ZPAStudentRegError, 0)
-		err = json.Unmarshal(body, &zpaStudentRegErrors)
-		if err != nil {
-			log.Error().Err(err).Interface("zpa-errors", zpaStudentRegErrors).Msg("error while unmarshalling errors from ZPA")
-			fmt.Printf("%s\n", body)
-			return nil, nil, err
+		for _, line := range res.log {
+			reporter.Printf("Anmeldungen %d bis %d: %s\n", from, to-1, line)
 		}
-
-		for i, e := range zpaStudentRegErrors {
-			if !noZPAStudRegError(e) {
-				regsWithErrors = append(regsWithErrors, &model.RegWithError{
-					Registration: zpaStudentRegs[from+i],
-					Error:        e,
-				})
-			}
-		}
-
+		stored += res.stored
+		regsWithErrors = append(regsWithErrors, res.rejected...)
 	}
 
 	err = p.dbClient.SetRegsWithErrors(ctx, regsWithErrors)
@@ -115,7 +103,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	}
 
 	p.markCondition(ctx, condStudentRegsUploaded)
-	reporter.StopProgress(fmt.Sprintf("%d Anmeldungen übertragen, %d davon hat das ZPA nicht angenommen", len(zpaStudentRegs), len(regsWithErrors)))
+	reporter.StopProgress(fmt.Sprintf("%d Anmeldungen übertragen: %d im ZPA gespeichert, %d hat das ZPA nicht angenommen", len(zpaStudentRegs), stored, len(regsWithErrors)))
 
 	p.logSync(ctx, &model.SyncLogEntry{
 		Operation: "zpa-upload-studentregs",
@@ -123,7 +111,7 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		Direction: "upload",
 		System:    "ZPA",
 		OK:        true,
-		Summary:   fmt.Sprintf("%d Anmeldungen hochgeladen, %d mit Fehlern", len(zpaStudentRegs), len(regsWithErrors)),
+		Summary:   fmt.Sprintf("%d Anmeldungen hochgeladen, %d gespeichert, %d mit Fehlern", len(zpaStudentRegs), stored, len(regsWithErrors)),
 	})
 
 	return zpaStudentRegs, regsWithErrors, nil

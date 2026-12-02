@@ -23,3 +23,11 @@ just the CLI). ZPA validates laxly (it accepted a room literally named "No Room"
 with 201), so rely on local validation, not ZPA's response. `zpa.post()` now
 returns an error on non-2xx, carrying ZPA's response body. See
 [[gui-and-cli-sync]] and [[cli-to-gui-migration]].
+
+**Student-reg upload (`application`), 2026-12-02:** the ZPA answers a chunk with
+any invalid registration with 400 and a per-item list (`{}` = no complaint) and,
+judging by the counts afterwards (exam 246: 8 in the ZPA vs. 74 in Plexams), stores
+**nothing** of that chunk (DRF list-serializer behaviour). `uploadStudentRegChunk`
+([plexams/zpa_post_chunk.go]) therefore resends the chunk without the rejected
+registrations and falls back to single posts if that is refused too. Check after
+the next upload that "im ZPA gespeichert" matches the ZPA's counts.

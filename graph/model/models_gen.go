@@ -2091,6 +2091,36 @@ type ZPAInvigilator struct {
 	HasSubmittedRequirements bool     `json:"hasSubmittedRequirements"`
 }
 
+// A registration the ZPA refused on the last upload, prepared for the planner.
+type ZPARegRejection struct {
+	Ancode int `json:"ancode"`
+	// the exam from the ZPA list, or the externally owned exam; null if Plexams has neither
+	Exam *ZPAExam `json:"exam,omitempty"`
+	// module name: from the ZPA, else from Primuss; null if neither knows the ancode
+	Module     *string `json:"module,omitempty"`
+	MainExamer *string `json:"mainExamer,omitempty"`
+	// the exam is in the ZPA exam list of this semester
+	ExamInZpa bool `json:"examInZPA"`
+	// the exam is planned by us (selected under exams to plan)
+	ExamToPlan bool `json:"examToPlan"`
+	// the exam is owned by another faculty or joint program
+	ExamExternal bool `json:"examExternal"`
+	// the Primuss programs that list this ancode
+	PrimussPrograms []string `json:"primussPrograms"`
+	Mtknr           string   `json:"mtknr"`
+	// student name; empty if the student is not among the prepared registrations
+	Name string `json:"name"`
+	// program sent to the ZPA
+	Program string `json:"program"`
+	// for PROGRAM_MISMATCH: the program the ZPA has on record
+	ZpaProgram *string             `json:"zpaProgram,omitempty"`
+	Kind       ZPARegRejectionKind `json:"kind"`
+	// the reason in German, for display
+	Reason string `json:"reason"`
+	// the ZPA's own message, matriculation number removed
+	ZpaMessage string `json:"zpaMessage"`
+}
+
 // ConflictDecision is an explicit per-student override of the automatic handling:
 // ACCEPT drops that student's proximity penalty; VETO forces it to count at full weight
 // (overriding an automatic repeat down-weighting).
@@ -3246,6 +3276,66 @@ func (e *ValidationLevel) UnmarshalJSON(b []byte) error {
 }
 
 func (e ValidationLevel) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ZPARegRejectionKind string
+
+const (
+	// the ZPA has the student enrolled in a different program than the one sent
+	ZPARegRejectionKindProgramMismatch ZPARegRejectionKind = "PROGRAM_MISMATCH"
+	// the ZPA does not know the exam (ancode) in this semester
+	ZPARegRejectionKindExamUnknown ZPARegRejectionKind = "EXAM_UNKNOWN"
+	// any other reason; zpaMessage carries the ZPA's text
+	ZPARegRejectionKindOther ZPARegRejectionKind = "OTHER"
+)
+
+var AllZPARegRejectionKind = []ZPARegRejectionKind{
+	ZPARegRejectionKindProgramMismatch,
+	ZPARegRejectionKindExamUnknown,
+	ZPARegRejectionKindOther,
+}
+
+func (e ZPARegRejectionKind) IsValid() bool {
+	switch e {
+	case ZPARegRejectionKindProgramMismatch, ZPARegRejectionKindExamUnknown, ZPARegRejectionKindOther:
+		return true
+	}
+	return false
+}
+
+func (e ZPARegRejectionKind) String() string {
+	return string(e)
+}
+
+func (e *ZPARegRejectionKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ZPARegRejectionKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ZPARegRejectionKind", str)
+	}
+	return nil
+}
+
+func (e ZPARegRejectionKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ZPARegRejectionKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ZPARegRejectionKind) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

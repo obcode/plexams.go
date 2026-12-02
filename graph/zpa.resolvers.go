@@ -85,6 +85,11 @@ func (r *queryResolver) StudentRegsImportErrors(ctx context.Context) ([]*model.R
 	return r.plexams.StudentRegsImportErrors(ctx)
 }
 
+// ZpaRegRejections is the resolver for the zpaRegRejections field.
+func (r *queryResolver) ZpaRegRejections(ctx context.Context) ([]*model.ZPARegRejection, error) {
+	return r.plexams.ZpaRegRejections(ctx)
+}
+
 // SyncLog is the resolver for the syncLog field.
 func (r *queryResolver) SyncLog(ctx context.Context, limit *int) ([]*model.SyncLogEntry, error) {
 	l := 0

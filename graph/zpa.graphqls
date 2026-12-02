@@ -11,6 +11,11 @@ extend type Query {
   zpaAnCodes: [AnCode]
   studentRegsImportErrors: [RegWithError!]!
   """
+  The registrations the ZPA refused on the last upload of the registrations,
+  one entry per reason, with exam and student resolved.
+  """
+  zpaRegRejections: [ZPARegRejection!]!
+  """
   Transfer history (imports from / uploads to ZPA, Anny, …), newest first.
   The whole history since the start of the semester is kept; pass limit to cap it.
   """
@@ -101,6 +106,47 @@ type ZPAStudentRegError {
   exam: String!
   mtknr: String!
   program: String!
+}
+
+enum ZPARegRejectionKind {
+  "the ZPA has the student enrolled in a different program than the one sent"
+  PROGRAM_MISMATCH
+  "the ZPA does not know the exam (ancode) in this semester"
+  EXAM_UNKNOWN
+  "any other reason; zpaMessage carries the ZPA's text"
+  OTHER
+}
+
+"""
+A registration the ZPA refused on the last upload, prepared for the planner.
+"""
+type ZPARegRejection {
+  ancode: Int!
+  "the exam from the ZPA list, or the externally owned exam; null if Plexams has neither"
+  exam: ZPAExam
+  "module name: from the ZPA, else from Primuss; null if neither knows the ancode"
+  module: String
+  mainExamer: String
+  "the exam is in the ZPA exam list of this semester"
+  examInZPA: Boolean!
+  "the exam is planned by us (selected under exams to plan)"
+  examToPlan: Boolean!
+  "the exam is owned by another faculty or joint program"
+  examExternal: Boolean!
+  "the Primuss programs that list this ancode"
+  primussPrograms: [String!]!
+  mtknr: String!
+  "student name; empty if the student is not among the prepared registrations"
+  name: String!
+  "program sent to the ZPA"
+  program: String!
+  "for PROGRAM_MISMATCH: the program the ZPA has on record"
+  zpaProgram: String
+  kind: ZPARegRejectionKind!
+  "the reason in German, for display"
+  reason: String!
+  "the ZPA's own message, matriculation number removed"
+  zpaMessage: String!
 }
 
 type RegWithError {

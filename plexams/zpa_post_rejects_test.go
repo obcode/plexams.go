@@ -12,20 +12,28 @@ func TestRejectReasonsProgramMismatch(t *testing.T) {
 	got := rejectReasons(reg, &model.ZPAStudentRegError{
 		Program: "Does not meet student's (11111111) program: DA != RS",
 	})
-	if len(got) != 1 {
-		t.Fatalf("want one reason, got %+v", got)
+	if len(got) != 1 || got[0].kind != model.ZPARegRejectionKindProgramMismatch ||
+		got[0].zpaProgram != "RS" || got[0].reason != "Plexams meldet DA, laut ZPA eingeschrieben in RS" {
+		t.Errorf("unexpected reasons: %+v", got)
 	}
-	if !strings.Contains(got[0].label, "Studiengang passt nicht") ||
-		got[0].detail != "Plexams meldet DA, laut ZPA eingeschrieben in RS" {
-		t.Errorf("unexpected reason: %+v", got[0])
+	if strings.Contains(got[0].zpaMessage, "11111111") {
+		t.Errorf("matriculation number must not be shown: %q", got[0].zpaMessage)
 	}
 }
 
-func TestRejectReasonsUnknownMessageDropsMtknr(t *testing.T) {
+func TestRejectReasonsExamUnknown(t *testing.T) {
+	reg := &model.ZPAStudentReg{Mtknr: "11111111", Program: "IF", AnCode: 161}
+	got := rejectReasons(reg, &model.ZPAStudentRegError{Exam: "Exam does not exist: 2026 WS / 161"})
+	if len(got) != 1 || got[0].kind != model.ZPARegRejectionKindExamUnknown {
+		t.Errorf("unexpected reasons: %+v", got)
+	}
+}
+
+func TestRejectReasonsOtherKeepsZPAText(t *testing.T) {
 	reg := &model.ZPAStudentReg{Mtknr: "11111111", Program: "IF"}
 	got := rejectReasons(reg, &model.ZPAStudentRegError{Mtknr: "Student (11111111) not found"})
-	if len(got) != 1 || strings.Contains(got[0].label, "11111111") ||
-		got[0].label != "Matrikelnummer — Meldung des ZPA: Student not found" {
-		t.Errorf("unexpected reason: %+v", got)
+	if len(got) != 1 || got[0].kind != model.ZPARegRejectionKindOther ||
+		got[0].zpaMessage != "Student not found" {
+		t.Errorf("unexpected reasons: %+v", got)
 	}
 }

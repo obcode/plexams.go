@@ -13,117 +13,205 @@ import (
 var (
 	// "Does not meet student's (12345678) program: DA != RS"
 	reProgramMismatch = regexp.MustCompile(`program:\s*(\S+)\s*!=\s*(\S+)`)
+	// "Exam does not exist: 2026 WS / 161"
+	reExamUnknown = regexp.MustCompile(`(?i)exam does not exist`)
 	// matriculation numbers in the ZPA's messages; the GUI names students instead
 	reMtknrInMsg = regexp.MustCompile(`\s*\(?\b\d{6,}\b\)?`)
 )
 
-// rejectReason is one reason the ZPA gave for rejecting a registration, in the
-// planner's words. Registrations with the same label are listed together; detail
-// is what is specific to the single registration.
+// rejectReason is one reason the ZPA gave for rejecting a registration.
 type rejectReason struct {
-	label  string
-	detail string
+	kind       model.ZPARegRejectionKind
+	zpaProgram string
+	reason     string // German, for display
+	zpaMessage string // the ZPA's text without matriculation numbers
 }
 
 // rejectReasons translates the ZPA's per-field complaints about a registration.
 func rejectReasons(reg *model.ZPAStudentReg, e *model.ZPAStudentRegError) []rejectReason {
 	var reasons []rejectReason
-	if e.Program != "" {
-		if m := reProgramMismatch.FindStringSubmatch(e.Program); m != nil {
-			zpaProgram := m[2]
-			if m[2] == reg.Program {
-				zpaProgram = m[1]
-			}
-			reasons = append(reasons, rejectReason{
-				label:  "Studiengang passt nicht zur Einschreibung im ZPA",
-				detail: fmt.Sprintf("Plexams meldet %s, laut ZPA eingeschrieben in %s", reg.Program, zpaProgram),
-			})
-		} else {
-			reasons = append(reasons, other("Studiengang", e.Program))
+	add := func(field, msg string) {
+		if msg == "" {
+			return
 		}
+		clean := strings.TrimSpace(reMtknrInMsg.ReplaceAllString(msg, ""))
+		r := rejectReason{kind: model.ZPARegRejectionKindOther, zpaMessage: clean,
+			reason: field + ": " + clean + " (Meldung des ZPA)"}
+		switch {
+		case field == "Studiengang" && reProgramMismatch.MatchString(msg):
+			m := reProgramMismatch.FindStringSubmatch(msg)
+			r.zpaProgram = m[2]
+			if m[2] == reg.Program {
+				r.zpaProgram = m[1]
+			}
+			r.kind = model.ZPARegRejectionKindProgramMismatch
+			r.reason = fmt.Sprintf("Plexams meldet %s, laut ZPA eingeschrieben in %s", reg.Program, r.zpaProgram)
+		case reExamUnknown.MatchString(msg):
+			r.kind = model.ZPARegRejectionKindExamUnknown
+			r.reason = "Das ZPA kennt diese Prüfung in diesem Semester nicht"
+		}
+		reasons = append(reasons, r)
 	}
-	if e.Mtknr != "" {
-		reasons = append(reasons, other("Matrikelnummer", e.Mtknr))
-	}
-	if e.AnCode != "" {
-		reasons = append(reasons, other("Prüfungsnummer", e.AnCode))
-	}
-	if e.Exam != "" {
-		reasons = append(reasons, other("Prüfung", e.Exam))
-	}
-	if e.Semester != "" {
-		reasons = append(reasons, other("Semester", e.Semester))
-	}
+	add("Studiengang", e.Program)
+	add("Matrikelnummer", e.Mtknr)
+	add("Ancode", e.AnCode)
+	add("Prüfung", e.Exam)
+	add("Semester", e.Semester)
 	return reasons
 }
 
-func other(field, msg string) rejectReason {
-	msg = strings.TrimSpace(reMtknrInMsg.ReplaceAllString(msg, ""))
-	return rejectReason{label: field + " — Meldung des ZPA: " + msg}
+// kindLabel names a group of rejections in the upload log.
+func kindLabel(k model.ZPARegRejectionKind) string {
+	switch k {
+	case model.ZPARegRejectionKindProgramMismatch:
+		return "Studiengang passt nicht zur Einschreibung im ZPA"
+	case model.ZPARegRejectionKindExamUnknown:
+		return "Prüfung ist im ZPA nicht bekannt"
+	default:
+		return "sonstige Gründe"
+	}
 }
 
-// reportRejectedRegs lists the rejected registrations grouped by reason, naming
-// exam and student instead of codes and matriculation numbers.
+// ZpaRegRejections returns the registrations the ZPA refused on the last upload,
+// with exam and student resolved, one entry per reason.
+func (p *Plexams) ZpaRegRejections(ctx context.Context) ([]*model.ZPARegRejection, error) {
+	regsWithErrors, err := p.dbClient.GetRegsWithErrors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return p.resolveRejections(ctx, regsWithErrors, nil)
+}
+
+// resolveRejections enriches the rejected registrations. names may hold known
+// student names; missing ones are looked up in the prepared registrations.
+func (p *Plexams) resolveRejections(ctx context.Context, regsWithErrors []*model.RegWithError, names map[string]string) ([]*model.ZPARegRejection, error) {
+	toPlan := make(map[int]bool)
+	if exams, err := p.dbClient.GetZPAExamsToPlan(ctx); err == nil {
+		for _, e := range exams {
+			toPlan[e.AnCode] = true
+		}
+	} else {
+		return nil, err
+	}
+
+	type examInfo struct {
+		exam               *model.ZPAExam
+		module, mainExamer string
+		inZPA, external    bool
+		primussPrograms    []string
+	}
+	exams := make(map[int]*examInfo)
+	exam := func(ancode int) *examInfo {
+		if e, ok := exams[ancode]; ok {
+			return e
+		}
+		e := &examInfo{primussPrograms: []string{}}
+		if z, err := p.dbClient.GetZpaExamByAncode(ctx, ancode); err == nil && z != nil {
+			e.exam, e.module, e.mainExamer, e.inZPA = z, z.Module, z.MainExamer, true
+		} else if x, err := p.dbClient.ExternalExam(ctx, ancode); err == nil && x != nil {
+			e.exam, e.module, e.mainExamer, e.external = x, x.Module, x.MainExamer, true
+		}
+		if pes, err := p.dbClient.GetPrimussExamsForAncode(ctx, ancode); err == nil {
+			for _, pe := range pes {
+				e.primussPrograms = append(e.primussPrograms, pe.Program)
+				if e.module == "" {
+					e.module, e.mainExamer = pe.Module, pe.MainExamer
+				}
+			}
+			sort.Strings(e.primussPrograms)
+		}
+		exams[ancode] = e
+		return e
+	}
+
+	if names == nil {
+		names = make(map[string]string)
+	}
+	name := func(mtknr string) string {
+		if n, ok := names[mtknr]; ok {
+			return n
+		}
+		n := ""
+		if s, err := p.dbClient.StudentByMtknr(ctx, mtknr); err == nil && s != nil {
+			n = s.Name
+		}
+		names[mtknr] = n
+		return n
+	}
+
+	out := make([]*model.ZPARegRejection, 0, len(regsWithErrors))
+	for _, rwe := range regsWithErrors {
+		reg := rwe.Registration
+		e := exam(reg.AnCode)
+		for _, r := range rejectReasons(reg, rwe.Error) {
+			rej := &model.ZPARegRejection{
+				Ancode:          reg.AnCode,
+				Exam:            e.exam,
+				MainExamer:      nonEmpty(e.mainExamer),
+				Module:          nonEmpty(e.module),
+				ExamInZpa:       e.inZPA,
+				ExamToPlan:      toPlan[reg.AnCode],
+				ExamExternal:    e.external,
+				PrimussPrograms: e.primussPrograms,
+				Mtknr:           reg.Mtknr,
+				Name:            name(reg.Mtknr),
+				Program:         reg.Program,
+				ZpaProgram:      nonEmpty(r.zpaProgram),
+				Kind:            r.kind,
+				Reason:          r.reason,
+				ZpaMessage:      r.zpaMessage,
+			}
+			out = append(out, rej)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Ancode != out[j].Ancode {
+			return out[i].Ancode < out[j].Ancode
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out, nil
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// reportRejectedRegs summarises the rejected registrations in the upload log;
+// the details are on the page of rejected registrations.
 func (p *Plexams) reportRejectedRegs(ctx context.Context, reporter Reporter, rejected []*model.RegWithError, names map[string]string) {
 	if len(rejected) == 0 {
 		return
 	}
-
-	examNames := make(map[int]string)
-	examName := func(ancode int) string {
-		if n, ok := examNames[ancode]; ok {
-			return n
-		}
-		n := ""
-		if exam, err := p.ExamByAncode(ctx, ancode); err == nil && exam != nil {
-			n = exam.Module
-		}
-		examNames[ancode] = n
-		return n
+	rejections, err := p.resolveRejections(ctx, rejected, names)
+	if err != nil {
+		reporter.Warnf("Das ZPA hat %d Anmeldungen nicht angenommen; die Gründe konnten nicht aufbereitet werden.", len(rejected))
+		return
 	}
 
-	type entry struct {
-		ancode int
-		line   string
+	type group struct {
+		count   int
+		ancodes map[int]bool
 	}
-	groups := make(map[string][]entry)
-	for _, r := range rejected {
-		reg := r.Registration
-		student := names[reg.Mtknr]
-		if student == "" {
-			student = "ohne Namen"
+	groups := make(map[model.ZPARegRejectionKind]*group)
+	for _, r := range rejections {
+		g, ok := groups[r.Kind]
+		if !ok {
+			g = &group{ancodes: make(map[int]bool)}
+			groups[r.Kind] = g
 		}
-		exam := fmt.Sprintf("%d", reg.AnCode)
-		if n := examName(reg.AnCode); n != "" {
-			exam += " " + n
-		}
-		for _, reason := range rejectReasons(reg, r.Error) {
-			line := fmt.Sprintf("%s — %s (%s)", exam, student, reg.Program)
-			if reason.detail != "" {
-				line += ": " + reason.detail
-			}
-			groups[reason.label] = append(groups[reason.label], entry{reg.AnCode, line})
-		}
+		g.count++
+		g.ancodes[r.Ancode] = true
 	}
-
-	keys := make([]string, 0, len(groups))
-	for k := range groups {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		if len(groups[keys[i]]) != len(groups[keys[j]]) {
-			return len(groups[keys[i]]) > len(groups[keys[j]])
-		}
-		return keys[i] < keys[j]
-	})
 
 	reporter.Warnf("Das ZPA hat %d Anmeldungen nicht angenommen:", len(rejected))
-	for _, k := range keys {
-		entries := groups[k]
-		sort.SliceStable(entries, func(i, j int) bool { return entries[i].ancode < entries[j].ancode })
-		reporter.Warnf("%s (%d):", k, len(entries))
-		for _, e := range entries {
-			reporter.Printf("  %s\n", e.line)
+	for _, k := range model.AllZPARegRejectionKind {
+		if g, ok := groups[k]; ok {
+			reporter.Printf("  %s: %d Anmeldungen, %d Prüfungen\n", kindLabel(k), g.count, len(g.ancodes))
 		}
 	}
+	reporter.Printf("Einzelheiten: Seite „Abgelehnte Anmeldungen“ (/zpa/rejections)\n")
 }

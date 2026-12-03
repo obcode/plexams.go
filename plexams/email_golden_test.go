@@ -356,6 +356,13 @@ func TestAssembledExamGolden(t *testing.T) {
 			Exam:        &model.PrimussExam{Program: "IF"},
 			StudentRegs: []*model.EnhancedStudentReg{{Name: "Stud A", ZpaStudent: &model.ZPAStudent{Gender: "m", Email: "a@hm.edu"}}},
 			Ntas:        []*model.NTA{{Name: "Stud A", Compensation: "25% mehr Zeit"}},
+		}, {
+			// a student of another faculty: not in the ZPA, listed in a group of
+			// their own program
+			Exam:               &model.PrimussExam{Program: "RS"},
+			StudentRegs:        []*model.EnhancedStudentReg{{Name: "Stud B"}},
+			Ntas:               []*model.NTA{},
+			WithoutPrimussList: true,
 		}},
 	}
 	withRegs := &AssembledExamMailData{

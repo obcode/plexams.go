@@ -3,7 +3,7 @@
 {{ if ne (len .StudentRegs) 0 }}
 ## Studiengang {{ .Exam.Program }}{{ if .WithoutPrimussList }} (über die Sammelliste eines anderen Studiengangs angemeldet){{ end }}
 {{range $i, $reg := .StudentRegs }}
-{{ add $i 1 }}. {{ $reg.Name }} {{ if ne .ZpaStudent nil }}({{ .ZpaStudent.Gender }}) <{{ .ZpaStudent.Email }}>{{ end }}
+{{ add $i 1 }}. {{ $reg.Name }} {{ if ne .ZpaStudent nil }}({{ .ZpaStudent.Gender }}) <{{ .ZpaStudent.Email }}>{{ else }}(nicht im ZPA, daher ohne E-Mail-Adresse){{ end }}
 {{- end}}
 
 {{if ne (len .Ntas) 0 -}}

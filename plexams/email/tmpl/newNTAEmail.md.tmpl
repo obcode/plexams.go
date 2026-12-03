@@ -3,7 +3,7 @@ Liebe Prüfende,
 anbei übersenden wir Ihnen Informationen bzgl. eines Studierenden mit einem neuen Anspruch auf Nachteilsausgleich.
 
 **{{ .Student.Name }}**{{ if ne .Student.ZpaStudent nil }}
-({{ .Student.ZpaStudent.Gender }}) <{{ .Student.ZpaStudent.Email }}>{{ end }}
+({{ .Student.ZpaStudent.Gender }}) {{ mailto .Student.ZpaStudent.Email }}{{ end }}
 
 Der Nachteilsausgleich vom {{ .Student.Nta.From }} lautet sinngemäß "{{ .Student.Nta.Compensation }}" und beinhaltet für unsere Planung:
 {{ if ge .Student.Nta.DeltaDurationPercent 0 }}

@@ -47,6 +47,7 @@ var emailFuncs = map[string]any{
 	"jiraURL":         jiraURL,
 	"zpaURL":          zpaURL,
 	"constraintsText": constraintsText,
+	"mailto":          email.MarkdownMailto,
 }
 
 // mailAttachment is an alias for email.Attachment so the existing call sites keep working

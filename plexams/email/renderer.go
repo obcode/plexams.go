@@ -55,7 +55,7 @@ func (r *Renderer) RenderSource(name, source string, jira bool, data any) (text 
 		return nil, nil, err
 	}
 
-	text = r.assembleText(md.Bytes(), jira)
+	text = r.assembleText(plainMailtoLinks(md.Bytes()), jira)
 	// HardLineBreak: a single newline in the body becomes <br>, so the HTML keeps the line
 	// breaks the author wrote (e.g. the signature).
 	htmlBody := blackfriday.Run(md.Bytes(), blackfriday.WithExtensions(blackfriday.CommonExtensions|blackfriday.HardLineBreak))

@@ -17,7 +17,7 @@ Anmerkung: E-Mail-Adressen haben wir nur von Studierenden, die im ZPA geführt w
 {{ if ne (len .StudentRegs) 0 }}
 **Studiengang {{ .Exam.Program }}**{{ if .WithoutPrimussList }} (über die Sammelliste eines anderen Studiengangs angemeldet){{ end }} — Anmeldungen:
 {{ range .StudentRegs }}
-- {{ .Name }}{{ if ne .ZpaStudent nil }} ({{ .ZpaStudent.Gender }}) <{{ .ZpaStudent.Email }}>{{ else }} (nicht im ZPA, daher ohne E-Mail-Adresse){{ end }}
+- {{ .Name }}{{ if ne .ZpaStudent nil }} ({{ .ZpaStudent.Gender }}) {{ mailto .ZpaStudent.Email }}{{ else }} (nicht im ZPA, daher ohne E-Mail-Adresse){{ end }}
 {{- end }}
 {{ if ne (len .Ntas) 0 }}
 Studierende mit Nachteilsausgleich im Studiengang {{ .Exam.Program }} (auch in der Liste aller Anmeldungen enthalten):

@@ -26,3 +26,10 @@ PHASE 3 DONE (2026-07, branch refactor/email-package): extracted the mail toolki
 PHASE 4 DONE (backend, 2026-07): GUI-support API for the template editor. `plexams/email_template_catalog.go` = single source of truth: per template (keyed by *.md.tmpl name) a German `Description`, documented `Variables` ([]{Name like "{{ .Teacher.Fullname }}", Description, Example}), a `Jira` bool, and representative `Sample` data (minimal typed anon structs / map[string]any matching each template's field accesses; only examPlanningInfoEmail needs a real *model.Constraints for constraintsText) for a live preview. Plus `emailTemplateFuncDocs` (jiraURL/zpaURL/plural/constraintsText/add). GraphQL (graph/email_templates.graphqls): EmailTemplate gained `description` + `variables`; new query `emailTemplateFunctions` and query `renderEmailTemplatePreview(name, markdown): {html, text, error}` (renders unsaved Markdown vs sample data; template errors returned in `error`, NOT as GraphQL error, for live validation). Renderer got `RenderSource(name, source, jira, data)` (Render now delegates). Guard: `TestEmailTemplateCatalogPreviewRenders` — every template has a catalog entry + renders clean with no `<no value>`. No CLI command touches templates (inherently GUI-only). Note: current render entrypoint is `p.mailRenderer().Render(name, jira, data)` in `plexams/email` package (the old `renderMarkdownEmail`/`email_markdown.go` names in the phases above are superseded by PHASE 3's email package).
 
 NEXT (planned): GUI editor consuming this API — Markdown editor + variable/function reference panel + live preview + diff-vs-saved + reset. See [[emails-over-graphql]].
+
+**E-mail addresses in templates: use `{{ mailto .X.Email }}`, never `<{{ .X.Email }}>`**
+(2026-12-03). blackfriday only autolinks `<address>` for addresses it recognises; one with
+an underscore (real case: `vorname.nach_name@hm.edu`), umlaut, apostrophe or space stays a
+raw HTML tag in the HTML part and mail clients hide it. `email.MarkdownMailto` emits an
+escaped `[addr](mailto:addr)`; the renderer turns it back into `<addr>` for the text part
+(`plainMailtoLinks`), so text output is unchanged.

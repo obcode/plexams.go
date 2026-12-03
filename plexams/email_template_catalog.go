@@ -86,6 +86,11 @@ var emailTemplateFuncDocs = []*model.EmailTemplateFunction{
 		Description: "Wandelt die Besonderheiten/Constraints einer Prüfung in lesbaren Text, z. B. „EXaHM; Labor; Steckdosen“. Leer, wenn keine.",
 	},
 	{
+		Name:        "mailto",
+		Usage:       "{{ mailto .ZpaStudent.Email }}",
+		Description: "Setzt eine E-Mail-Adresse als anklickbaren Link. Statt <Adresse> verwenden: Adressen mit Unterstrich oder Umlaut verschwinden sonst aus der HTML-Ansicht.",
+	},
+	{
 		Name:        "add",
 		Usage:       "{{ add $index 1 }}",
 		Description: "Addiert zwei ganze Zahlen (praktisch für Nummerierungen in Aufzählungen).",

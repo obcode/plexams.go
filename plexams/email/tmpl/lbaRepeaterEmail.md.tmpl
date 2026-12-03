@@ -6,10 +6,10 @@ Die betroffenen Aufsichten sind in Cc.
 {{ range .Exams }}
 **{{ .Module }}**
 
-- **Prüfender:** {{ .Examer.Name }}{{ if .Examer.Email }} <{{ .Examer.Email }}>{{ end }}
+- **Prüfender:** {{ .Examer.Name }}{{ if .Examer.Email }} {{ mailto .Examer.Email }}{{ end }}
 - **Termin:** {{ .Date }}{{ if .Time }}, {{ .Time }} Uhr{{ end }}
 - **Anmeldungen:** {{ if .Programs }}{{ range $i, $pr := .Programs }}{{ if $i }}, {{ end }}{{ $pr.Name }}: {{ $pr.Count }}{{ end }}{{ else }}keine{{ end }}
-- **{{ if eq (len .Invigilators) 1 }}Aufsicht:{{ else }}Aufsichten:{{ end }}** {{ if .Invigilators }}{{ range $i, $inv := .Invigilators }}{{ if $i }}, {{ end }}{{ $inv.Name }}{{ if $inv.Email }} <{{ $inv.Email }}>{{ end }}{{ end }}{{ else }}noch keine Aufsicht geplant{{ end }}
+- **{{ if eq (len .Invigilators) 1 }}Aufsicht:{{ else }}Aufsichten:{{ end }}** {{ if .Invigilators }}{{ range $i, $inv := .Invigilators }}{{ if $i }}, {{ end }}{{ $inv.Name }}{{ if $inv.Email }} {{ mailto $inv.Email }}{{ end }}{{ end }}{{ else }}noch keine Aufsicht geplant{{ end }}
 {{ end }}
 Bei Rückfragen kannst Du direkt auf diese E-Mail antworten.
 

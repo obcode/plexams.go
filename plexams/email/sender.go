@@ -393,49 +393,90 @@ func (c *mailCollector) add(to, cc []string, subject string, eml []byte) {
 // every call with FlushCollection.
 func (s *Sender) BeginCollection() { s.collector = &mailCollector{} }
 
-// FlushCollection sends the captured dry-run mails as one summary mail (each attached as an
-// .eml) to the dry-run address, then clears the collector. Returns the number of mails and
-// the recipient. A no-op (count 0) when no collector is active or nothing was captured.
-func (s *Sender) FlushCollection() (int, string, error) {
+// Limits for one bundled dry-run mail. A single mail carrying a whole batch (100+ nested
+// .eml, each with CSV attachments) is accepted by the SMTP server but never delivered, so
+// the batch is split into several mails.
+const (
+	maxBundleMails = 20
+	maxBundleBytes = 5 << 20 // 5 MiB of rendered .eml per bundle
+)
+
+// chunkMails splits mails into consecutive bundles of at most maxMails mails and, where
+// possible, at most maxBytes of .eml content. A single mail larger than maxBytes gets a
+// bundle of its own.
+func chunkMails(mails []collectedMail, maxMails, maxBytes int) [][]collectedMail {
+	var chunks [][]collectedMail
+	var cur []collectedMail
+	size := 0
+	for _, m := range mails {
+		if len(cur) > 0 && (len(cur) >= maxMails || size+len(m.eml) > maxBytes) {
+			chunks = append(chunks, cur)
+			cur, size = nil, 0
+		}
+		cur = append(cur, m)
+		size += len(m.eml)
+	}
+	if len(cur) > 0 {
+		chunks = append(chunks, cur)
+	}
+	return chunks
+}
+
+// FlushCollection sends the captured dry-run mails to the dry-run address, bundled into
+// mails of at most maxBundleMails .eml attachments each, then clears the collector. Returns
+// the number of captured mails, the number of bundle mails sent and the recipient. A no-op
+// (count 0) when no collector is active or nothing was captured.
+func (s *Sender) FlushCollection() (int, int, string, error) {
 	collector := s.collector
 	s.collector = nil
 	if collector == nil || len(collector.mails) == 0 {
-		return 0, "", nil
-	}
-
-	attachments := make([]*Attachment, 0, len(collector.mails))
-	var list strings.Builder
-	for i, m := range collector.mails {
-		fmt.Fprintf(&list, "%2d. An: %s", i+1, strings.Join(m.to, ", "))
-		if len(m.cc) > 0 {
-			list.WriteString(" | Cc: " + strings.Join(m.cc, ", "))
-		}
-		list.WriteString("\n    " + m.subject + "\n")
-		attachments = append(attachments, &Attachment{
-			Filename:    fmt.Sprintf("%02d_%s.eml", i+1, sanitizeFilename(firstOr(m.to, "mail"))),
-			ContentType: "message/rfc822",
-			Content:     m.eml,
-		})
+		return 0, 0, "", nil
 	}
 
 	recipient := s.DryRunRecipient()
-	subject := fmt.Sprintf("[Probeversand] %d E-Mails als .eml-Anhänge", len(collector.mails))
-	text := fmt.Sprintf("Gebündelter Probeversand: %d E-Mails sind als .eml angehängt "+
-		"(je Anhang öffnet sich als echte E-Mail mit den tatsächlichen Empfängern).\n\n%s",
-		len(collector.mails), list.String())
+	total := len(collector.mails)
+	chunks := chunkMails(collector.mails, maxBundleMails, maxBundleBytes)
+	offset := 0
+	for part, chunk := range chunks {
+		attachments := make([]*Attachment, 0, len(chunk))
+		var list strings.Builder
+		for j, m := range chunk {
+			i := offset + j
+			fmt.Fprintf(&list, "%3d. An: %s", i+1, strings.Join(m.to, ", "))
+			if len(m.cc) > 0 {
+				list.WriteString(" | Cc: " + strings.Join(m.cc, ", "))
+			}
+			list.WriteString("\n     " + m.subject + "\n")
+			attachments = append(attachments, &Attachment{
+				Filename:    fmt.Sprintf("%03d_%s.eml", i+1, sanitizeFilename(firstOr(m.to, "mail"))),
+				ContentType: "message/rfc822",
+				Content:     m.eml,
+			})
+		}
 
-	msg, err := s.buildMsg([]string{recipient}, nil, subject, []byte(text), nil, attachments, false, false)
-	if err != nil {
-		return 0, "", err
+		subject := fmt.Sprintf("[Probeversand] %d E-Mails als .eml-Anhänge", total)
+		if len(chunks) > 1 {
+			subject = fmt.Sprintf("[Probeversand %d/%d] E-Mails %d–%d von %d als .eml-Anhänge",
+				part+1, len(chunks), offset+1, offset+len(chunk), total)
+		}
+		text := fmt.Sprintf("Gebündelter Probeversand: %d von %d E-Mails sind hier als .eml angehängt "+
+			"(je Anhang öffnet sich als echte E-Mail mit den tatsächlichen Empfängern).\n\n%s",
+			len(chunk), total, list.String())
+
+		msg, err := s.buildMsg([]string{recipient}, nil, subject, []byte(text), nil, attachments, false, false)
+		if err != nil {
+			return 0, part, "", err
+		}
+		client, err := s.newClient()
+		if err != nil {
+			return 0, part, "", err
+		}
+		if err := dialAndSend(context.Background(), client, interactiveDialRetryDelays, msg); err != nil {
+			return 0, part, "", fmt.Errorf("cannot send bundled dry-run mail %d/%d: %w", part+1, len(chunks), err)
+		}
+		offset += len(chunk)
 	}
-	client, err := s.newClient()
-	if err != nil {
-		return 0, "", err
-	}
-	if err := dialAndSend(context.Background(), client, interactiveDialRetryDelays, msg); err != nil {
-		return 0, "", fmt.Errorf("cannot send bundled dry-run mail: %w", err)
-	}
-	return len(collector.mails), recipient, nil
+	return total, len(chunks), recipient, nil
 }
 
 // firstNonEmpty returns the first argument that is non-empty after trimming, trimmed; or ""

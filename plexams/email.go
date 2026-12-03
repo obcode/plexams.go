@@ -76,14 +76,15 @@ func (p *Plexams) SendTestMail() error { return p.sender.SendTest() }
 // BeginMailCollection starts capturing dry-run mails; pair with FlushMailCollection.
 func (p *Plexams) BeginMailCollection() { p.sender.BeginCollection() }
 
-// FlushMailCollection sends the captured dry-run mails as one bundled summary mail.
+// FlushMailCollection sends the captured dry-run mails bundled into a few summary mails.
 func (p *Plexams) FlushMailCollection(reporter Reporter) error {
-	n, recipient, err := p.sender.FlushCollection()
+	n, parts, recipient, err := p.sender.FlushCollection()
 	if err != nil {
 		return err
 	}
 	if n > 0 {
-		reporter.Printf("Probeversand: %d E-Mails als .eml-Anhänge gebündelt an %s gesendet", n, recipient)
+		reporter.Printf("Probeversand: %s als .eml-Anhänge in %s an %s gesendet",
+			pluralN(n, "E-Mail", "E-Mails"), pluralN(parts, "Sammelmail", "Sammelmails"), recipient)
 	}
 	return nil
 }

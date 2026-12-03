@@ -31,6 +31,8 @@ are listed in `ConnectedExam.disconnectedPrograms`, not in `addedPrograms`;
 `addPrimussAncode` refuses ancodes ≤ 0. Anlass: ZPA linked IF/WD/WT 362 to exam 362
 (other examiner) while the planner had them on 434 as well — a shared-Primuss error
 with no way to drop the ZPA side.
+**ZPA upload follows the mapping (2026-12-03):** registrations go to the connected ZPA
+exam, unconnected ones are not sent — see [[zpa-upload-via-gui]].
 [[studentreg-dual-ancodes]] [[mucdai-import-linking]]
 
 **External (joint) exams too (fixed 2026-12-01):** the manual mapping was stored for

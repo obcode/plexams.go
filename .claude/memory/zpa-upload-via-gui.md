@@ -31,3 +31,14 @@ judging by the counts afterwards (exam 246: 8 in the ZPA vs. 74 in Plexams), sto
 ([plexams/zpa_post_chunk.go]) therefore resends the chunk without the rejected
 registrations and falls back to single posts if that is refused too. Check after
 the next upload that "im ZPA gespeichert" matches the ZPA's counts.
+
+**Which ZPA exam (2026-12-03):** the upload no longer sends the Primuss ancode as
+is. `regRouter` ([plexams/zpa_post_ancodes.go]) maps (program of the Sammelliste,
+Primuss ancode) to the ZPA exam it is connected to — `GetZPAExams` with the manual
+mappings merged (added / switched off with 0); a shared link goes to the exam we
+plan. Unconnected registrations are **not sent** (user decision) and stored as
+rejections with `NotConnected`/`ListProgram` → kind `NOT_CONNECTED` on
+/zpa/rejections, described from Primuss only (the Primuss number may be an unrelated
+ZPA exam). The delete set before the upload includes the moved and unconnected
+Primuss ancodes, so stale applications (362 holding 434's students) disappear.
+Anlass: IF/WD/WT 362 → Hafner 434, Praxis-LV 161/162/267/268 → 429–432.

@@ -3296,17 +3296,21 @@ const (
 	ZPARegRejectionKindExamUnknown ZPARegRejectionKind = "EXAM_UNKNOWN"
 	// any other reason; zpaMessage carries the ZPA's text
 	ZPARegRejectionKindOther ZPARegRejectionKind = "OTHER"
+	// not sent at all: the registration's Primuss exam is connected to no ZPA exam;
+	// ancode is then the Primuss ancode and the exam data comes from Primuss
+	ZPARegRejectionKindNotConnected ZPARegRejectionKind = "NOT_CONNECTED"
 )
 
 var AllZPARegRejectionKind = []ZPARegRejectionKind{
 	ZPARegRejectionKindProgramMismatch,
 	ZPARegRejectionKindExamUnknown,
 	ZPARegRejectionKindOther,
+	ZPARegRejectionKindNotConnected,
 }
 
 func (e ZPARegRejectionKind) IsValid() bool {
 	switch e {
-	case ZPARegRejectionKindProgramMismatch, ZPARegRejectionKindExamUnknown, ZPARegRejectionKindOther:
+	case ZPARegRejectionKindProgramMismatch, ZPARegRejectionKindExamUnknown, ZPARegRejectionKindOther, ZPARegRejectionKindNotConnected:
 		return true
 	}
 	return false

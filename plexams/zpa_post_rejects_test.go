@@ -37,3 +37,12 @@ func TestRejectReasonsOtherKeepsZPAText(t *testing.T) {
 		t.Errorf("unexpected reasons: %+v", got)
 	}
 }
+
+func TestRejectReasonsNotConnected(t *testing.T) {
+	reg := &model.ZPAStudentReg{Mtknr: "11111111", Program: "IF", AnCode: 161}
+	got := rejectReasons(reg, &model.ZPAStudentRegError{NotConnected: true, ListProgram: "IF"})
+	if len(got) != 1 || got[0].kind != model.ZPARegRejectionKindNotConnected ||
+		got[0].reason != "Die Primuss-Prüfung IF/161 ist keiner ZPA-Prüfung zugeordnet und wurde nicht gesendet" {
+		t.Errorf("unexpected reasons: %+v", got)
+	}
+}

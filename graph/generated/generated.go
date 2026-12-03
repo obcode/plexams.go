@@ -16837,6 +16837,11 @@ enum ZPARegRejectionKind {
   EXAM_UNKNOWN
   "any other reason; zpaMessage carries the ZPA's text"
   OTHER
+  """
+  not sent at all: the registration's Primuss exam is connected to no ZPA exam;
+  ancode is then the Primuss ancode and the exam data comes from Primuss
+  """
+  NOT_CONNECTED
 }
 
 """

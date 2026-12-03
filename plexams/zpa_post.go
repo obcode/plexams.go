@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 
-	set "github.com/deckarep/golang-set/v2"
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/apierr"
 	"github.com/rs/zerolog/log"
@@ -35,6 +34,23 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	// Sammelliste the registration came with.
 	programChanged := 0
 
+	// Registrations go to the ZPA exam their Primuss exam is connected to (incl.
+	// manual mappings), not to the ZPA exam that happens to carry the Primuss
+	// number. Unconnected ones are not sent but reported as rejected.
+	allZpaExams, err := p.dbClient.GetZPAExams(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	examsToPlan, err := p.dbClient.GetZPAExamsToPlan(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	toPlan := make(map[int]bool, len(examsToPlan))
+	for _, e := range examsToPlan {
+		toPlan[e.AnCode] = true
+	}
+	router := newRegRouter(zpaAncodeMap(allZpaExams, toPlan))
+
 	for _, program := range p.zpa.fk07programs {
 		studentRegs, err := p.dbClient.StudentRegsForProgram(ctx, program)
 		if err != nil {
@@ -46,10 +62,13 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		for _, studentReg := range studentRegs {
 			zpaStudentReg := p.zpa.client.StudentReg2ZPAStudentReg(studentReg)
 			zpaStudentReg.Program = zpaProgramForReg(studentReg, zpaCode, degrees, programs)
+			studentNames[studentReg.Mtknr] = studentReg.Name
+			if !router.route(program, zpaStudentReg) {
+				continue
+			}
 			if zpaStudentReg.Program != zpaCode {
 				programChanged++
 			}
-			studentNames[studentReg.Mtknr] = studentReg.Name
 			zpaStudentRegs = append(zpaStudentRegs, zpaStudentReg)
 		}
 	}
@@ -62,12 +81,19 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		reporter.Printf("%d Anmeldungen sind doppelt (dieselbe Person für dieselbe Prüfung aus zwei Sammellisten) und gehen nur einmal ins ZPA\n", duplicates)
 	}
 
+	for _, mv := range sortedMoves(router.moves) {
+		reporter.Printf("Zuordnung %s\n", mv)
+	}
+	if len(router.notConnected) > 0 {
+		reporter.Printf("%d Anmeldungen gehören zu keiner zugeordneten ZPA-Prüfung und werden nicht gesendet\n", len(router.notConnected))
+	}
+
 	if programChanged > 0 {
 		reporter.Printf("%d Anmeldungen gehen mit dem Studiengang der Einschreibung statt dem der Sammelliste ins ZPA\n", programChanged)
 	}
 
 	// delete all studentRegs for semester and ancodes
-	ancodesSet := set.NewSet[int]()
+	ancodesSet := router.staleAncodes.Clone()
 	for _, reg := range zpaStudentRegs {
 		ancodesSet.Add(reg.AnCode)
 	}
@@ -86,7 +112,8 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	}
 	log.Debug().Str("status", status).Bytes("body", body).Msg("got answer from ZPA")
 
-	regsWithErrors := make([]*model.RegWithError, 0)
+	regsWithErrors := router.notConnected
+	notConnected := len(router.notConnected)
 	chunkSize := 77
 	stored := 0
 
@@ -135,7 +162,8 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 	p.reportRejectedRegs(ctx, reporter, regsWithErrors, studentNames)
 
 	p.markCondition(ctx, condStudentRegsUploaded)
-	reporter.StopProgress(fmt.Sprintf("%d Anmeldungen übertragen: %d im ZPA gespeichert, %d hat das ZPA nicht angenommen", len(zpaStudentRegs), stored, len(regsWithErrors)))
+	reporter.StopProgress(fmt.Sprintf("%d Anmeldungen übertragen: %d im ZPA gespeichert, %d hat das ZPA nicht angenommen; %d ohne zugeordnete ZPA-Prüfung nicht gesendet",
+		len(zpaStudentRegs), stored, len(regsWithErrors)-notConnected, notConnected))
 
 	p.logSync(ctx, &model.SyncLogEntry{
 		Operation: "zpa-upload-studentregs",
@@ -143,7 +171,8 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		Direction: "upload",
 		System:    "ZPA",
 		OK:        true,
-		Summary:   fmt.Sprintf("%d Anmeldungen hochgeladen, %d gespeichert, %d mit Fehlern", len(zpaStudentRegs), stored, len(regsWithErrors)),
+		Summary: fmt.Sprintf("%d Anmeldungen hochgeladen, %d gespeichert, %d mit Fehlern, %d ohne zugeordnete ZPA-Prüfung",
+			len(zpaStudentRegs), stored, len(regsWithErrors)-notConnected, notConnected),
 	})
 
 	return zpaStudentRegs, regsWithErrors, nil

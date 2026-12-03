@@ -93,6 +93,11 @@ type ZPAStudentRegError struct {
 	Exam     string `json:"exam"`
 	Mtknr    string `json:"mtknr"`
 	Program  string `json:"program"`
+	// NotConnected is set by Plexams (not the ZPA): the registration's Primuss exam
+	// is connected to no ZPA exam, so it was not sent. Not in the GraphQL schema.
+	NotConnected bool `json:"notConnected,omitempty"`
+	// ListProgram is the program of the Sammelliste for a NotConnected registration.
+	ListProgram string `json:"listProgram,omitempty"`
 }
 
 type RegWithError struct {

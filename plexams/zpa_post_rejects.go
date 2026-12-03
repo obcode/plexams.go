@@ -29,6 +29,13 @@ type rejectReason struct {
 
 // rejectReasons translates the ZPA's per-field complaints about a registration.
 func rejectReasons(reg *model.ZPAStudentReg, e *model.ZPAStudentRegError) []rejectReason {
+	if e.NotConnected {
+		return []rejectReason{{
+			kind: model.ZPARegRejectionKindNotConnected,
+			reason: fmt.Sprintf("Die Primuss-Prüfung %s/%d ist keiner ZPA-Prüfung zugeordnet und wurde nicht gesendet",
+				e.ListProgram, reg.AnCode),
+		}}
+	}
 	var reasons []rejectReason
 	add := func(field, msg string) {
 		if msg == "" {
@@ -67,6 +74,8 @@ func kindLabel(k model.ZPARegRejectionKind) string {
 		return "Studiengang passt nicht zur Einschreibung im ZPA"
 	case model.ZPARegRejectionKindExamUnknown:
 		return "Prüfung ist im ZPA nicht bekannt"
+	case model.ZPARegRejectionKindNotConnected:
+		return "keiner ZPA-Prüfung zugeordnet, nicht gesendet"
 	default:
 		return "sonstige Gründe"
 	}
@@ -139,10 +148,26 @@ func (p *Plexams) resolveRejections(ctx context.Context, regsWithErrors []*model
 		return n
 	}
 
+	// A registration that was not sent carries its Primuss ancode, which may be
+	// the number of an unrelated ZPA exam (362 for registrations that belong to
+	// 434): describe it from Primuss only.
+	primussOnly := func(program string, ancode int) *examInfo {
+		e := &examInfo{primussPrograms: []string{program}}
+		if pe, err := p.dbClient.GetPrimussExam(ctx, program, ancode); err == nil && pe != nil {
+			e.module, e.mainExamer = pe.Module, pe.MainExamer
+		}
+		return e
+	}
+
 	out := make([]*model.ZPARegRejection, 0, len(regsWithErrors))
 	for _, rwe := range regsWithErrors {
 		reg := rwe.Registration
-		e := exam(reg.AnCode)
+		var e *examInfo
+		if rwe.Error != nil && rwe.Error.NotConnected {
+			e = primussOnly(rwe.Error.ListProgram, reg.AnCode)
+		} else {
+			e = exam(reg.AnCode)
+		}
 		for _, r := range rejectReasons(reg, rwe.Error) {
 			rej := &model.ZPARegRejection{
 				Ancode:          reg.AnCode,
@@ -150,7 +175,7 @@ func (p *Plexams) resolveRejections(ctx context.Context, regsWithErrors []*model
 				MainExamer:      nonEmpty(e.mainExamer),
 				Module:          nonEmpty(e.module),
 				ExamInZpa:       e.inZPA,
-				ExamToPlan:      toPlan[reg.AnCode],
+				ExamToPlan:      toPlan[reg.AnCode] && (rwe.Error == nil || !rwe.Error.NotConnected),
 				ExamExternal:    e.external,
 				PrimussPrograms: e.primussPrograms,
 				Mtknr:           reg.Mtknr,
@@ -188,7 +213,7 @@ func (p *Plexams) reportRejectedRegs(ctx context.Context, reporter Reporter, rej
 	}
 	rejections, err := p.resolveRejections(ctx, rejected, names)
 	if err != nil {
-		warnCodef(reporter, WarnCodeZPARegRejections, "Das ZPA hat %d Anmeldungen nicht angenommen; die Gründe konnten nicht aufbereitet werden.", len(rejected))
+		warnCodef(reporter, WarnCodeZPARegRejections, "%d Anmeldungen sind nicht im ZPA; die Gründe konnten nicht aufbereitet werden.", len(rejected))
 		return
 	}
 
@@ -207,7 +232,7 @@ func (p *Plexams) reportRejectedRegs(ctx context.Context, reporter Reporter, rej
 		g.ancodes[r.Ancode] = true
 	}
 
-	warnCodef(reporter, WarnCodeZPARegRejections, "Das ZPA hat %d Anmeldungen nicht angenommen:", len(rejected))
+	warnCodef(reporter, WarnCodeZPARegRejections, "%d Anmeldungen sind nicht im ZPA:", len(rejected))
 	for _, k := range model.AllZPARegRejectionKind {
 		if g, ok := groups[k]; ok {
 			reporter.Printf("  %s: %d Anmeldungen, %d Prüfungen\n", kindLabel(k), g.count, len(g.ancodes))

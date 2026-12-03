@@ -118,6 +118,15 @@ func TestTeacherByNameRegex(t *testing.T) {
 		t.Errorf("id = %d, want 43", id)
 	}
 
+	// The search ignores case.
+	id, err = pg.GetTeacherIdByRegex(ctx, "thurner")
+	if err != nil {
+		t.Fatalf("GetTeacherIdByRegex (lower case): %v", err)
+	}
+	if id != 43 {
+		t.Errorf("lower case: id = %d, want 43", id)
+	}
+
 	if _, err := pg.GetTeacherIdByRegex(ctx, "Niemand"); err == nil {
 		t.Error("GetTeacherIdByRegex found a teacher that does not exist")
 	}

@@ -122,7 +122,7 @@ func (q *Queries) GetTeacherByEmail(ctx context.Context, arg GetTeacherByEmailPa
 
 const getTeacherIDByName = `-- name: GetTeacherIDByName :one
 select id from teacher
-where semester_id = $1 and fullname ~ $2::text
+where semester_id = $1 and fullname ~* $2::text
 order by id
 limit 1
 `
@@ -133,7 +133,8 @@ type GetTeacherIDByNameParams struct {
 }
 
 // A substring match on the full name, which is what the Mongo $regex without
-// anchors did. POSIX rather than PCRE, same language for names.
+// anchors did. POSIX rather than PCRE, same language for names. Case-insensitive
+// (~*), like the student search.
 func (q *Queries) GetTeacherIDByName(ctx context.Context, arg GetTeacherIDByNameParams) (int, error) {
 	row := q.db.QueryRow(ctx, getTeacherIDByName, arg.SemesterID, arg.Name)
 	var id int

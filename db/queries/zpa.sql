@@ -12,10 +12,11 @@ select * from teacher where semester_id = $1 and id = $2;
 select * from teacher where semester_id = $1 and lower(email) = lower(@email::text);
 
 -- A substring match on the full name, which is what the Mongo $regex without
--- anchors did. POSIX rather than PCRE, same language for names.
+-- anchors did. POSIX rather than PCRE, same language for names. Case-insensitive
+-- (~*), like the student search.
 -- name: GetTeacherIDByName :one
 select id from teacher
-where semester_id = $1 and fullname ~ @name::text
+where semester_id = $1 and fullname ~* @name::text
 order by id
 limit 1;
 

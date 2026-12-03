@@ -60,16 +60,34 @@ func (p *Plexams) SendAssembledExamMails(ctx context.Context, emailAddresses, ru
 		teachersMap[teacher.ID] = teacher
 	}
 
+	sent, skipped, failed := 0, 0, 0
 	for _, exam := range assembledExams {
+		if exam.Constraints != nil && exam.Constraints.NotPlannedByMe {
+			skipped++
+		}
 		err = p.sendAssembledExamMail(exam, teachersMap, false, run, reporter)
-		if err != nil {
+		switch {
+		case err != nil:
+			failed++
 			log.Error().Err(err).Int("ancode", exam.Ancode).Msg("cannot send email")
+		case exam.Constraints == nil || !exam.Constraints.NotPlannedByMe:
+			sent++
 		}
 	}
 	if run {
 		p.markCondition(ctx, condPrimussDataAllSent)
 	}
-	reporter.StopProgress(fmt.Sprintf("%d E-Mails mit Anmeldedaten verschickt", len(assembledExams)))
+	summary := fmt.Sprintf("%s mit Anmeldedaten verschickt", pluralN(sent, "E-Mail", "E-Mails"))
+	if !run {
+		summary = fmt.Sprintf("%s mit Anmeldedaten für den Probeversand erzeugt", pluralN(sent, "E-Mail", "E-Mails"))
+	}
+	if skipped > 0 {
+		summary += fmt.Sprintf(", %d übersprungen (andere Fakultät)", skipped)
+	}
+	if failed > 0 {
+		summary += fmt.Sprintf(", %d fehlgeschlagen", failed)
+	}
+	reporter.StopProgress(summary)
 	return nil
 }
 

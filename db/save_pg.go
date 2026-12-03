@@ -48,10 +48,29 @@ func (db *PG) replaceZPAStudents(ctx context.Context, objects []interface{}) err
 	if err := db.q(ctx).DeleteZPAStudents(ctx, db.semesterID); err != nil {
 		return err
 	}
+	students := make([]*model.ZPAStudent, 0, len(objects))
 	for i, object := range objects {
 		student, ok := object.(*model.ZPAStudent)
 		if !ok {
 			return fmt.Errorf("object %d is a %T, not a *model.ZPAStudent", i, object)
+		}
+		students = append(students, student)
+	}
+	return db.upsertZPAStudents(ctx, students)
+}
+
+// UpsertZPAStudents adds or updates the given ZPA students of the semester, leaving all
+// others untouched.
+func (db *PG) UpsertZPAStudents(ctx context.Context, students []*model.ZPAStudent) error {
+	return db.InTransaction(ctx, func(ctx context.Context) error {
+		return db.upsertZPAStudents(ctx, students)
+	})
+}
+
+func (db *PG) upsertZPAStudents(ctx context.Context, students []*model.ZPAStudent) error {
+	for _, student := range students {
+		if student == nil {
+			continue
 		}
 		if err := db.q(ctx).InsertZPAStudent(ctx, sqlc.InsertZPAStudentParams{
 			SemesterID: db.semesterID,

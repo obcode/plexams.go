@@ -56,6 +56,15 @@ func (p *Plexams) PrepareAssembledExams() error {
 		knownPrograms[sp.Shortname] = true
 	}
 
+	// Students without a stored ZPA record (e-mail address) are fetched from the ZPA
+	// first. A ZPA that cannot be reached must not stop the generation: the exams are
+	// then generated with the records stored so far.
+	if added, unknown, err := p.FetchMissingZPAStudents(ctx); err != nil {
+		log.Warn().Err(err).Int("added", added).Msg("cannot fetch all missing students from the ZPA")
+	} else if added > 0 || unknown > 0 {
+		log.Info().Int("added", added).Int("unknownToZPA", unknown).Msg("fetched missing students from the ZPA")
+	}
+
 	zpaStudents, err := p.GetZPAStudents(ctx)
 	if err != nil {
 		log.Debug().Err(err).Msg("cannot get zpa students")

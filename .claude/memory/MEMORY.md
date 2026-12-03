@@ -62,3 +62,4 @@
 - [Primuss: zuordnen statt umnummerieren](primuss-mapping-not-renumbering.md) — fixPrimussAncode entfernt (2026-11-30); Korrektur nur über manuelle Zuordnung, die ZPA pro Studiengang überschreibt; addedPrograms
 - [Prüfungen: Studiengangsgruppen](assembled-exam-program-groups.md) — doppelte Anmeldungen, Gruppe ohne Primuss-Liste (IN aus WD-Liste), Mails auch mit RS; 2026-12-02
 - [dry-run bundle size](dry-run-bundle-size.md) — Probeversand bundles max 20 .eml / 5 MiB; one bundle of 121 was silently dropped after SMTP accepted it (2026-12-03)
+- [ZPA students auto-fetch](zpa-students-auto-fetch.md) — generating assembled exams fetches missing ZPA student records (e-mail) itself since 2026-12-03; manual import = full refresh

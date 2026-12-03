@@ -3,6 +3,7 @@ package plexams
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/obcode/plexams.go/db"
@@ -88,4 +89,109 @@ func (p *Plexams) GetStudentsFromZPA(ctx context.Context, reporter Reporter) (st
 
 	reporter.StopProgress(fmt.Sprintf("%d students found, %d students not found", studentsFound, studentsNotFound))
 	return studentsFound, studentsNotFound, nil
+}
+
+// zpaStudentFetchWorkers bounds the parallel get_student_info requests to the ZPA.
+const zpaStudentFetchWorkers = 8
+
+// FetchMissingZPAStudents loads the ZPA record (above all the e-mail address) of every
+// registered student that has none stored yet and stores the ones the ZPA knows. Students
+// already stored are not asked again; students the ZPA does not know (other faculties) are
+// asked again next time, which costs one request each. Returns how many were added and how
+// many the ZPA does not know.
+func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (added, unknown int, err error) {
+	known, err := p.dbClient.GetZPAStudents(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	have := make(map[string]bool, len(known))
+	for _, s := range known {
+		have[s.Mtknr] = true
+	}
+
+	programs, err := p.dbClient.GetPrograms(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	missing := set.NewSet[string]()
+	for _, program := range programs {
+		regs, err := p.dbClient.StudentRegsForProgram(ctx, program)
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, reg := range regs {
+			if reg.Mtknr != "" && !have[reg.Mtknr] {
+				missing.Add(reg.Mtknr)
+			}
+		}
+	}
+	if missing.Cardinality() == 0 {
+		return 0, 0, nil
+	}
+
+	if err := p.SetZPA(); err != nil {
+		return 0, 0, err
+	}
+	client := p.zpa.client
+
+	jobs := make(chan string)
+	type result struct {
+		student *model.ZPAStudent
+		err     error
+	}
+	results := make(chan result)
+	var wg sync.WaitGroup
+	for range zpaStudentFetchWorkers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for mtknr := range jobs {
+				students, err := client.GetStudents(mtknr)
+				var found *model.ZPAStudent
+				if err == nil && len(students) > 0 && students[0] != nil &&
+					(students[0].FirstName != "" || students[0].LastName != "") {
+					found = students[0]
+					found.Mtknr = mtknr
+				}
+				results <- result{student: found, err: err}
+			}
+		}()
+	}
+	go func() {
+		defer close(jobs)
+		for _, mtknr := range missing.ToSlice() {
+			select {
+			case jobs <- mtknr:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	go func() {
+		wg.Wait()
+		close(results)
+	}()
+
+	var found []*model.ZPAStudent
+	var firstErr error
+	for r := range results {
+		switch {
+		case r.err != nil:
+			if firstErr == nil {
+				firstErr = r.err
+			}
+		case r.student != nil:
+			found = append(found, r.student)
+		default:
+			unknown++
+		}
+	}
+
+	// keep what was found even when some requests failed
+	if len(found) > 0 {
+		if err := p.dbClient.UpsertZPAStudents(ctx, found); err != nil {
+			return 0, unknown, err
+		}
+	}
+	return len(found), unknown, firstErr
 }

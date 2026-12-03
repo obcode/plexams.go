@@ -338,3 +338,33 @@ func TestReplaceAllRejectsAnUnknownTarget(t *testing.T) {
 		t.Error("an unknown replace target was accepted")
 	}
 }
+
+func TestUpsertZPAStudentsKeepsTheOthers(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+	seedSemester(t, pg)
+
+	if err := pg.ReplaceAll(ctx, db.TargetZPAStudents, []interface{}{
+		&model.ZPAStudent{Mtknr: "00000001", FirstName: "A", LastName: "B", Email: "a@example.org"},
+	}); err != nil {
+		t.Fatalf("ReplaceAll(students): %v", err)
+	}
+	if err := pg.UpsertZPAStudents(ctx, []*model.ZPAStudent{
+		{Mtknr: "00000001", FirstName: "A", LastName: "B", Email: "a2@example.org"},
+		{Mtknr: "00000002", FirstName: "C", LastName: "D", Email: "c@example.org"},
+		nil,
+	}); err != nil {
+		t.Fatalf("UpsertZPAStudents: %v", err)
+	}
+	students, err := pg.GetZPAStudents(ctx)
+	if err != nil {
+		t.Fatalf("GetZPAStudents: %v", err)
+	}
+	got := map[string]string{}
+	for _, s := range students {
+		got[s.Mtknr] = s.Email
+	}
+	if len(got) != 2 || got["00000001"] != "a2@example.org" || got["00000002"] != "c@example.org" {
+		t.Errorf("students after upsert = %v", got)
+	}
+}

@@ -61,3 +61,4 @@
 - [exam follower constraint](exam-follower-constraint.md) — planWithoutRegs + sameTimeAndRoomAs (follower takes host's time and rooms); sync hooks, live-constraints rule in the room plan, the invigilation-save bug found on the way (2026-11-30)
 - [Primuss: zuordnen statt umnummerieren](primuss-mapping-not-renumbering.md) — fixPrimussAncode entfernt (2026-11-30); Korrektur nur über manuelle Zuordnung, die ZPA pro Studiengang überschreibt; addedPrograms
 - [Prüfungen: Studiengangsgruppen](assembled-exam-program-groups.md) — doppelte Anmeldungen, Gruppe ohne Primuss-Liste (IN aus WD-Liste), Mails auch mit RS; 2026-12-02
+- [dry-run bundle size](dry-run-bundle-size.md) — Probeversand bundles max 20 .eml / 5 MiB; one bundle of 121 was silently dropped after SMTP accepted it (2026-12-03)

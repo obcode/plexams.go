@@ -54,6 +54,17 @@ func (p *Plexams) SendHandicapsMailsNTARoomAlone(ctx context.Context, mtknr stri
 			}
 		}
 
+		// Only registered for exams other faculties plan: we book no extra room,
+		// so the mail would promise nothing and list nothing.
+		if len(exams) == 0 {
+			if mtknr != "all" {
+				return apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("%s ist nur zu Prüfungen angemeldet, die nicht von uns geplant werden – keine E-Mail nötig.", nta.Name))
+			}
+			log.Info().Str("mtknr", nta.Mtknr).Msg("no exams planned by me, skipping room-alone mail")
+			reporter.Printf("  – %s übersprungen: keine von uns geplante Prüfung", nta.Name)
+			continue
+		}
+
 		// sort the listed exams chronologically by their exam date/time
 		// (unplaced exams sort last)
 		sort.SliceStable(exams, func(i, j int) bool {
@@ -302,6 +313,9 @@ func (p *Plexams) SendMailNewNTA(ctx context.Context, mtknr string, run bool, re
 		}
 		examerIDsSet.Add(exam.ZpaExam.MainExamerID)
 		exams = append(exams, exam)
+	}
+	if len(exams) == 0 {
+		return apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("%s ist nur zu Prüfungen angemeldet, die nicht von uns geplant werden – es gibt keine Prüfenden zu informieren.", student.Name))
 	}
 	to := make([]string, 0, examerIDsSet.Cardinality())
 	for _, examerID := range examerIDsSet.ToSlice() {

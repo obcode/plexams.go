@@ -139,7 +139,7 @@ func (q *Queries) ListDuplicateStudentRegs(ctx context.Context, arg ListDuplicat
 
 const listStudentMtknrsByName = `-- name: ListStudentMtknrsByName :many
 select distinct mtknr from studentreg
-where semester_id = $1 and name ~ $2
+where semester_id = $1 and name ~* $2
 `
 
 type ListStudentMtknrsByNameParams struct {
@@ -149,7 +149,8 @@ type ListStudentMtknrsByNameParams struct {
 
 // Distinct students whose name matches, across every program. POSIX regex, where
 // MongoDB used its own $regex flavour; for the name searches this serves that is
-// the same language.
+// the same language. Case-insensitive (~*): the GUI search box should find
+// "Braun" when "braun" is typed.
 func (q *Queries) ListStudentMtknrsByName(ctx context.Context, arg ListStudentMtknrsByNameParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listStudentMtknrsByName, arg.SemesterID, arg.Name)
 	if err != nil {

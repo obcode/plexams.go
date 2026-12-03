@@ -170,6 +170,15 @@ func TestStudentsByName(t *testing.T) {
 		t.Errorf("students = %q, %q", students[0].Name, students[1].Name)
 	}
 
+	// The search ignores case.
+	students, err = pg.StudentsByName(ctx, "^meier, a")
+	if err != nil {
+		t.Fatalf("StudentsByName: %v", err)
+	}
+	if len(students) != 1 || students[0].Name != "Meier, Anna" {
+		t.Errorf("case-insensitive search: got %d students, want Meier, Anna", len(students))
+	}
+
 	// Matches a registration but no prepared student: skipped, not an error.
 	students, err = pg.StudentsByName(ctx, "^Schmidt")
 	if err != nil {

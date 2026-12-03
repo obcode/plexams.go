@@ -78,7 +78,7 @@ func (db *PG) StudentByMtknr(ctx context.Context, mtknr string) (*model.Student,
 	return studentFromJSON(row.Student, row.FormatVersion)
 }
 
-// StudentsByName finds prepared students whose name matches the regex.
+// StudentsByName finds prepared students whose name matches the regex, ignoring case.
 //
 // The Mongo version ran the regex over every studentregs_<program> collection,
 // collected the Matrikelnummern into a set and then did one lookup per student.

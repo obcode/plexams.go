@@ -44,10 +44,11 @@ values ($1, $2, $3, $4, $5);
 
 -- Distinct students whose name matches, across every program. POSIX regex, where
 -- MongoDB used its own $regex flavour; for the name searches this serves that is
--- the same language.
+-- the same language. Case-insensitive (~*): the GUI search box should find
+-- "Braun" when "braun" is typed.
 -- name: ListStudentMtknrsByName :many
 select distinct mtknr from studentreg
-where semester_id = $1 and name ~ $2;
+where semester_id = $1 and name ~* $2;
 
 -- AASPF code to degree letter (B/M), see the table comment in 00004_primuss.sql.
 -- name: ListAaspfDegrees :many

@@ -3,6 +3,7 @@ package plexams
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/obcode/plexams.go/graph/model"
@@ -124,4 +125,43 @@ func (r *regRouter) route(listProgram string, reg *model.ZPAStudentReg) bool {
 		reg.AnCode = zpaAncode
 	}
 	return true
+}
+
+// deleteFunc deletes the ZPA applications of the given exams.
+type deleteFunc func([]*model.ZPAAncodes) (status string, body []byte, err error)
+
+// deleteOldApplications removes the applications of the given exams in the ZPA
+// before the upload. Only exams the ZPA knows are sent: like the upload, the
+// ZPA seems to refuse the whole request for a single unknown ancode (161 for a
+// Praxis-LV), and then nothing at all was deleted. If the request is refused
+// anyway, each exam is deleted on its own. Returns the ancodes that could not
+// be deleted and the error of the first refusal.
+func deleteOldApplications(del deleteFunc, semester string, ancodes []int) (failed []int, firstErr error) {
+	sort.Ints(ancodes)
+	all := make([]*model.ZPAAncodes, 0, len(ancodes))
+	for _, a := range ancodes {
+		all = append(all, &model.ZPAAncodes{Semester: semester, AnCode: a})
+	}
+	if len(all) == 0 {
+		return nil, nil
+	}
+	if _, _, err := del(all); err == nil {
+		return nil, nil
+	} else {
+		firstErr = err
+	}
+	for _, a := range all {
+		if _, _, err := del([]*model.ZPAAncodes{a}); err != nil {
+			failed = append(failed, a.AnCode)
+		}
+	}
+	return failed, firstErr
+}
+
+func joinInts(xs []int) string {
+	parts := make([]string, len(xs))
+	for i, x := range xs {
+		parts[i] = fmt.Sprint(x)
+	}
+	return strings.Join(parts, ", ")
 }

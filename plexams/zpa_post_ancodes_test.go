@@ -1,6 +1,7 @@
 package plexams
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/obcode/plexams.go/graph/model"
@@ -62,5 +63,35 @@ func TestRegRouter(t *testing.T) {
 	moves := sortedMoves(r.moves)
 	if len(moves) != 1 || moves[0].String() != "IF/362 → 434: 1 Anmeldungen" {
 		t.Errorf("unexpected moves: %v", moves)
+	}
+}
+
+func TestDeleteOldApplications(t *testing.T) {
+	var deleted []int
+	// the fake ZPA refuses a request as a whole as soon as it contains 999
+	del := func(as []*model.ZPAAncodes) (string, []byte, error) {
+		for _, a := range as {
+			if a.AnCode == 999 {
+				return "400 Bad Request", nil, errors.New("refused")
+			}
+		}
+		for _, a := range as {
+			deleted = append(deleted, a.AnCode)
+		}
+		return "200 OK", nil, nil
+	}
+
+	failed, err := deleteOldApplications(del, "2026 WS", []int{434, 362})
+	if err != nil || len(failed) != 0 || len(deleted) != 2 {
+		t.Fatalf("one request must delete both: failed %v, err %v, deleted %v", failed, err, deleted)
+	}
+
+	deleted = nil
+	failed, err = deleteOldApplications(del, "2026 WS", []int{434, 999, 362})
+	if err == nil || len(failed) != 1 || failed[0] != 999 {
+		t.Errorf("want 999 reported as failed, got %v (%v)", failed, err)
+	}
+	if len(deleted) != 2 {
+		t.Errorf("362 and 434 must still be deleted one by one, got %v", deleted)
 	}
 }

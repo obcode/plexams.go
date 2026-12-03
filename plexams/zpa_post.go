@@ -92,25 +92,34 @@ func (p *Plexams) PostStudentRegsToZPA(ctx context.Context, jsonOutputFile strin
 		reporter.Printf("%d Anmeldungen gehen mit dem Studiengang der Einschreibung statt dem der Sammelliste ins ZPA\n", programChanged)
 	}
 
-	// delete all studentRegs for semester and ancodes
+	// Delete the old applications of every exam we send to, and of the Primuss
+	// numbers whose registrations now go elsewhere — but only exams the ZPA knows.
+	inZPA := make(map[int]bool, len(allZpaExams))
+	for _, e := range allZpaExams {
+		inZPA[e.AnCode] = true
+	}
 	ancodesSet := router.staleAncodes.Clone()
 	for _, reg := range zpaStudentRegs {
 		ancodesSet.Add(reg.AnCode)
 	}
-
-	ancodes := make([]*model.ZPAAncodes, 0, ancodesSet.Cardinality())
+	toDelete := make([]int, 0, ancodesSet.Cardinality())
 	for ancode := range ancodesSet.Iter() {
-		ancodes = append(ancodes, &model.ZPAAncodes{
-			Semester: p.semester,
-			AnCode:   ancode,
-		})
+		if inZPA[ancode] {
+			toDelete = append(toDelete, ancode)
+		}
 	}
-
-	status, body, err := p.zpa.client.DeleteStudentRegsFromZPA(ancodes)
-	if err != nil {
-		log.Error().Err(err).Msg("error while trying to delete the student registrations from ZPA")
+	reporter.Step(fmt.Sprintf("lösche die bisherigen Anmeldungen von %d Prüfungen im ZPA", len(toDelete)))
+	failedDeletes, deleteErr := deleteOldApplications(p.zpa.client.DeleteStudentRegsFromZPA, p.semester, toDelete)
+	switch {
+	case deleteErr == nil:
+		reporter.Printf("bisherige Anmeldungen von %d Prüfungen im ZPA gelöscht\n", len(toDelete))
+	case len(failedDeletes) == 0:
+		reporter.Printf("bisherige Anmeldungen von %d Prüfungen im ZPA gelöscht (einzeln, weil das ZPA die Liste abgelehnt hat)\n", len(toDelete))
+	default:
+		log.Error().Err(deleteErr).Ints("ancodes", failedDeletes).Msg("cannot delete student regs in ZPA")
+		reporter.Warnf("Bei %d Prüfungen konnten die bisherigen Anmeldungen im ZPA nicht gelöscht werden (%s); dort können alte Anmeldungen stehen bleiben. %v",
+			len(failedDeletes), joinInts(failedDeletes), deleteErr)
 	}
-	log.Debug().Str("status", status).Bytes("body", body).Msg("got answer from ZPA")
 
 	regsWithErrors := router.notConnected
 	notConnected := len(router.notConnected)

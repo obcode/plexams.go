@@ -42,3 +42,10 @@ rejections with `NotConnected`/`ListProgram` → kind `NOT_CONNECTED` on
 ZPA exam). The delete set before the upload includes the moved and unconnected
 Primuss ancodes, so stale applications (362 holding 434's students) disappear.
 Anlass: IF/WD/WT 362 → Hafner 434, Praxis-LV 161/162/267/268 → 429–432.
+
+**Deleting before the upload (2026-12-03):** the `delete_applications` call failed
+silently (error only logged): after re-mapping, 362 kept 6 stale applications in the
+ZPA. Most likely the ZPA refuses the whole list for one unknown ancode (161 etc.),
+as it does for uploads — unverified. `deleteOldApplications` now sends only ancodes
+of ZPA exams, falls back to one request per exam, and the upload log says whether
+deleting worked (a WARN line names the exams that kept old applications).

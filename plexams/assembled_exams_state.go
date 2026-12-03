@@ -70,7 +70,8 @@ func (p *Plexams) GenerateAssembledExams(ctx context.Context) (*model.GenerateAs
 		old = nil
 	}
 
-	if err := p.PrepareAssembledExams(); err != nil {
+	zpaFetch, err := p.PrepareAssembledExams()
+	if err != nil {
 		log.Error().Err(err).Msg("cannot regenerate assembled exams")
 		return nil, err
 	}
@@ -87,8 +88,9 @@ func (p *Plexams) GenerateAssembledExams(ctx context.Context) (*model.GenerateAs
 	}
 
 	return &model.GenerateAssembledExamsResult{
-		State:   state,
-		Changes: diffAssembledExams(old, newExams),
+		State:       state,
+		Changes:     diffAssembledExams(old, newExams),
+		ZpaStudents: zpaFetch,
 	}, nil
 }
 

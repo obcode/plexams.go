@@ -13,13 +13,17 @@ import (
 	"github.com/theckman/yacspin"
 )
 
-func (p *Plexams) PrepareAssembledExams() error {
+// PrepareAssembledExams regenerates the cached assembled exams. It first fetches the ZPA
+// records of registered students that have none yet and reports how that went; a ZPA
+// that cannot be reached does not stop the generation.
+func (p *Plexams) PrepareAssembledExams() (*model.ZPAStudentsFetch, error) {
 	ctx := context.Background()
+	zpaFetch := p.fetchMissingZPAStudentsForGeneration(ctx)
 	// from connected exams to exam generated
 	connectedExams, err := p.GetConnectedExams(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot get connected exams")
-		return err
+		return nil, err
 	}
 
 	// TODO: connectedExamsMap?
@@ -27,13 +31,13 @@ func (p *Plexams) PrepareAssembledExams() error {
 	constraints, err := p.ConstraintsMap(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot get connected exams")
-		return err
+		return nil, err
 	}
 
 	allNtas, err := p.Ntas(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot get ntas")
-		return err
+		return nil, err
 	}
 
 	ntaMap := make(map[string]*model.NTA)
@@ -49,20 +53,11 @@ func (p *Plexams) PrepareAssembledExams() error {
 	studyPrograms, err := p.dbClient.StudyPrograms(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot get study programs")
-		return err
+		return nil, err
 	}
 	knownPrograms := make(map[string]bool, len(studyPrograms))
 	for _, sp := range studyPrograms {
 		knownPrograms[sp.Shortname] = true
-	}
-
-	// Students without a stored ZPA record (e-mail address) are fetched from the ZPA
-	// first. A ZPA that cannot be reached must not stop the generation: the exams are
-	// then generated with the records stored so far.
-	if added, unknown, err := p.FetchMissingZPAStudents(ctx); err != nil {
-		log.Warn().Err(err).Int("added", added).Msg("cannot fetch all missing students from the ZPA")
-	} else if added > 0 || unknown > 0 {
-		log.Info().Int("added", added).Int("unknownToZPA", unknown).Msg("fetched missing students from the ZPA")
 	}
 
 	zpaStudents, err := p.GetZPAStudents(ctx)
@@ -79,7 +74,7 @@ func (p *Plexams) PrepareAssembledExams() error {
 	durationMap, err := p.examDurationOverridesMap(ctx)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot get exam duration overrides")
-		return err
+		return nil, err
 	}
 
 	// Batch-load student regs and conflicts once per program (indexed by ancode),
@@ -96,14 +91,14 @@ func (p *Plexams) PrepareAssembledExams() error {
 		studentRegs, err := p.dbClient.GetPrimussStudentRegsPerAncode(ctx, program)
 		if err != nil {
 			log.Error().Err(err).Str("program", program).Msg("cannot get student regs for program")
-			return err
+			return nil, err
 		}
 		studentRegsIdx[program] = studentRegs
 
 		conflicts, err := p.dbClient.GetPrimussConflictsPerAncode(ctx, program)
 		if err != nil {
 			log.Error().Err(err).Str("program", program).Msg("cannot get conflicts for program")
-			return err
+			return nil, err
 		}
 		conflictsIdx[program] = conflicts
 	}
@@ -340,14 +335,14 @@ func (p *Plexams) PrepareAssembledExams() error {
 	}
 
 	if err := p.dbClient.CacheAssembledExams(ctx, exams); err != nil {
-		return err
+		return nil, err
 	}
 	// the cache is now in sync with its inputs again
 	if err := p.dbClient.SetAssembledExamsDirty(ctx, false, "", time.Now()); err != nil {
 		log.Error().Err(err).Msg("cannot clear generated-exams dirty flag")
 	}
 	p.markCondition(ctx, condAssembledExams)
-	return nil
+	return zpaFetch, nil
 }
 
 // enhancePrimussExam enriches a primuss exam with its student regs, conflicts and
@@ -623,4 +618,20 @@ func examForMail(exam *model.AssembledExam) *model.AssembledExam {
 	mail.PrimussExams = moveToEnrolmentPrograms(mail.PrimussExams, exam.Ancode,
 		func(program string) bool { return program != "" })
 	return &mail
+}
+
+// fetchMissingZPAStudentsForGeneration runs FetchMissingZPAStudents and turns its outcome
+// into the result shown in the GUI.
+func (p *Plexams) fetchMissingZPAStudentsForGeneration(ctx context.Context) *model.ZPAStudentsFetch {
+	asked, added, unknown, err := p.FetchMissingZPAStudents(ctx)
+	res := &model.ZPAStudentsFetch{Asked: asked, Added: added, Unknown: unknown}
+	if err != nil {
+		log.Warn().Err(err).Int("asked", asked).Int("added", added).Msg("cannot fetch all missing students from the ZPA")
+		msg := fmt.Sprintf("Die Angaben der Studierenden (vor allem die E-Mail-Adressen) ließen sich nicht vollständig aus dem ZPA laden: %v. "+
+			"Die Prüfungen wurden mit den bisher gespeicherten Angaben erzeugt; beim nächsten Generieren wird es erneut versucht.", err)
+		res.Error = &msg
+	} else if asked > 0 {
+		log.Info().Int("asked", asked).Int("added", added).Int("unknownToZPA", unknown).Msg("fetched missing students from the ZPA")
+	}
+	return res
 }

@@ -640,6 +640,8 @@ type GenerateAssembledExamsResult struct {
 	State *AssembledExamsState `json:"state"`
 	// what changed vs the previously cached assembled exams (empty = nothing changed).
 	Changes []*AssembledExamsChange `json:"changes"`
+	// the students fetched from the ZPA before generating (e-mail addresses).
+	ZpaStudents *ZPAStudentsFetch `json:"zpaStudents"`
 }
 
 type GeneratePreparationResult struct {
@@ -2139,6 +2141,18 @@ type ZPARegRejection struct {
 	Reason string `json:"reason"`
 	// the ZPA's own message, matriculation number removed
 	ZpaMessage string `json:"zpaMessage"`
+}
+
+// Result of fetching the ZPA records of registered students that had none stored yet.
+type ZPAStudentsFetch struct {
+	// students asked because no ZPA record was stored yet.
+	Asked int `json:"asked"`
+	// of those, found in the ZPA and stored.
+	Added int `json:"added"`
+	// of those, unknown to the ZPA (e.g. other faculties).
+	Unknown int `json:"unknown"`
+	// why the ZPA could not (fully) be asked; null when it worked. German, for the GUI.
+	Error *string `json:"error,omitempty"`
 }
 
 // ConflictDecision is an explicit per-student override of the automatic handling:

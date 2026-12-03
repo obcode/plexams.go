@@ -98,11 +98,11 @@ const zpaStudentFetchWorkers = 8
 // registered student that has none stored yet and stores the ones the ZPA knows. Students
 // already stored are not asked again; students the ZPA does not know (other faculties) are
 // asked again next time, which costs one request each. Returns how many were added and how
-// many the ZPA does not know.
-func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (added, unknown int, err error) {
+// many the ZPA does not know; asked is the number of students without a stored record.
+func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (asked, added, unknown int, err error) {
 	known, err := p.dbClient.GetZPAStudents(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	have := make(map[string]bool, len(known))
 	for _, s := range known {
@@ -111,13 +111,13 @@ func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (added, unknown i
 
 	programs, err := p.dbClient.GetPrograms(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	missing := set.NewSet[string]()
 	for _, program := range programs {
 		regs, err := p.dbClient.StudentRegsForProgram(ctx, program)
 		if err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		for _, reg := range regs {
 			if reg.Mtknr != "" && !have[reg.Mtknr] {
@@ -125,12 +125,13 @@ func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (added, unknown i
 			}
 		}
 	}
-	if missing.Cardinality() == 0 {
-		return 0, 0, nil
+	asked = missing.Cardinality()
+	if asked == 0 {
+		return 0, 0, 0, nil
 	}
 
 	if err := p.SetZPA(); err != nil {
-		return 0, 0, err
+		return asked, 0, 0, err
 	}
 	client := p.zpa.client
 
@@ -190,8 +191,8 @@ func (p *Plexams) FetchMissingZPAStudents(ctx context.Context) (added, unknown i
 	// keep what was found even when some requests failed
 	if len(found) > 0 {
 		if err := p.dbClient.UpsertZPAStudents(ctx, found); err != nil {
-			return 0, unknown, err
+			return asked, 0, unknown, err
 		}
 	}
-	return len(found), unknown, firstErr
+	return asked, len(found), unknown, firstErr
 }

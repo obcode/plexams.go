@@ -505,8 +505,9 @@ type ComplexityRoot struct {
 	}
 
 	GenerateAssembledExamsResult struct {
-		Changes func(childComplexity int) int
-		State   func(childComplexity int) int
+		Changes     func(childComplexity int) int
+		State       func(childComplexity int) int
+		ZpaStudents func(childComplexity int) int
 	}
 
 	GeneratePreparationResult struct {
@@ -2154,6 +2155,13 @@ type ComplexityRoot struct {
 		Mtknr    func(childComplexity int) int
 		Program  func(childComplexity int) int
 		Semester func(childComplexity int) int
+	}
+
+	ZPAStudentsFetch struct {
+		Added   func(childComplexity int) int
+		Asked   func(childComplexity int) int
+		Error   func(childComplexity int) int
+		Unknown func(childComplexity int) int
 	}
 }
 
@@ -4424,6 +4432,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.GenerateAssembledExamsResult.State(childComplexity), true
+	case "GenerateAssembledExamsResult.zpaStudents":
+		if e.ComplexityRoot.GenerateAssembledExamsResult.ZpaStudents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerateAssembledExamsResult.ZpaStudents(childComplexity), true
 
 	case "GeneratePreparationResult.assembledExams":
 		if e.ComplexityRoot.GeneratePreparationResult.AssembledExams == nil {
@@ -12713,6 +12727,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ZPAStudentRegError.Semester(childComplexity), true
 
+	case "ZPAStudentsFetch.added":
+		if e.ComplexityRoot.ZPAStudentsFetch.Added == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAStudentsFetch.Added(childComplexity), true
+	case "ZPAStudentsFetch.asked":
+		if e.ComplexityRoot.ZPAStudentsFetch.Asked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAStudentsFetch.Asked(childComplexity), true
+	case "ZPAStudentsFetch.error":
+		if e.ComplexityRoot.ZPAStudentsFetch.Error == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAStudentsFetch.Error(childComplexity), true
+	case "ZPAStudentsFetch.unknown":
+		if e.ComplexityRoot.ZPAStudentsFetch.Unknown == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAStudentsFetch.Unknown(childComplexity), true
+
 	}
 	return 0, false
 }
@@ -13216,6 +13255,22 @@ type GenerateAssembledExamsResult {
   state: AssembledExamsState!
   "what changed vs the previously cached assembled exams (empty = nothing changed)."
   changes: [AssembledExamsChange!]!
+  "the students fetched from the ZPA before generating (e-mail addresses)."
+  zpaStudents: ZPAStudentsFetch!
+}
+
+"""
+Result of fetching the ZPA records of registered students that had none stored yet.
+"""
+type ZPAStudentsFetch {
+  "students asked because no ZPA record was stored yet."
+  asked: Int!
+  "of those, found in the ZPA and stored."
+  added: Int!
+  "of those, unknown to the ZPA (e.g. other faculties)."
+  unknown: Int!
+  "why the ZPA could not (fully) be asked; null when it worked. German, for the GUI."
+  error: String
 }
 
 type AssembledExamsChange {
@@ -17927,6 +17982,8 @@ func (ec *executionContext) childFields_GenerateAssembledExamsResult(ctx context
 		return ec.fieldContext_GenerateAssembledExamsResult_state(ctx, field)
 	case "changes":
 		return ec.fieldContext_GenerateAssembledExamsResult_changes(ctx, field)
+	case "zpaStudents":
+		return ec.fieldContext_GenerateAssembledExamsResult_zpaStudents(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type GenerateAssembledExamsResult", field.Name)
 }
@@ -20527,6 +20584,20 @@ func (ec *executionContext) childFields_ZPAStudentRegError(ctx context.Context, 
 		return ec.fieldContext_ZPAStudentRegError_program(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ZPAStudentRegError", field.Name)
+}
+
+func (ec *executionContext) childFields_ZPAStudentsFetch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "asked":
+		return ec.fieldContext_ZPAStudentsFetch_asked(ctx, field)
+	case "added":
+		return ec.fieldContext_ZPAStudentsFetch_added(ctx, field)
+	case "unknown":
+		return ec.fieldContext_ZPAStudentsFetch_unknown(ctx, field)
+	case "error":
+		return ec.fieldContext_ZPAStudentsFetch_error(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPAStudentsFetch", field.Name)
 }
 
 func (ec *executionContext) childFields___Directive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -32115,6 +32186,38 @@ func (ec *executionContext) fieldContext_GenerateAssembledExamsResult_changes(_ 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_AssembledExamsChange(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GenerateAssembledExamsResult_zpaStudents(ctx context.Context, field graphql.CollectedField, obj *model.GenerateAssembledExamsResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerateAssembledExamsResult_zpaStudents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ZpaStudents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ZPAStudentsFetch) graphql.Marshaler {
+			return ec.marshalNZPAStudentsFetch2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAStudentsFetch(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_GenerateAssembledExamsResult_zpaStudents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GenerateAssembledExamsResult",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAStudentsFetch(ctx, field)
 		},
 	}
 	return fc, nil
@@ -65961,6 +66064,98 @@ func (ec *executionContext) fieldContext_ZPAStudentRegError_program(_ context.Co
 	return graphql.NewScalarFieldContext("ZPAStudentRegError", field, false, false, "String")
 }
 
+func (ec *executionContext) _ZPAStudentsFetch_asked(ctx context.Context, field graphql.CollectedField, obj *model.ZPAStudentsFetch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAStudentsFetch_asked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Asked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAStudentsFetch_asked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAStudentsFetch", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAStudentsFetch_added(ctx context.Context, field graphql.CollectedField, obj *model.ZPAStudentsFetch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAStudentsFetch_added(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Added, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAStudentsFetch_added(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAStudentsFetch", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAStudentsFetch_unknown(ctx context.Context, field graphql.CollectedField, obj *model.ZPAStudentsFetch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAStudentsFetch_unknown(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Unknown, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAStudentsFetch_unknown(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAStudentsFetch", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAStudentsFetch_error(ctx context.Context, field graphql.CollectedField, obj *model.ZPAStudentsFetch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAStudentsFetch_error(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Error, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAStudentsFetch_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAStudentsFetch", field, false, false, "String")
+}
+
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71929,6 +72124,11 @@ func (ec *executionContext) _GenerateAssembledExamsResult(ctx context.Context, s
 			}
 		case "changes":
 			out.Values[i] = ec._GenerateAssembledExamsResult_changes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "zpaStudents":
+			out.Values[i] = ec._GenerateAssembledExamsResult_zpaStudents(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -82378,6 +82578,54 @@ func (ec *executionContext) _ZPAStudentRegError(ctx context.Context, sel ast.Sel
 	return out
 }
 
+var zPAStudentsFetchImplementors = []string{"ZPAStudentsFetch"}
+
+func (ec *executionContext) _ZPAStudentsFetch(ctx context.Context, sel ast.SelectionSet, obj *model.ZPAStudentsFetch) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPAStudentsFetchImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPAStudentsFetch")
+		case "asked":
+			out.Values[i] = ec._ZPAStudentsFetch_asked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "added":
+			out.Values[i] = ec._ZPAStudentsFetch_added(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unknown":
+			out.Values[i] = ec._ZPAStudentsFetch_unknown(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "error":
+			out.Values[i] = ec._ZPAStudentsFetch_error(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var __DirectiveImplementors = []string{"__Directive"}
 
 func (ec *executionContext) ___Directive(ctx context.Context, sel ast.SelectionSet, obj *introspection.Directive) graphql.Marshaler {
@@ -86673,6 +86921,14 @@ func (ec *executionContext) marshalNZPAStudentRegError2ᚖgithubᚗcomᚋobcode�
 		return graphql.Null
 	}
 	return ec._ZPAStudentRegError(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNZPAStudentsFetch2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAStudentsFetch(ctx context.Context, sel ast.SelectionSet, v *model.ZPAStudentsFetch) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ZPAStudentsFetch!")
+		return graphql.Null
+	}
+	return ec._ZPAStudentsFetch(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalN__Directive2githubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐDirective(ctx context.Context, sel ast.SelectionSet, v introspection.Directive) graphql.Marshaler {

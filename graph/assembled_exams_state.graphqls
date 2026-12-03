@@ -38,6 +38,22 @@ type GenerateAssembledExamsResult {
   state: AssembledExamsState!
   "what changed vs the previously cached assembled exams (empty = nothing changed)."
   changes: [AssembledExamsChange!]!
+  "the students fetched from the ZPA before generating (e-mail addresses)."
+  zpaStudents: ZPAStudentsFetch!
+}
+
+"""
+Result of fetching the ZPA records of registered students that had none stored yet.
+"""
+type ZPAStudentsFetch {
+  "students asked because no ZPA record was stored yet."
+  asked: Int!
+  "of those, found in the ZPA and stored."
+  added: Int!
+  "of those, unknown to the ZPA (e.g. other faculties)."
+  unknown: Int!
+  "why the ZPA could not (fully) be asked; null when it worked. German, for the GUI."
+  error: String
 }
 
 type AssembledExamsChange {

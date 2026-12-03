@@ -136,6 +136,12 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    # Only main releases. The workflow runs on pushes to every branch, and on a
+    # Dependabot branch the job has no secrets, so it failed with "github token
+    # missing" -- every PR carried a red check that hid the real ones (on
+    # 2026-08-05 a breaking gqlgen bump was merged because its failing `test` was
+    # taken for this job). Skipped instead, the PR shows only checks that mean something.
+    if: github.ref == 'refs/heads/main'
     needs:
       - golangci
       - test

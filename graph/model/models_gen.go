@@ -2097,6 +2097,20 @@ type ZPAInvigilator struct {
 	HasSubmittedRequirements bool     `json:"hasSubmittedRequirements"`
 }
 
+// One Primuss exam (per Sammelliste) whose registrations are not or only partly uploaded.
+type ZPARegNotSent struct {
+	Kind ZPARegNotSentKind `json:"kind"`
+	// program of the Sammelliste
+	Program       string `json:"program"`
+	PrimussAncode int    `json:"primussAncode"`
+	// the exam in Plexams the registrations belong to (ZPA or joint exam); null if none
+	Ancode     *int    `json:"ancode,omitempty"`
+	Module     *string `json:"module,omitempty"`
+	MainExamer *string `json:"mainExamer,omitempty"`
+	// names of the students concerned
+	Students []string `json:"students"`
+}
+
 // A registration the ZPA refused on the last upload, prepared for the planner.
 type ZPARegRejection struct {
 	Ancode int `json:"ancode"`
@@ -3282,6 +3296,63 @@ func (e *ValidationLevel) UnmarshalJSON(b []byte) error {
 }
 
 func (e ValidationLevel) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ZPARegNotSentKind string
+
+const (
+	// Sammelliste of a program outside the FK07 (e.g. MUC.DAI); not uploaded
+	ZPARegNotSentKindOtherFaculty ZPARegNotSentKind = "OTHER_FACULTY"
+	// the student is listed twice for the same ZPA exam; uploaded once
+	ZPARegNotSentKindDuplicate ZPARegNotSentKind = "DUPLICATE"
+)
+
+var AllZPARegNotSentKind = []ZPARegNotSentKind{
+	ZPARegNotSentKindOtherFaculty,
+	ZPARegNotSentKindDuplicate,
+}
+
+func (e ZPARegNotSentKind) IsValid() bool {
+	switch e {
+	case ZPARegNotSentKindOtherFaculty, ZPARegNotSentKindDuplicate:
+		return true
+	}
+	return false
+}
+
+func (e ZPARegNotSentKind) String() string {
+	return string(e)
+}
+
+func (e *ZPARegNotSentKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ZPARegNotSentKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ZPARegNotSentKind", str)
+	}
+	return nil
+}
+
+func (e ZPARegNotSentKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ZPARegNotSentKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ZPARegNotSentKind) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

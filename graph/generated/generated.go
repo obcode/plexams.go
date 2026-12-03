@@ -1549,6 +1549,7 @@ type ComplexityRoot struct {
 		ZpaExamsPlaningStatusUnknown  func(childComplexity int) int
 		ZpaExamsToPlanWithConstraints func(childComplexity int) int
 		ZpaRegRejections              func(childComplexity int) int
+		ZpaRegsNotSent                func(childComplexity int) int
 	}
 
 	RegWithError struct {
@@ -2103,6 +2104,16 @@ type ComplexityRoot struct {
 		Program func(childComplexity int) int
 	}
 
+	ZPARegNotSent struct {
+		Ancode        func(childComplexity int) int
+		Kind          func(childComplexity int) int
+		MainExamer    func(childComplexity int) int
+		Module        func(childComplexity int) int
+		PrimussAncode func(childComplexity int) int
+		Program       func(childComplexity int) int
+		Students      func(childComplexity int) int
+	}
+
 	ZPARegRejection struct {
 		Ancode          func(childComplexity int) int
 		Exam            func(childComplexity int) int
@@ -2430,6 +2441,7 @@ type QueryResolver interface {
 	ZpaAnCodes(ctx context.Context) ([]*model.AnCode, error)
 	StudentRegsImportErrors(ctx context.Context) ([]*model.RegWithError, error)
 	ZpaRegRejections(ctx context.Context) ([]*model.ZPARegRejection, error)
+	ZpaRegsNotSent(ctx context.Context) ([]*model.ZPARegNotSent, error)
 	SyncLog(ctx context.Context, limit *int) ([]*model.SyncLogEntry, error)
 }
 type RoomsForSlotResolver interface {
@@ -9991,6 +10003,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ZpaRegRejections(childComplexity), true
+	case "Query.zpaRegsNotSent":
+		if e.ComplexityRoot.Query.ZpaRegsNotSent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.ZpaRegsNotSent(childComplexity), true
 
 	case "RegWithError.error":
 		if e.ComplexityRoot.RegWithError.Error == nil {
@@ -12467,6 +12485,49 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ZPAPrimussAncodes.Program(childComplexity), true
+
+	case "ZPARegNotSent.ancode":
+		if e.ComplexityRoot.ZPARegNotSent.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.Ancode(childComplexity), true
+	case "ZPARegNotSent.kind":
+		if e.ComplexityRoot.ZPARegNotSent.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.Kind(childComplexity), true
+	case "ZPARegNotSent.mainExamer":
+		if e.ComplexityRoot.ZPARegNotSent.MainExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.MainExamer(childComplexity), true
+	case "ZPARegNotSent.module":
+		if e.ComplexityRoot.ZPARegNotSent.Module == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.Module(childComplexity), true
+	case "ZPARegNotSent.primussAncode":
+		if e.ComplexityRoot.ZPARegNotSent.PrimussAncode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.PrimussAncode(childComplexity), true
+	case "ZPARegNotSent.program":
+		if e.ComplexityRoot.ZPARegNotSent.Program == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.Program(childComplexity), true
+	case "ZPARegNotSent.students":
+		if e.ComplexityRoot.ZPARegNotSent.Students == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPARegNotSent.Students(childComplexity), true
 
 	case "ZPARegRejection.ancode":
 		if e.ComplexityRoot.ZPARegRejection.Ancode == nil {
@@ -16738,6 +16799,12 @@ extend type Subscription {
   """
   zpaRegRejections: [ZPARegRejection!]!
   """
+  What the upload of the registrations leaves out on purpose, computed from the
+  current data: registrations from Sammellisten of programs outside the FK07
+  (their students are not in the ZPA) and registrations listed twice.
+  """
+  zpaRegsNotSent: [ZPARegNotSent!]!
+  """
   Transfer history (imports from / uploads to ZPA, Anny, …), newest first.
   The whole history since the start of the semester is kept; pass limit to cap it.
   """
@@ -16842,6 +16909,27 @@ enum ZPARegRejectionKind {
   ancode is then the Primuss ancode and the exam data comes from Primuss
   """
   NOT_CONNECTED
+}
+
+enum ZPARegNotSentKind {
+  "Sammelliste of a program outside the FK07 (e.g. MUC.DAI); not uploaded"
+  OTHER_FACULTY
+  "the student is listed twice for the same ZPA exam; uploaded once"
+  DUPLICATE
+}
+
+"One Primuss exam (per Sammelliste) whose registrations are not or only partly uploaded."
+type ZPARegNotSent {
+  kind: ZPARegNotSentKind!
+  "program of the Sammelliste"
+  program: String!
+  primussAncode: Int!
+  "the exam in Plexams the registrations belong to (ZPA or joint exam); null if none"
+  ancode: Int
+  module: String
+  mainExamer: String
+  "names of the students concerned"
+  students: [String!]!
 }
 
 """
@@ -20335,6 +20423,26 @@ func (ec *executionContext) childFields_ZPAPrimussAncodes(ctx context.Context, f
 		return ec.fieldContext_ZPAPrimussAncodes_ancode(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ZPAPrimussAncodes", field.Name)
+}
+
+func (ec *executionContext) childFields_ZPARegNotSent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_ZPARegNotSent_kind(ctx, field)
+	case "program":
+		return ec.fieldContext_ZPARegNotSent_program(ctx, field)
+	case "primussAncode":
+		return ec.fieldContext_ZPARegNotSent_primussAncode(ctx, field)
+	case "ancode":
+		return ec.fieldContext_ZPARegNotSent_ancode(ctx, field)
+	case "module":
+		return ec.fieldContext_ZPARegNotSent_module(ctx, field)
+	case "mainExamer":
+		return ec.fieldContext_ZPARegNotSent_mainExamer(ctx, field)
+	case "students":
+		return ec.fieldContext_ZPARegNotSent_students(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPARegNotSent", field.Name)
 }
 
 func (ec *executionContext) childFields_ZPARegRejection(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -54878,6 +54986,38 @@ func (ec *executionContext) fieldContext_Query_zpaRegRejections(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_zpaRegsNotSent(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_zpaRegsNotSent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().ZpaRegsNotSent(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ZPARegNotSent) graphql.Marshaler {
+			return ec.marshalNZPARegNotSent2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSentᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_zpaRegsNotSent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPARegNotSent(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_syncLog(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -64959,6 +65099,167 @@ func (ec *executionContext) _ZPAPrimussAncodes_ancode(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_ZPAPrimussAncodes_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ZPAPrimussAncodes", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPARegNotSent_kind(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.ZPARegNotSentKind) graphql.Marshaler {
+			return ec.marshalNZPARegNotSentKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSentKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "ZPARegNotSentKind")
+}
+
+func (ec *executionContext) _ZPARegNotSent_program(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_program(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Program, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_program(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPARegNotSent_primussAncode(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_primussAncode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PrimussAncode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_primussAncode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPARegNotSent_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPARegNotSent_module(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_module(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Module, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_module(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPARegNotSent_mainExamer(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_mainExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MainExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_mainExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPARegNotSent_students(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegNotSent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPARegNotSent_students(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Students, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPARegNotSent_students(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPARegNotSent", field, false, false, "String")
 }
 
 func (ec *executionContext) _ZPARegRejection_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ZPARegRejection) (ret graphql.Marshaler) {
@@ -78380,6 +78681,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_zpaRegRejections(ctx, field)
 				})
+		case "zpaRegsNotSent":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_zpaRegsNotSent(ctx, field)
+				})
 		case "syncLog":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -81726,6 +82033,69 @@ func (ec *executionContext) _ZPAPrimussAncodes(ctx context.Context, sel ast.Sele
 			}
 		case "ancode":
 			out.Values[i] = ec._ZPAPrimussAncodes_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var zPARegNotSentImplementors = []string{"ZPARegNotSent"}
+
+func (ec *executionContext) _ZPARegNotSent(ctx context.Context, sel ast.SelectionSet, obj *model.ZPARegNotSent) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPARegNotSentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPARegNotSent")
+		case "kind":
+			out.Values[i] = ec._ZPARegNotSent_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "program":
+			out.Values[i] = ec._ZPARegNotSent_program(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "primussAncode":
+			out.Values[i] = ec._ZPARegNotSent_primussAncode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ancode":
+			out.Values[i] = ec._ZPARegNotSent_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "module":
+			out.Values[i] = ec._ZPARegNotSent_module(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mainExamer":
+			out.Values[i] = ec._ZPARegNotSent_mainExamer(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "students":
+			out.Values[i] = ec._ZPARegNotSent_students(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -86219,6 +86589,40 @@ func (ec *executionContext) marshalNZPAPrimussAncodes2ᚕgithubᚗcomᚋobcode�
 	}
 
 	return ret
+}
+
+func (ec *executionContext) marshalNZPARegNotSent2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSentᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ZPARegNotSent) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNZPARegNotSent2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSent(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNZPARegNotSent2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSent(ctx context.Context, sel ast.SelectionSet, v *model.ZPARegNotSent) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ZPARegNotSent!")
+		return graphql.Null
+	}
+	return ec._ZPARegNotSent(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNZPARegNotSentKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSentKind(ctx context.Context, v any) (model.ZPARegNotSentKind, error) {
+	var res model.ZPARegNotSentKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNZPARegNotSentKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegNotSentKind(ctx context.Context, sel ast.SelectionSet, v model.ZPARegNotSentKind) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNZPARegRejection2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPARegRejectionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ZPARegRejection) graphql.Marshaler {

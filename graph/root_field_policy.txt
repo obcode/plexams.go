@@ -275,6 +275,7 @@ Query.zpaExamsNotToPlan VIEWER
 Query.zpaExamsPlaningStatusUnknown VIEWER
 Query.zpaExamsToPlanWithConstraints VIEWER
 Query.zpaRegRejections VIEWER
+Query.zpaRegsNotSent VIEWER
 Subscription.assignInvigilations PLANER
 Subscription.assignRoomsForExams PLANER
 Subscription.generateExamRoomsPhase PLANER

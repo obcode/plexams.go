@@ -16,6 +16,12 @@ extend type Query {
   """
   zpaRegRejections: [ZPARegRejection!]!
   """
+  What the upload of the registrations leaves out on purpose, computed from the
+  current data: registrations from Sammellisten of programs outside the FK07
+  (their students are not in the ZPA) and registrations listed twice.
+  """
+  zpaRegsNotSent: [ZPARegNotSent!]!
+  """
   Transfer history (imports from / uploads to ZPA, Anny, …), newest first.
   The whole history since the start of the semester is kept; pass limit to cap it.
   """
@@ -120,6 +126,27 @@ enum ZPARegRejectionKind {
   ancode is then the Primuss ancode and the exam data comes from Primuss
   """
   NOT_CONNECTED
+}
+
+enum ZPARegNotSentKind {
+  "Sammelliste of a program outside the FK07 (e.g. MUC.DAI); not uploaded"
+  OTHER_FACULTY
+  "the student is listed twice for the same ZPA exam; uploaded once"
+  DUPLICATE
+}
+
+"One Primuss exam (per Sammelliste) whose registrations are not or only partly uploaded."
+type ZPARegNotSent {
+  kind: ZPARegNotSentKind!
+  "program of the Sammelliste"
+  program: String!
+  primussAncode: Int!
+  "the exam in Plexams the registrations belong to (ZPA or joint exam); null if none"
+  ancode: Int
+  module: String
+  mainExamer: String
+  "names of the students concerned"
+  students: [String!]!
 }
 
 """

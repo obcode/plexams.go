@@ -60,3 +60,17 @@ carried-over exam in a later start time is likewise no seat problem of that star
 start times they overlap — an approximation that assumes all rooms are shared ones; no such
 exam existed in the data it was tested on. A full room-planning run on top of the saved
 proposal was not exercised end to end.
+
+**Follow-up 2026-12-04 (same day, after the first look at real output).**
+- `AllocateTbau` takes `TbauExam.Preferred`: the rooms whose merged booking covers the exam's
+  whole window (start − Vorlauf … end + Nachlauf, FULL buffers). Two passes, preferred rooms
+  first; exams with such a restriction are seated before the others of their kind. Before
+  this, a locked exam with 60/60 buffers was proposed into a room booked only from 09:30
+  although it needs its rooms from 09:00 and two neighbouring rooms were booked from 08:30.
+  If an exam still ends up in a room not booked for its whole window, `roomsPhase.warnings`
+  says so (also carries the over-time hints).
+- A start time with nothing booked that only holds carried-over exams is no longer a card:
+  "12:30 – no T-Bau booked – exam still running" described a room occupied until 13:00 and
+  read like a problem.
+- `ExamRoomsPhaseExam.roomsFrom/roomsUntil` and `UnplacedExamReason.module/mainExamer` exist
+  because the GUI could only name exams that were placed.

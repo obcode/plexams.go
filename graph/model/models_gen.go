@@ -463,6 +463,8 @@ type ExamRoomsPhaseDetail struct {
 	RbauSebSeats int `json:"rbauSebSeats"`
 	// the assumptions of the run, as German sentences for display.
 	Assumptions []string `json:"assumptions"`
+	// things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations.
+	Warnings []string `json:"warnings"`
 	// every start time that holds an EXaHM/SEB exam or has T-building rooms booked, chronological.
 	Slots []*ExamRoomsPhaseSlot `json:"slots"`
 	// true when the room proposal was saved as generated pre-planned rooms.
@@ -479,9 +481,12 @@ type ExamRoomsPhaseExam struct {
 	// its time was fixed before the run (locked in the plan), not chosen by it.
 	Fixed bool `json:"fixed"`
 	// started at an earlier time and still holds its rooms here (long Nachlauf).
-	CarriedOver bool                       `json:"carriedOver"`
-	Rooms       []*ExamRoomsPhaseRoomSeats `json:"rooms"`
-	RbauSeats   int                        `json:"rbauSeats"`
+	CarriedOver bool `json:"carriedOver"`
+	// the time the exam needs its rooms: start minus Vorlauf until end plus Nachlauf.
+	RoomsFrom  time.Time                  `json:"roomsFrom"`
+	RoomsUntil time.Time                  `json:"roomsUntil"`
+	Rooms      []*ExamRoomsPhaseRoomSeats `json:"rooms"`
+	RbauSeats  int                        `json:"rbauSeats"`
 }
 
 type ExamRoomsPhaseRoom struct {
@@ -2073,6 +2078,9 @@ type TodoLinkInput struct {
 type UnplacedExamReason struct {
 	Ancode int    `json:"ancode"`
 	Reason string `json:"reason"`
+	// module and main examer of the exam, for display (empty when unknown).
+	Module     string `json:"module"`
+	MainExamer string `json:"mainExamer"`
 }
 
 type UnseenActivity struct {

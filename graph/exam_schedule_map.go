@@ -62,7 +62,7 @@ func examScheduleReport(r *plexams.ExamScheduleResult) *model.ExamScheduleReport
 func unplacedReasons(rs []*plexams.UnplacedExamReason) []*model.UnplacedExamReason {
 	out := make([]*model.UnplacedExamReason, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, &model.UnplacedExamReason{Ancode: r.Ancode, Reason: r.Reason})
+		out = append(out, &model.UnplacedExamReason{Ancode: r.Ancode, Module: r.Module, MainExamer: r.MainExamer, Reason: r.Reason})
 	}
 	return out
 }

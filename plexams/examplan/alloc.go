@@ -22,6 +22,11 @@ type TbauExam struct {
 	Seats  int
 	Exahm  bool
 	Pinned []RoomSeats
+	// Preferred, when non-nil, names the rooms whose booking covers this exam's whole
+	// window (exam time plus its own Vor- and Nachlauf). Those are tried first; only what
+	// does not fit there goes to the other rooms. Among exams of one kind, the ones with
+	// such a restriction are seated first, so nobody takes their rooms.
+	Preferred map[string]bool
 }
 
 // RoomSeats is a number of seats in one room.
@@ -94,6 +99,18 @@ func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
 		}
 	}
 
+	// restricted: the exam cannot use every room of this start time for its whole window.
+	restricted := func(e TbauExam) bool {
+		if e.Preferred == nil {
+			return false
+		}
+		for _, name := range names {
+			if !e.Preferred[name] {
+				return true
+			}
+		}
+		return false
+	}
 	order := make([]int, len(exams))
 	for i := range order {
 		order[i] = i
@@ -102,6 +119,9 @@ func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
 		ea, eb := exams[order[a]], exams[order[b]]
 		if ea.Exahm != eb.Exahm {
 			return ea.Exahm
+		}
+		if ra, rb := restricted(ea), restricted(eb); ra != rb {
+			return ra
 		}
 		if ea.Seats != eb.Seats {
 			return ea.Seats > eb.Seats
@@ -137,10 +157,13 @@ func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
 		}
 		return !r.Exahm
 	}
-	for _, i := range order {
+	fill := func(i int, onlyPreferred bool) {
 		for left[i] > 0 {
 			best, bestAvail, bestFits, bestPref := "", 0, false, false
 			for _, room := range names {
+				if onlyPreferred && !exams[i].Preferred[room] {
+					continue
+				}
 				a := avail(i, room)
 				if a == 0 {
 					continue
@@ -171,6 +194,15 @@ func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
 				n = left[i]
 			}
 			take(i, best, n)
+		}
+	}
+	for _, i := range order {
+		// first pass: only rooms booked for the exam's whole window; second pass: any room
+		for pass := 0; pass < 2 && left[i] > 0; pass++ {
+			if pass == 0 && exams[i].Preferred == nil {
+				continue
+			}
+			fill(i, pass == 0)
 		}
 		out[i].Overflow = left[i]
 		sort.Slice(out[i].Rooms, func(a, b int) bool { return out[i].Rooms[a].Room < out[i].Rooms[b].Room })

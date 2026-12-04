@@ -387,6 +387,7 @@ type ComplexityRoot struct {
 		ReductionPercent func(childComplexity int) int
 		RoomsSaved       func(childComplexity int) int
 		Slots            func(childComplexity int) int
+		Warnings         func(childComplexity int) int
 	}
 
 	ExamRoomsPhaseExam struct {
@@ -398,6 +399,8 @@ type ComplexityRoot struct {
 		Module      func(childComplexity int) int
 		RbauSeats   func(childComplexity int) int
 		Rooms       func(childComplexity int) int
+		RoomsFrom   func(childComplexity int) int
+		RoomsUntil  func(childComplexity int) int
 		Seats       func(childComplexity int) int
 	}
 
@@ -2058,8 +2061,10 @@ type ComplexityRoot struct {
 	}
 
 	UnplacedExamReason struct {
-		Ancode func(childComplexity int) int
-		Reason func(childComplexity int) int
+		Ancode     func(childComplexity int) int
+		MainExamer func(childComplexity int) int
+		Module     func(childComplexity int) int
+		Reason     func(childComplexity int) int
 	}
 
 	UnseenActivity struct {
@@ -3936,6 +3941,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseDetail.Slots(childComplexity), true
+	case "ExamRoomsPhaseDetail.warnings":
+		if e.ComplexityRoot.ExamRoomsPhaseDetail.Warnings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseDetail.Warnings(childComplexity), true
 
 	case "ExamRoomsPhaseExam.ancode":
 		if e.ComplexityRoot.ExamRoomsPhaseExam.Ancode == nil {
@@ -3985,6 +3996,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseExam.Rooms(childComplexity), true
+	case "ExamRoomsPhaseExam.roomsFrom":
+		if e.ComplexityRoot.ExamRoomsPhaseExam.RoomsFrom == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseExam.RoomsFrom(childComplexity), true
+	case "ExamRoomsPhaseExam.roomsUntil":
+		if e.ComplexityRoot.ExamRoomsPhaseExam.RoomsUntil == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseExam.RoomsUntil(childComplexity), true
 	case "ExamRoomsPhaseExam.seats":
 		if e.ComplexityRoot.ExamRoomsPhaseExam.Seats == nil {
 			break
@@ -12391,6 +12414,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.UnplacedExamReason.Ancode(childComplexity), true
+	case "UnplacedExamReason.mainExamer":
+		if e.ComplexityRoot.UnplacedExamReason.MainExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UnplacedExamReason.MainExamer(childComplexity), true
+	case "UnplacedExamReason.module":
+		if e.ComplexityRoot.UnplacedExamReason.Module == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UnplacedExamReason.Module(childComplexity), true
 	case "UnplacedExamReason.reason":
 		if e.ComplexityRoot.UnplacedExamReason.Reason == nil {
 			break
@@ -14360,6 +14395,8 @@ type ExamRoomsPhaseDetail {
   rbauSebSeats: Int!
   "the assumptions of the run, as German sentences for display."
   assumptions: [String!]!
+  "things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations."
+  warnings: [String!]!
   "every start time that holds an EXaHM/SEB exam or has T-building rooms booked, chronological."
   slots: [ExamRoomsPhaseSlot!]!
   "true when the room proposal was saved as generated pre-planned rooms."
@@ -14411,6 +14448,9 @@ type ExamRoomsPhaseExam {
   fixed: Boolean!
   "started at an earlier time and still holds its rooms here (long Nachlauf)."
   carriedOver: Boolean!
+  "the time the exam needs its rooms: start minus Vorlauf until end plus Nachlauf."
+  roomsFrom: Time!
+  roomsUntil: Time!
   rooms: [ExamRoomsPhaseRoomSeats!]!
   rbauSeats: Int!
 }
@@ -14419,6 +14459,9 @@ type ExamRoomsPhaseExam {
 type UnplacedExamReason {
   ancode: Int!
   reason: String!
+  "module and main examer of the exam, for display (empty when unknown)."
+  module: String!
+  mainExamer: String!
 }
 `, BuiltIn: false},
 	{Name: "../generation_config.graphqls", Input: `extend type Query {
@@ -18101,6 +18144,8 @@ func (ec *executionContext) childFields_ExamRoomsPhaseDetail(ctx context.Context
 		return ec.fieldContext_ExamRoomsPhaseDetail_rbauSebSeats(ctx, field)
 	case "assumptions":
 		return ec.fieldContext_ExamRoomsPhaseDetail_assumptions(ctx, field)
+	case "warnings":
+		return ec.fieldContext_ExamRoomsPhaseDetail_warnings(ctx, field)
 	case "slots":
 		return ec.fieldContext_ExamRoomsPhaseDetail_slots(ctx, field)
 	case "roomsSaved":
@@ -18125,6 +18170,10 @@ func (ec *executionContext) childFields_ExamRoomsPhaseExam(ctx context.Context, 
 		return ec.fieldContext_ExamRoomsPhaseExam_fixed(ctx, field)
 	case "carriedOver":
 		return ec.fieldContext_ExamRoomsPhaseExam_carriedOver(ctx, field)
+	case "roomsFrom":
+		return ec.fieldContext_ExamRoomsPhaseExam_roomsFrom(ctx, field)
+	case "roomsUntil":
+		return ec.fieldContext_ExamRoomsPhaseExam_roomsUntil(ctx, field)
 	case "rooms":
 		return ec.fieldContext_ExamRoomsPhaseExam_rooms(ctx, field)
 	case "rbauSeats":
@@ -20739,6 +20788,10 @@ func (ec *executionContext) childFields_UnplacedExamReason(ctx context.Context, 
 		return ec.fieldContext_UnplacedExamReason_ancode(ctx, field)
 	case "reason":
 		return ec.fieldContext_UnplacedExamReason_reason(ctx, field)
+	case "module":
+		return ec.fieldContext_UnplacedExamReason_module(ctx, field)
+	case "mainExamer":
+		return ec.fieldContext_UnplacedExamReason_mainExamer(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type UnplacedExamReason", field.Name)
 }
@@ -30350,6 +30403,29 @@ func (ec *executionContext) fieldContext_ExamRoomsPhaseDetail_assumptions(_ cont
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseDetail", field, false, false, "String")
 }
 
+func (ec *executionContext) _ExamRoomsPhaseDetail_warnings(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseDetail_warnings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Warnings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseDetail_warnings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseDetail", field, false, false, "String")
+}
+
 func (ec *executionContext) _ExamRoomsPhaseDetail_slots(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseDetail) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -30564,6 +30640,52 @@ func (ec *executionContext) _ExamRoomsPhaseExam_carriedOver(ctx context.Context,
 }
 func (ec *executionContext) fieldContext_ExamRoomsPhaseExam_carriedOver(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseExam", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseExam_roomsFrom(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseExam_roomsFrom(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RoomsFrom, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseExam_roomsFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseExam", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseExam_roomsUntil(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseExam_roomsUntil(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RoomsUntil, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseExam_roomsUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseExam", field, false, false, "Time")
 }
 
 func (ec *executionContext) _ExamRoomsPhaseExam_rooms(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseExam) (ret graphql.Marshaler) {
@@ -65057,6 +65179,52 @@ func (ec *executionContext) fieldContext_UnplacedExamReason_reason(_ context.Con
 	return graphql.NewScalarFieldContext("UnplacedExamReason", field, false, false, "String")
 }
 
+func (ec *executionContext) _UnplacedExamReason_module(ctx context.Context, field graphql.CollectedField, obj *model.UnplacedExamReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UnplacedExamReason_module(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Module, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UnplacedExamReason_module(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UnplacedExamReason", field, false, false, "String")
+}
+
+func (ec *executionContext) _UnplacedExamReason_mainExamer(ctx context.Context, field graphql.CollectedField, obj *model.UnplacedExamReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UnplacedExamReason_mainExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MainExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UnplacedExamReason_mainExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UnplacedExamReason", field, false, false, "String")
+}
+
 func (ec *executionContext) _UnseenActivity_semester(ctx context.Context, field graphql.CollectedField, obj *model.UnseenActivity) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -72731,6 +72899,11 @@ func (ec *executionContext) _ExamRoomsPhaseDetail(ctx context.Context, sel ast.S
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "warnings":
+			out.Values[i] = ec._ExamRoomsPhaseDetail_warnings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "slots":
 			out.Values[i] = ec._ExamRoomsPhaseDetail_slots(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -72801,6 +72974,16 @@ func (ec *executionContext) _ExamRoomsPhaseExam(ctx context.Context, sel ast.Sel
 			}
 		case "carriedOver":
 			out.Values[i] = ec._ExamRoomsPhaseExam_carriedOver(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "roomsFrom":
+			out.Values[i] = ec._ExamRoomsPhaseExam_roomsFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "roomsUntil":
+			out.Values[i] = ec._ExamRoomsPhaseExam_roomsUntil(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -83284,6 +83467,16 @@ func (ec *executionContext) _UnplacedExamReason(ctx context.Context, sel ast.Sel
 			}
 		case "reason":
 			out.Values[i] = ec._UnplacedExamReason_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "module":
+			out.Values[i] = ec._UnplacedExamReason_module(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "mainExamer":
+			out.Values[i] = ec._UnplacedExamReason_mainExamer(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

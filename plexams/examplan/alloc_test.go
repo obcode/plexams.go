@@ -72,3 +72,24 @@ func TestAllocateTbauHonoursPins(t *testing.T) {
 		t.Fatalf("the other exam takes the free room, got %+v", got[1])
 	}
 }
+
+// An exam with a long Vorlauf must get the rooms booked early enough for it, even if a
+// tighter room would otherwise be the better fit -- and it is seated before a larger exam
+// that could take those rooms away.
+func TestAllocateTbauPrefersRoomsBookedForTheWholeWindow(t *testing.T) {
+	rooms := []TbauRoom{
+		{Name: "T1", Seats: 30, Usable: 27, SebUsable: 27, Exahm: true, Seb: true},
+		{Name: "T2", Seats: 30, Usable: 27, SebUsable: 27, Exahm: true, Seb: true},
+		{Name: "T3", Seats: 30, Usable: 27, SebUsable: 27, Exahm: true, Seb: true},
+	}
+	got := AllocateTbau(rooms, []TbauExam{
+		{Ancode: 1, Seats: 54, Exahm: true},
+		{Ancode: 2, Seats: 13, Exahm: true, Preferred: map[string]bool{"T2": true}},
+	})
+	if len(got[1].Rooms) != 1 || got[1].Rooms[0].Room != "T2" {
+		t.Fatalf("the exam with the long Vorlauf belongs into T2, got %+v", got[1])
+	}
+	if got[0].Overflow != 0 || placed(got[0]) != 54 {
+		t.Fatalf("the large exam still fits around it, got %+v", got[0])
+	}
+}

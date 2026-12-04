@@ -164,6 +164,20 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 		ReductionPercent: info.reductionPct,
 		RbauSebSeats:     info.rbauSebSeats,
 		Slots:            make([]*model.ExamRoomsPhaseSlot, 0, len(slotIdxs)),
+		Warnings:         []string{},
+	}
+	// window is the time an exam needs its rooms, counted from its own start.
+	window := func(ancode int, start time.Time) (time.Time, time.Time) {
+		ei := info.exams[ancode]
+		return start.Add(-ei.pre), start.Add(time.Duration(ei.durMin)*time.Minute + ei.post)
+	}
+	ownStart := make(map[int]time.Time)
+	for u := range prob.Units {
+		if s := st.SlotOf[u]; s >= 0 {
+			for _, a := range prob.Units[u].Ancodes {
+				ownStart[a] = prob.Slots[s].Start
+			}
+		}
 	}
 	var proposal []*model.PrePlannedRoom
 	var problems []string
@@ -173,6 +187,17 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 		list := bySlot[s]
 		sort.Slice(list, func(i, j int) bool { return list[i].ancode < list[j].ancode })
 		rooms := info.slotRooms[s]
+		if len(rooms) == 0 {
+			// Only exams that started earlier and are still in their rooms, and nothing
+			// booked for this start time: there is nothing to decide or to show here.
+			onlyCarried := true
+			for _, se := range list {
+				onlyCarried = onlyCarried && se.carriedOver
+			}
+			if onlyCarried {
+				continue
+			}
+		}
 		in := make([]examplan.TbauExam, 0, len(list))
 		for _, se := range list {
 			ei := info.exams[se.ancode]
@@ -181,6 +206,18 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 				te.Pinned = ownRooms[se.ancode] // it stays where it sat when it started
 			} else {
 				te.Pinned = manual[se.ancode]
+				// Rooms whose booking covers the exam's whole window come first: a room
+				// booked from 09:30 is no use to an exam that needs an hour of setup
+				// before its 10:00 start.
+				if ei.durMin > 0 && len(info.exahmIntervals) > 0 {
+					from, until := window(se.ancode, prob.Slots[s].Start)
+					te.Preferred = make(map[string]bool)
+					for _, iv := range info.exahmIntervals {
+						if !iv.from.After(from) && !iv.until.Before(until) {
+							te.Preferred[iv.room] = true
+						}
+					}
+				}
 			}
 			in = append(in, te)
 		}
@@ -202,6 +239,19 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 			ex := &model.ExamRoomsPhaseExam{
 				Ancode: se.ancode, Kind: "SEB", Seats: ei.seats, Fixed: ei.fixed, CarriedOver: se.carriedOver,
 				Rooms: []*model.ExamRoomsPhaseRoomSeats{},
+			}
+			ex.RoomsFrom, ex.RoomsUntil = window(se.ancode, ownStart[se.ancode])
+			if !se.carriedOver && in[i].Preferred != nil {
+				short := make([]string, 0)
+				for _, rs := range pl.Rooms {
+					if !in[i].Preferred[rs.Room] {
+						short = append(short, rs.Room)
+					}
+				}
+				if len(short) > 0 {
+					detail.Warnings = append(detail.Warnings, fmt.Sprintf("%s braucht die Räume von %s bis %s (mit Vor- und Nachlauf). Dafür nicht durchgehend gebucht: %s. Buchung verlängern oder Vor-/Nachlauf prüfen.",
+						names.name(se.ancode), ex.RoomsFrom.Format("15:04"), ex.RoomsUntil.Format("15:04"), strings.Join(short, ", ")))
+				}
 			}
 			if ei.exahm {
 				ex.Kind = "EXAHM"

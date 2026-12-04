@@ -138,6 +138,8 @@ type ExamRoomsPhaseDetail {
   rbauSebSeats: Int!
   "the assumptions of the run, as German sentences for display."
   assumptions: [String!]!
+  "things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations."
+  warnings: [String!]!
   "every start time that holds an EXaHM/SEB exam or has T-building rooms booked, chronological."
   slots: [ExamRoomsPhaseSlot!]!
   "true when the room proposal was saved as generated pre-planned rooms."
@@ -189,6 +191,9 @@ type ExamRoomsPhaseExam {
   fixed: Boolean!
   "started at an earlier time and still holds its rooms here (long Nachlauf)."
   carriedOver: Boolean!
+  "the time the exam needs its rooms: start minus Vorlauf until end plus Nachlauf."
+  roomsFrom: Time!
+  roomsUntil: Time!
   rooms: [ExamRoomsPhaseRoomSeats!]!
   rbauSeats: Int!
 }
@@ -197,4 +202,7 @@ type ExamRoomsPhaseExam {
 type UnplacedExamReason {
   ancode: Int!
   reason: String!
+  "module and main examer of the exam, for display (empty when unknown)."
+  module: String!
+  mainExamer: String!
 }

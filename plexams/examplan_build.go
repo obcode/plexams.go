@@ -79,8 +79,10 @@ type ExamScheduleResult struct {
 
 // UnplacedExamReason is the human-readable reason a single exam ended up unplaced.
 type UnplacedExamReason struct {
-	Ancode int
-	Reason string
+	Ancode     int
+	Reason     string
+	Module     string
+	MainExamer string
 }
 
 // reasons an exam can never be placed, decided during problem construction (before solving).
@@ -129,6 +131,8 @@ type roomsPhaseExamInfo struct {
 	// durMin and the occupancy buffers give the time the exam keeps its rooms busy.
 	durMin          int
 	occPre, occPost time.Duration
+	// pre and post are the full Vor-/Nachlauf the booking has to cover.
+	pre, post time.Duration
 }
 
 // offGridFixedExam is an EXaHM/SEB exam of ours with a fixed time that is not one of the
@@ -927,6 +931,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 				ei.durMin = r.e.ZpaExam.Duration
 			}
 			ei.occPre, ei.occPost = exahmOccBuffers(constraints[a])
+			ei.pre, ei.post = exahmRoomBuffers(constraints[a])
 			info.exams[a] = ei
 		}
 	}
@@ -1100,7 +1105,11 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 					reason = fmt.Sprintf("%d mögliche Termin(e), aber in diesem Lauf war keiner frei (Platz oder Konflikte)", n)
 				}
 			}
-			unplacedReasons = append(unplacedReasons, &UnplacedExamReason{Ancode: a, Reason: reason})
+			ur := &UnplacedExamReason{Ancode: a, Reason: reason}
+			if e, err := p.AssembledExam(ctx, a); err == nil && e != nil && e.ZpaExam != nil {
+				ur.Module, ur.MainExamer = e.ZpaExam.Module, e.ZpaExam.MainExamer
+			}
+			unplacedReasons = append(unplacedReasons, ur)
 		}
 	}
 
@@ -1171,7 +1180,8 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		}
 		reporter.Println(fmt.Sprintf("T-Bau: %d von %d nutzbaren Plätzen belegt (EXaHM %d, SEB %d), Abzug %d %%; %d SEB-Plätze gehen in den R-Bau",
 			exahmUsed+sebUsed, usable, exahmUsed, sebUsed, buildInfo.reductionPct, rbauUsed))
-		for _, warning := range p.roomsPhaseOverTimeWarnings(prob, st, buildInfo, names) {
+		roomsDetail.Warnings = append(roomsDetail.Warnings, p.roomsPhaseOverTimeWarnings(prob, st, buildInfo, names)...)
+		for _, warning := range roomsDetail.Warnings {
 			reporter.Println("  Hinweis: " + warning)
 		}
 	} else {

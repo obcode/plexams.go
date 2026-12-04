@@ -212,24 +212,33 @@ func applyPortalLogin(pr *principal.Principal, login *db.PortalLogin) {
 	}
 }
 
-// studentOnly reports whether an eduPersonScopedAffiliation value names students and
-// nothing else. oauth2-proxy passes the claim as a comma-separated list such as
-// "student@hm.edu" or "employee@hm.edu,member@hm.edu". Empty is not "student only":
-// without the claim nobody is turned away by it.
+// studentOnly reports whether an eduPersonScopedAffiliation value names a student and
+// no other role. oauth2-proxy passes the claim as a comma-separated list such as
+// "faculty@hm.edu,member@hm.edu,employee@hm.edu".
+//
+// HM sends "member" as an umbrella next to the real role -- for students too, so a
+// student arrives as "student@hm.edu,member@hm.edu". member, alum and library-walk-in
+// therefore say nothing here and are skipped. Any other role (faculty, staff, employee,
+// affiliate, ...) means "not only a student": a student who also teaches stays in.
+// Empty is not "student only": without the claim nobody is turned away by it.
 func studentOnly(value string) bool {
-	seen := false
+	student := false
 	for _, part := range strings.Split(value, ",") {
 		part = strings.ToLower(strings.TrimSpace(part))
 		if part == "" {
 			continue
 		}
 		role, _, _ := strings.Cut(part, "@")
-		if role != "student" {
+		switch role {
+		case "student":
+			student = true
+		case "member", "alum", "library-walk-in":
+			// umbrella or irrelevant
+		default:
 			return false
 		}
-		seen = true
 	}
-	return seen
+	return student
 }
 
 // devPrincipal is the identity used when auth is disabled (local development). By

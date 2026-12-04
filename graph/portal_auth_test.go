@@ -99,6 +99,10 @@ func TestStudentsAreTurnedAwayOnlyWhenSwitchedOn(t *testing.T) {
 	if code, _ := captured(t, portalTestAuth(), headers); code != http.StatusForbidden {
 		t.Errorf("a student-only affiliation is turned away, got %d", code)
 	}
+	headers["X-Remote-Affiliation"] = "student@hm.edu,member@hm.edu"
+	if code, _ := captured(t, portalTestAuth(), headers); code != http.StatusForbidden {
+		t.Errorf("student plus the umbrella member is still student-only, got %d", code)
+	}
 	headers["X-Remote-Affiliation"] = "student@hm.edu,employee@hm.edu"
 	if code, _ := captured(t, portalTestAuth(), headers); code != http.StatusOK {
 		t.Errorf("a student who is also employed is not student-only, got %d", code)
@@ -111,8 +115,15 @@ func TestStudentOnly(t *testing.T) {
 		"student@hm.edu":                 true,
 		" Student@HM.EDU , student@x":    true,
 		"employee@hm.edu":                false,
-		"member@hm.edu,student@hm.edu":   false,
+		"member@hm.edu,student@hm.edu":   true, // HM's umbrella value comes along
+		"member@hm.edu":                  false,
+		"alum@hm.edu,student@hm.edu":     true,
 		"faculty@hm.edu,employee@hm.edu": false,
+		// as the IdP sends it for a professor (2026-12-04)
+		"faculty@hm.edu,member@hm.edu,employee@hm.edu": false,
+		// a student who teaches
+		"student@hm.edu,member@hm.edu,affiliate@hm.edu": false,
+		"student@hm.edu,staff@hm.edu":                   false,
 	} {
 		if got := studentOnly(value); got != want {
 			t.Errorf("studentOnly(%q) = %v, want %v", value, got, want)

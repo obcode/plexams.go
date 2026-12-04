@@ -1,6 +1,8 @@
 package db_test
 
 import (
+	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/obcode/plexams.go/graph/model"
@@ -344,5 +346,51 @@ func TestPrePlanningWorksBeforeAnythingIsScheduled(t *testing.T) {
 	}
 	if rooms[0].Mtknr != nil {
 		t.Errorf("Mtknr = %v, want nil", rooms[0].Mtknr)
+	}
+}
+
+// The EXaHM/SEB phase stores its room proposal as generated pre-planned rooms. A
+// new proposal replaces the previous one and never what the planner entered by
+// hand -- not even where both name the same room for the same exam.
+func TestGeneratedPrePlannedRoomsNeverOverwriteHandEnteredOnes(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	seedExamFixtures(t, pg, 355)
+	exec(t, pg, `insert into room (name, seats) values ('T3.015', 30), ('T3.016', 30), ('T3.017', 30)`)
+
+	manual := 12
+	if _, err := pg.AddPrePlannedRoomToExam(ctx, &model.PrePlannedRoom{Ancode: 355, RoomName: "T3.015", Seats: &manual}); err != nil {
+		t.Fatalf("AddPrePlannedRoomToExam: %v", err)
+	}
+
+	seats := func(n int) *int { return &n }
+	if err := pg.ReplaceGeneratedPrePlannedRooms(ctx, []*model.PrePlannedRoom{
+		{Ancode: 355, RoomName: "T3.015", Seats: seats(27)}, // same room as the hand-entered row
+		{Ancode: 355, RoomName: "T3.016", Seats: seats(20)},
+	}); err != nil {
+		t.Fatalf("ReplaceGeneratedPrePlannedRooms: %v", err)
+	}
+	if err := pg.ReplaceGeneratedPrePlannedRooms(ctx, []*model.PrePlannedRoom{
+		{Ancode: 355, RoomName: "T3.017", Seats: seats(9)},
+	}); err != nil {
+		t.Fatalf("ReplaceGeneratedPrePlannedRooms (second run): %v", err)
+	}
+
+	rooms, err := pg.PrePlannedRooms(ctx)
+	if err != nil {
+		t.Fatalf("PrePlannedRooms: %v", err)
+	}
+	got := map[string]string{}
+	for _, r := range rooms {
+		got[r.RoomName] = fmt.Sprintf("%d/%v", *r.Seats, r.Generated)
+	}
+	want := map[string]string{"T3.015": "12/false", "T3.017": "9/true"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("pre-planned rooms = %v, want %v", got, want)
+	}
+
+	if n, err := pg.DeleteGeneratedPrePlannedRoomsForExam(ctx, 355); err != nil || n != 1 {
+		t.Errorf("DeleteGeneratedPrePlannedRoomsForExam = %d, %v; want 1 row", n, err)
 	}
 }

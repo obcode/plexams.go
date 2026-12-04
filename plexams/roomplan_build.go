@@ -52,12 +52,19 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 	roomInfo := make(map[string]*model.Room, len(allRooms))
 	roomIdx := make(map[string]int, len(allRooms))
 	rooms := make([]roomplan.Room, len(allRooms))
+	// T-building rooms are never planned full: a share of their computers does not work.
+	// The same setting the EXaHM/SEB phase used, so its room proposal still fits here.
+	reductionPct := p.tbauReductionPercent(ctx)
 	for i, r := range allRooms {
 		roomInfo[r.Name] = r
 		roomIdx[r.Name] = i
 		own := r.RequestWith == model.RoomRequestTypeNone
+		seats := r.Seats
+		if r.RequestWith == model.RoomRequestTypeAnny {
+			seats = tbauUsableSeats(seats, reductionPct)
+		}
 		rooms[i] = roomplan.Room{
-			Name: r.Name, Seats: r.Seats, OwnRoom: own, HeatLevel: heatLevelOf(r),
+			Name: r.Name, Seats: seats, OwnRoom: own, HeatLevel: heatLevelOf(r),
 			Exahm: r.Exahm, Seb: r.Seb, Lab: r.Lab, Handicap: r.Handicap, PlacesWithSocket: r.PlacesWithSocket,
 		}
 	}
@@ -157,6 +164,26 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: nta.Mtknr, Kind: roomplan.NTAAlone})
 			}
 		}
+	}
+
+	// The room proposal of the EXaHM/SEB phase belongs to the time the exam had then. If the
+	// exam was moved since, the proposed room may not be booked at its new time -- such a
+	// row is dropped here instead of pinning students into a room we do not have.
+	for ancode, pps := range prePlanned {
+		eIdx, ok := examIdxByAncode[ancode]
+		if !ok {
+			continue
+		}
+		kept := pps[:0:0]
+		for _, pp := range pps {
+			if ri, known := roomIdx[pp.RoomName]; pp.Generated && known && !allowedInSlot[exams[eIdx].Slot][ri] {
+				log.Warn().Int("ancode", ancode).Str("room", pp.RoomName).
+					Msg("generated room proposal ignored: room not available at the exam's current time")
+				continue
+			}
+			kept = append(kept, pp)
+		}
+		prePlanned[ancode] = kept
 	}
 
 	// --- honor pre-planned rooms as fixed seats ---

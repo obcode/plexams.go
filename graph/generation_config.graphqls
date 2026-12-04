@@ -108,6 +108,8 @@ type GenerationConfig {
   examClosenessFalloffMin: Float!
   "Pre-plan (SEB/EXaHM): usable fraction of a slot's booked Anny seats (1.0 = fill completely)."
   preplanCapacityFactor: Float!
+  "T-building rooms: share of every room's seats (in percent, 0-90) kept free because computers are broken. Applies to the EXaHM/SEB phase and to room planning. Always set when read (default 10); nullable only so that a stored 0 can be told from a config that predates the field."
+  tbauReductionPercent: Int
 
   # --- Room plan (roomplan) solver weights + the summer heat mode. ---
   "Room plan: whether/how the summer heat constraints apply (default AUTO by semester)."
@@ -162,6 +164,8 @@ input GenerationConfigInput {
   examHole: Float!
   examClosenessFalloffMin: Float!
   preplanCapacityFactor: Float!
+  "optional so that an older client keeps working; omitted = keep the stored value."
+  tbauReductionPercent: Int
   roomHeatMode: RoomHeatConstraintMode!
   roomUnplaced: Float!
   roomBuffer: Float!

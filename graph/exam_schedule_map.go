@@ -54,6 +54,7 @@ func examScheduleReport(r *plexams.ExamScheduleResult) *model.ExamScheduleReport
 		ResolvedConflicts: r.ResolvedConflicts,
 		ExahmNtaAncodes:   r.ExahmNtaAncodes,
 		UnplacedReasons:   unplacedReasons(r.UnplacedReasons),
+		RoomsPhase:        r.RoomsPhase,
 	}
 }
 

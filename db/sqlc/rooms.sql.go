@@ -10,6 +10,37 @@ import (
 	"time"
 )
 
+const deleteGeneratedPrePlannedRooms = `-- name: DeleteGeneratedPrePlannedRooms :execrows
+delete from pre_planned_room
+where semester_id = $1 and generated
+`
+
+func (q *Queries) DeleteGeneratedPrePlannedRooms(ctx context.Context, semesterID string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGeneratedPrePlannedRooms, semesterID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteGeneratedPrePlannedRoomsForExam = `-- name: DeleteGeneratedPrePlannedRoomsForExam :execrows
+delete from pre_planned_room
+where semester_id = $1 and ancode = $2 and generated
+`
+
+type DeleteGeneratedPrePlannedRoomsForExamParams struct {
+	SemesterID string
+	Ancode     int
+}
+
+func (q *Queries) DeleteGeneratedPrePlannedRoomsForExam(ctx context.Context, arg DeleteGeneratedPrePlannedRoomsForExamParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGeneratedPrePlannedRoomsForExam, arg.SemesterID, arg.Ancode)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deletePlannedRooms = `-- name: DeletePlannedRooms :exec
 delete from planned_room where semester_id = $1
 `
@@ -70,6 +101,34 @@ func (q *Queries) GetRoom(ctx context.Context, name string) (Room, error) {
 		&i.Hitzewert,
 	)
 	return i, err
+}
+
+const insertGeneratedPrePlannedRoom = `-- name: InsertGeneratedPrePlannedRoom :exec
+insert into pre_planned_room (semester_id, ancode, room_name, mtknr, reserve, seats, generated)
+values ($1, $2, $3, null, false, $4, true)
+on conflict (semester_id, ancode, room_name, mtknr) do update set
+    seats = excluded.seats
+where pre_planned_room.generated
+`
+
+type InsertGeneratedPrePlannedRoomParams struct {
+	SemesterID string
+	Ancode     int
+	RoomName   string
+	Seats      *int
+}
+
+// The EXaHM/SEB phase stores its room proposal as generated rows. A hand-entered
+// row for the same (ancode, room, mtknr) wins: the proposal must never overwrite
+// what the planner typed.
+func (q *Queries) InsertGeneratedPrePlannedRoom(ctx context.Context, arg InsertGeneratedPrePlannedRoomParams) error {
+	_, err := q.db.Exec(ctx, insertGeneratedPrePlannedRoom,
+		arg.SemesterID,
+		arg.Ancode,
+		arg.RoomName,
+		arg.Seats,
+	)
+	return err
 }
 
 const insertPlannedRoom = `-- name: InsertPlannedRoom :one
@@ -450,7 +509,7 @@ func (q *Queries) ListPlannedRoomsForAncode(ctx context.Context, arg ListPlanned
 
 const listPrePlannedRooms = `-- name: ListPrePlannedRooms :many
 
-select id, semester_id, ancode, room_name, mtknr, reserve, seats from pre_planned_room
+select id, semester_id, ancode, room_name, mtknr, reserve, seats, generated from pre_planned_room
 where semester_id = $1
 order by ancode, room_name collate "C", mtknr
 `
@@ -475,6 +534,7 @@ func (q *Queries) ListPrePlannedRooms(ctx context.Context, semesterID string) ([
 			&i.Mtknr,
 			&i.Reserve,
 			&i.Seats,
+			&i.Generated,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +547,7 @@ func (q *Queries) ListPrePlannedRooms(ctx context.Context, semesterID string) ([
 }
 
 const listPrePlannedRoomsForExam = `-- name: ListPrePlannedRoomsForExam :many
-select id, semester_id, ancode, room_name, mtknr, reserve, seats from pre_planned_room
+select id, semester_id, ancode, room_name, mtknr, reserve, seats, generated from pre_planned_room
 where semester_id = $1 and ancode = $2
 order by room_name collate "C", mtknr
 `
@@ -514,6 +574,7 @@ func (q *Queries) ListPrePlannedRoomsForExam(ctx context.Context, arg ListPrePla
 			&i.Mtknr,
 			&i.Reserve,
 			&i.Seats,
+			&i.Generated,
 		); err != nil {
 			return nil, err
 		}

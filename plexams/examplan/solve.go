@@ -111,6 +111,10 @@ func feasibleSlots(st *State, u int) []int {
 func moreConstrainedForPhase(st *State, u int, feasU []int, best int, feasBest []int) bool {
 	p := st.P
 	if p.W.OverflowSeat > 0 {
+		// EXaHM before SEB: only the T-building can host EXaHM, SEB has the R-building too.
+		if p.Units[u].Exahm != p.Units[best].Exahm {
+			return p.Units[u].Exahm
+		}
 		bu, bb := bookedFeasCount(st, u, feasU), bookedFeasCount(st, best, feasBest)
 		if bu != bb {
 			return bu < bb
@@ -204,12 +208,15 @@ func addedCost(st *State, u, s int) float64 {
 	// constructor already prefers the bookings and does not dump a big exam into a
 	// no-booking slot (which the SA would then have to repair).
 	if p.W.OverflowSeat > 0 {
+		e, sb := st.slotExahm[s], st.slotSeb[s]
+		before := p.overflowPenalty(s, e, sb)
 		if p.Units[u].Seb {
-			c += p.W.OverflowSeat * float64(marginalOverflow(st.slotSeb[s], seats, p.Slots[s].SebSeats))
+			sb += seats
 		}
 		if p.Units[u].Exahm {
-			c += p.W.OverflowSeat * float64(marginalOverflow(st.slotExahm[s], seats, p.Slots[s].ExahmSeats))
+			e += seats
 		}
+		c += p.overflowPenalty(s, e, sb) - before
 	}
 	c += p.timePenalty(u, s)
 	return c
@@ -310,6 +317,9 @@ func (capacityC) Check(st *State) []optimize.Violation {
 		}
 		if st.slotExahm[s] > st.P.Slots[s].ExahmSeats {
 			vs = append(vs, optimize.Violation{Constraint: "capacity", Message: "mehr EXaHM-Plätze belegt als in Anny gebucht", Refs: st.P.slotDayRef(s)})
+		}
+		if !st.P.sebOverflowOK(s, st.slotExahm[s]+st.slotExahmOverrun[s], st.slotSeb[s]) {
+			vs = append(vs, optimize.Violation{Constraint: "capacity", Message: "mehr SEB-Plätze belegt, als im T-Bau gebucht und im R-Bau vorhanden sind", Refs: st.P.slotDayRef(s)})
 		}
 	}
 	return vs

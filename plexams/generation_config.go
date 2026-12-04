@@ -2,8 +2,10 @@ package plexams
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/plexams/apierr"
 	"github.com/obcode/plexams.go/plexams/examplan"
 	"github.com/obcode/plexams.go/plexams/invigplan"
 	"github.com/obcode/plexams.go/plexams/roomplan"
@@ -24,7 +26,9 @@ func (p *Plexams) GenerationConfig(ctx context.Context) (*model.GenerationConfig
 		fillRoomWeightDefaults(cfg) // backfill the roomplan solver weights + heat mode
 		return cfg, nil
 	}
-	return defaultGenerationConfig(), nil
+	cfg = defaultGenerationConfig()
+	fillExamWeightDefaults(cfg) // sets the T-building reduction default as well
+	return cfg, nil
 }
 
 // fillRoomWeightDefaults seeds the room-plan (roomplan) solver weights and heat mode for a
@@ -71,6 +75,55 @@ func fillExamWeightDefaults(cfg *model.GenerationConfig) {
 	if cfg.PreplanCapacityFactor == 0 {
 		cfg.PreplanCapacityFactor = preplanCapacityFactor
 	}
+	if cfg.TbauReductionPercent == nil {
+		pct := defaultTbauReductionPercent
+		cfg.TbauReductionPercent = &pct
+	}
+}
+
+// defaultTbauReductionPercent is the share of every T-building room kept free by default:
+// a growing number of the computers there do not work, so a room is never planned full.
+const defaultTbauReductionPercent = 10
+
+// maxTbauReductionPercent caps the setting; beyond it the rooms would be next to useless
+// and a typo (e.g. 100) would silently make every EXaHM exam unplaceable.
+const maxTbauReductionPercent = 90
+
+// tbauUsableSeats is the number of seats of a T-building room that planning may use when
+// reductionPercent of every room is kept free. Rounded down per room, so the reserve is
+// never smaller than asked for; a room with seats keeps at least one.
+func tbauUsableSeats(seats, reductionPercent int) int {
+	if seats <= 0 {
+		return 0
+	}
+	if reductionPercent <= 0 {
+		return seats
+	}
+	if reductionPercent > maxTbauReductionPercent {
+		reductionPercent = maxTbauReductionPercent
+	}
+	usable := seats * (100 - reductionPercent) / 100
+	if usable < 1 {
+		usable = 1
+	}
+	return usable
+}
+
+// tbauReductionPercent reads the setting, falling back to the default when the config
+// cannot be read.
+func (p *Plexams) tbauReductionPercent(ctx context.Context) int {
+	cfg, err := p.GenerationConfig(ctx)
+	if err != nil || cfg == nil || cfg.TbauReductionPercent == nil {
+		return defaultTbauReductionPercent
+	}
+	pct := *cfg.TbauReductionPercent
+	if pct < 0 {
+		return 0
+	}
+	if pct > maxTbauReductionPercent {
+		return maxTbauReductionPercent
+	}
+	return pct
 }
 
 // examScheduleWeights builds the examplan solver weights from the generation config
@@ -122,6 +175,13 @@ func fillSlotTimeDefaults(cfg *model.GenerationConfig) {
 
 // SetGenerationConfig stores the global generation config.
 func (p *Plexams) SetGenerationConfig(ctx context.Context, cfg *model.GenerationConfig) (*model.GenerationConfig, error) {
+	if cfg.TbauReductionPercent == nil {
+		// a client that does not know the field yet must not reset it
+		pct := p.tbauReductionPercent(ctx)
+		cfg.TbauReductionPercent = &pct
+	} else if *cfg.TbauReductionPercent < 0 || *cfg.TbauReductionPercent > maxTbauReductionPercent {
+		return nil, apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Der T-Bau-Abzug muss zwischen 0 und %d Prozent liegen.", maxTbauReductionPercent))
+	}
 	if err := p.dbClient.SetGenerationConfig(ctx, cfg); err != nil {
 		return nil, err
 	}

@@ -455,6 +455,69 @@ type ExamPlanningMailRecipient struct {
 	Exams []*ExamPlanningMailExam `json:"exams"`
 }
 
+// Detailed outcome of an EXaHM/SEB phase run.
+type ExamRoomsPhaseDetail struct {
+	// share of every T-building room kept free (percent).
+	ReductionPercent int `json:"reductionPercent"`
+	// SEB seats in the R-building labs, the limit for SEB overflow at one start time.
+	RbauSebSeats int `json:"rbauSebSeats"`
+	// the assumptions of the run, as German sentences for display.
+	Assumptions []string `json:"assumptions"`
+	// every start time that holds an EXaHM/SEB exam or has T-building rooms booked, chronological.
+	Slots []*ExamRoomsPhaseSlot `json:"slots"`
+	// true when the room proposal was saved as generated pre-planned rooms.
+	RoomsSaved bool `json:"roomsSaved"`
+}
+
+type ExamRoomsPhaseExam struct {
+	Ancode     int    `json:"ancode"`
+	Module     string `json:"module"`
+	MainExamer string `json:"mainExamer"`
+	// EXAHM or SEB
+	Kind  string `json:"kind"`
+	Seats int    `json:"seats"`
+	// its time was fixed before the run (locked in the plan), not chosen by it.
+	Fixed bool `json:"fixed"`
+	// started at an earlier time and still holds its rooms here (long Nachlauf).
+	CarriedOver bool                       `json:"carriedOver"`
+	Rooms       []*ExamRoomsPhaseRoomSeats `json:"rooms"`
+	RbauSeats   int                        `json:"rbauSeats"`
+}
+
+type ExamRoomsPhaseRoom struct {
+	Name        string                 `json:"name"`
+	Seats       int                    `json:"seats"`
+	UsableSeats int                    `json:"usableSeats"`
+	Exahm       bool                   `json:"exahm"`
+	Seb         bool                   `json:"seb"`
+	Used        int                    `json:"used"`
+	Exams       []*ExamRoomsPhaseSeats `json:"exams"`
+}
+
+type ExamRoomsPhaseRoomSeats struct {
+	Room  string `json:"room"`
+	Seats int    `json:"seats"`
+}
+
+type ExamRoomsPhaseSeats struct {
+	Ancode int `json:"ancode"`
+	Seats  int `json:"seats"`
+}
+
+type ExamRoomsPhaseSlot struct {
+	Starttime time.Time             `json:"starttime"`
+	Rooms     []*ExamRoomsPhaseRoom `json:"rooms"`
+	Exams     []*ExamRoomsPhaseExam `json:"exams"`
+	// usable booked T-building seats (after the reduction), every room once.
+	TbauUsable int `json:"tbauUsable"`
+	// T-building seats taken by EXaHM and SEB exams together.
+	TbauUsed    int `json:"tbauUsed"`
+	ExahmUsed   int `json:"exahmUsed"`
+	SebTbauUsed int `json:"sebTbauUsed"`
+	// SEB seats that go to the R-building labs.
+	RbauUsed int `json:"rbauUsed"`
+}
+
 // State of the EXaHM/SEB room phase (phase A) relative to phase B.
 type ExamRoomsPhaseState struct {
 	// planned EXaHM/SEB exams (have a plan entry — the set the room phase freezes).
@@ -551,6 +614,8 @@ type ExamScheduleReport struct {
 	ExahmNtaAncodes []int `json:"exahmNtaAncodes"`
 	// why each unplaced exam could not be scheduled (empty when everything was placed).
 	UnplacedReasons []*UnplacedExamReason `json:"unplacedReasons"`
+	// EXaHM/SEB phase only: what the run decided in detail -- which exam at which time in which T-building room, and the assumptions behind it. Null for the ordinary schedule run.
+	RoomsPhase *ExamRoomsPhaseDetail `json:"roomsPhase,omitempty"`
 }
 
 type ExamSpreadStatistics struct {
@@ -710,6 +775,8 @@ type GenerationConfig struct {
 	ExamClosenessFalloffMin float64 `json:"examClosenessFalloffMin"`
 	// Pre-plan (SEB/EXaHM): usable fraction of a slot's booked Anny seats (1.0 = fill completely).
 	PreplanCapacityFactor float64 `json:"preplanCapacityFactor"`
+	// T-building rooms: share of every room's seats (in percent, 0-90) kept free because computers are broken. Applies to the EXaHM/SEB phase and to room planning. Always set when read (default 10); nullable only so that a stored 0 can be told from a config that predates the field.
+	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
 	// Room plan: whether/how the summer heat constraints apply (default AUTO by semester).
 	RoomHeatMode RoomHeatConstraintMode `json:"roomHeatMode"`
 	// Room plan: penalty per unplaced seat (dominant — keep very high so everyone gets a room).
@@ -762,14 +829,16 @@ type GenerationConfigInput struct {
 	ExamHole                float64                       `json:"examHole"`
 	ExamClosenessFalloffMin float64                       `json:"examClosenessFalloffMin"`
 	PreplanCapacityFactor   float64                       `json:"preplanCapacityFactor"`
-	RoomHeatMode            RoomHeatConstraintMode        `json:"roomHeatMode"`
-	RoomUnplaced            float64                       `json:"roomUnplaced"`
-	RoomBuffer              float64                       `json:"roomBuffer"`
-	RoomSplit               float64                       `json:"roomSplit"`
-	RoomCompaction          float64                       `json:"roomCompaction"`
-	RoomHeatFloor           float64                       `json:"roomHeatFloor"`
-	RoomChurn               float64                       `json:"roomChurn"`
-	RoomHeatBaselineHour    float64                       `json:"roomHeatBaselineHour"`
+	// optional so that an older client keeps working; omitted = keep the stored value.
+	TbauReductionPercent *int                   `json:"tbauReductionPercent,omitempty"`
+	RoomHeatMode         RoomHeatConstraintMode `json:"roomHeatMode"`
+	RoomUnplaced         float64                `json:"roomUnplaced"`
+	RoomBuffer           float64                `json:"roomBuffer"`
+	RoomSplit            float64                `json:"roomSplit"`
+	RoomCompaction       float64                `json:"roomCompaction"`
+	RoomHeatFloor        float64                `json:"roomHeatFloor"`
+	RoomChurn            float64                `json:"roomChurn"`
+	RoomHeatBaselineHour float64                `json:"roomHeatBaselineHour"`
 }
 
 // Something that keeps a person from reaching the portal, or lets a login be the wrong person.
@@ -1409,6 +1478,8 @@ type PrePlannedRoom struct {
 	Reserve  bool    `json:"reserve"`
 	// Optional exact number of students planned for this room; taken verbatim when generating.
 	Seats *int `json:"seats,omitempty"`
+	// written by the EXaHM/SEB phase as its room proposal (replaced by the next run), not entered by hand.
+	Generated bool `json:"generated"`
 }
 
 type PreplanBookingProposal struct {

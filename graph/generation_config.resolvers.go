@@ -47,6 +47,7 @@ func (r *mutationResolver) SetGenerationConfig(ctx context.Context, input model.
 		ExamHole:                input.ExamHole,
 		ExamClosenessFalloffMin: input.ExamClosenessFalloffMin,
 		PreplanCapacityFactor:   input.PreplanCapacityFactor,
+		TbauReductionPercent:    input.TbauReductionPercent,
 	})
 }
 

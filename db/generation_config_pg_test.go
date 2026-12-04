@@ -52,6 +52,15 @@ func distinctGenerationConfig(t *testing.T) *model.GenerationConfig {
 			}
 			// SlotTimeWinterEarliest / SlotTimeSummerLatest are HH:MM strings.
 			target.SetString("1" + strconv.Itoa(i%10) + ":30")
+		case reflect.Pointer:
+			// An optional number (e.g. TbauReductionPercent): nil means "predates the
+			// field", so the round trip has to carry a real value.
+			if target.Type().Elem().Kind() != reflect.Int {
+				t.Fatalf("field %s is a pointer to %s, which this fixture does not know how to fill",
+					field.Name, target.Type().Elem().Kind())
+			}
+			v := 100 + i
+			target.Set(reflect.ValueOf(&v))
 		default:
 			t.Fatalf("field %s has kind %s, which this fixture does not know how to fill",
 				field.Name, target.Kind())

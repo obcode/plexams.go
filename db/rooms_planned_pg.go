@@ -162,11 +162,12 @@ func (db *PG) ReplacePlannedRooms(ctx context.Context, plannedRooms []*model.Pla
 
 func prePlannedRoomFromRow(row sqlc.PrePlannedRoom) *model.PrePlannedRoom {
 	return &model.PrePlannedRoom{
-		Ancode:   row.Ancode,
-		RoomName: row.RoomName,
-		Mtknr:    row.Mtknr,
-		Reserve:  row.Reserve,
-		Seats:    row.Seats,
+		Ancode:    row.Ancode,
+		RoomName:  row.RoomName,
+		Mtknr:     row.Mtknr,
+		Reserve:   row.Reserve,
+		Seats:     row.Seats,
+		Generated: row.Generated,
 	}
 }
 
@@ -235,4 +236,43 @@ func (db *PG) RemovePrePlannedRoomFromExam(ctx context.Context, ancode int, room
 		return false, err
 	}
 	return n > 0, nil
+}
+
+// ReplaceGeneratedPrePlannedRooms swaps the room proposal of the EXaHM/SEB phase:
+// every generated row goes, the given ones come. Hand-entered rows stay; where
+// one already pins the same room for the same exam, the proposal row is dropped
+// (see the query).
+func (db *PG) ReplaceGeneratedPrePlannedRooms(ctx context.Context, rooms []*model.PrePlannedRoom) error {
+	return db.InTransaction(ctx, func(ctx context.Context) error {
+		if _, err := db.q(ctx).DeleteGeneratedPrePlannedRooms(ctx, db.semesterID); err != nil {
+			return err
+		}
+		for _, r := range rooms {
+			if err := db.q(ctx).InsertGeneratedPrePlannedRoom(ctx, sqlc.InsertGeneratedPrePlannedRoomParams{
+				SemesterID: db.semesterID,
+				Ancode:     r.Ancode,
+				RoomName:   r.RoomName,
+				Seats:      r.Seats,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// DeleteGeneratedPrePlannedRooms removes the whole room proposal of the EXaHM/SEB phase.
+func (db *PG) DeleteGeneratedPrePlannedRooms(ctx context.Context) (int, error) {
+	n, err := db.q(ctx).DeleteGeneratedPrePlannedRooms(ctx, db.semesterID)
+	return int(n), err
+}
+
+// DeleteGeneratedPrePlannedRoomsForExam removes the room proposal of one exam -- it
+// belongs to the time the exam had when the proposal was made.
+func (db *PG) DeleteGeneratedPrePlannedRoomsForExam(ctx context.Context, ancode int) (int, error) {
+	n, err := db.q(ctx).DeleteGeneratedPrePlannedRoomsForExam(ctx, sqlc.DeleteGeneratedPrePlannedRoomsForExamParams{
+		SemesterID: db.semesterID,
+		Ancode:     ancode,
+	})
+	return int(n), err
 }

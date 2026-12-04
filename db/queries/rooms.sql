@@ -138,6 +138,24 @@ on conflict (semester_id, ancode, room_name, mtknr) do update set
     reserve = excluded.reserve,
     seats   = excluded.seats;
 
+-- The EXaHM/SEB phase stores its room proposal as generated rows. A hand-entered
+-- row for the same (ancode, room, mtknr) wins: the proposal must never overwrite
+-- what the planner typed.
+-- name: InsertGeneratedPrePlannedRoom :exec
+insert into pre_planned_room (semester_id, ancode, room_name, mtknr, reserve, seats, generated)
+values ($1, $2, $3, null, false, $4, true)
+on conflict (semester_id, ancode, room_name, mtknr) do update set
+    seats = excluded.seats
+where pre_planned_room.generated;
+
+-- name: DeleteGeneratedPrePlannedRooms :execrows
+delete from pre_planned_room
+where semester_id = $1 and generated;
+
+-- name: DeleteGeneratedPrePlannedRoomsForExam :execrows
+delete from pre_planned_room
+where semester_id = $1 and ancode = $2 and generated;
+
 -- name: DeletePrePlannedRoom :execrows
 delete from pre_planned_room
 where semester_id = $1 and ancode = $2 and room_name = $3

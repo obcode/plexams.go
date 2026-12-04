@@ -168,6 +168,8 @@ type PrePlannedRoom {
   reserve: Boolean!
   "Optional exact number of students planned for this room; taken verbatim when generating."
   seats: Int
+  "written by the EXaHM/SEB phase as its room proposal (replaced by the next run), not entered by hand."
+  generated: Boolean!
 }
 
 "A room blocked at one exam time (not usable for planning there)."

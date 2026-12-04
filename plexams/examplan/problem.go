@@ -34,6 +34,11 @@ type Slot struct {
 	Seats      int // total room seats available this slot (global capacity)
 	ExahmSeats int // booked (T-building) EXaHM seats this slot
 	SebSeats   int // booked (T-building) SEB seats this slot
+	// TbauSeats is the PHYSICAL number of usable booked T-building seats this slot, every
+	// room counted once. A room that is both EXaHM- and SEB-capable is contained in
+	// ExahmSeats AND SebSeats, so those two overlap by ExahmSeats+SebSeats-TbauSeats. Only
+	// read when the problem runs with the shared pool (SetSharedTbau).
+	TbauSeats int
 }
 
 // Unit is one schedulable item. A "same slot" group is pre-merged into a single Unit
@@ -103,6 +108,11 @@ type Weights struct {
 	SlotLoad      float64 // convex penalty per seat over LoadThreshold in a slot
 	LoadThreshold int     // soft seat threshold per slot
 	Unplaced      float64 // penalty per unplaced unit (dominant)
+	// UnplacedExahm is added on top of Unplaced for an unplaced EXaHM unit. EXaHM exams can
+	// only sit in the booked T-building rooms while SEB exams may also use R-building labs,
+	// so when not everything fits the solver has to leave a SEB exam over, never an EXaHM
+	// one. 0 = no preference (phase B).
+	UnplacedExahm float64
 	CrossCampus   float64 // extra penalty for a same-day student pair across campuses (travel gap)
 	TbauFill      float64 // per unused booked T-building seat (EXaHM/SEB phase A: fill the rooms)
 	// OverflowSeat penalizes, per seat, an EXaHM/SEB exam placed BEYOND the booked T-building
@@ -156,6 +166,65 @@ func DefaultWeights() Weights {
 	}
 }
 
+// SetSharedTbau switches the T-building capacity to the shared (physical) pool: EXaHM and
+// SEB exams of one slot compete for the same booked rooms (Slot.TbauSeats), EXaHM first,
+// and SEB seats that do not fit overflow into the R-building labs -- of which there are
+// only rbauSebSeats, so a larger overflow is a hard violation. Without this call the two
+// kinds are counted against ExahmSeats and SebSeats independently and SEB is uncapped
+// (the pre-2026-12 model, kept for phase B and for callers that have no room data).
+func (p *Problem) SetSharedTbau(rbauSebSeats int) {
+	p.sharedTbau = true
+	p.rbauSebSeats = rbauSebSeats
+}
+
+// SharedTbau reports whether the shared T-building pool is active, and the R-building SEB
+// overflow capacity that goes with it.
+func (p *Problem) SharedTbau() (bool, int) { return p.sharedTbau, p.rbauSebSeats }
+
+// SebTbauCap is the number of booked T-building seats left for SEB exams in a slot once
+// exahmUsed EXaHM seats are taken. EXaHM fills the EXaHM-only rooms first and only then
+// the rooms SEB could use as well. Without the shared pool it is simply SebSeats.
+func (p *Problem) SebTbauCap(slotIdx, exahmUsed int) int {
+	sl := p.Slots[slotIdx]
+	if !p.sharedTbau {
+		return sl.SebSeats
+	}
+	both := sl.ExahmSeats + sl.SebSeats - sl.TbauSeats
+	if both < 0 {
+		both = 0
+	}
+	if both > sl.SebSeats {
+		both = sl.SebSeats
+	}
+	exahmOnly := sl.ExahmSeats - both
+	inBoth := exahmUsed - exahmOnly
+	if inBoth < 0 {
+		inBoth = 0
+	}
+	if inBoth > both {
+		inBoth = both
+	}
+	return sl.SebSeats - inBoth
+}
+
+// SebOverflow is the number of SEB seats of a slot that do not fit into the booked
+// T-building rooms and therefore have to go to the R-building labs.
+func (p *Problem) SebOverflow(slotIdx, exahmUsed, sebUsed int) int {
+	if d := sebUsed - p.SebTbauCap(slotIdx, exahmUsed); d > 0 {
+		return d
+	}
+	return 0
+}
+
+// sebOverflowOK is the hard side of the shared pool: the SEB overflow of a slot must fit
+// into the R-building labs. Always true without the shared pool.
+func (p *Problem) sebOverflowOK(slotIdx, exahmUsed, sebUsed int) bool {
+	if !p.sharedTbau {
+		return true
+	}
+	return p.SebOverflow(slotIdx, exahmUsed, sebUsed) <= p.rbauSebSeats
+}
+
 // tbauPenalty is the T-building fill penalty for a slot given the EXaHM/SEB seats
 // currently placed there: unused booked seats (EXaHM + SEB) times TbauFill. Minimizing
 // it fills the booked rooms; SEB overflow (used > booked) is allowed (goes to R-rooms).
@@ -164,6 +233,21 @@ func (p *Problem) tbauPenalty(slotIdx, exahmUsed, sebUsed int) float64 {
 		return 0
 	}
 	unused := 0
+	if p.sharedTbau {
+		// physical seats: a room both kinds can use is one room, not two
+		e := exahmUsed
+		if e > p.Slots[slotIdx].ExahmSeats {
+			e = p.Slots[slotIdx].ExahmSeats
+		}
+		sb := sebUsed
+		if c := p.SebTbauCap(slotIdx, exahmUsed); sb > c {
+			sb = c
+		}
+		if d := p.Slots[slotIdx].TbauSeats - e - sb; d > 0 {
+			unused = d
+		}
+		return p.W.TbauFill * float64(unused)
+	}
 	if d := p.Slots[slotIdx].ExahmSeats - exahmUsed; d > 0 {
 		unused += d
 	}
@@ -185,9 +269,7 @@ func (p *Problem) overflowPenalty(slotIdx, exahmUsed, sebUsed int) float64 {
 	if d := exahmUsed - p.Slots[slotIdx].ExahmSeats; d > 0 {
 		over += d
 	}
-	if d := sebUsed - p.Slots[slotIdx].SebSeats; d > 0 {
-		over += d
-	}
+	over += p.SebOverflow(slotIdx, exahmUsed, sebUsed)
 	return p.W.OverflowSeat * float64(over)
 }
 
@@ -287,6 +369,10 @@ type Problem struct {
 	timeMode        TimeWindowMode
 	timeEarliestMin int
 	timeLatestMin   int
+
+	// sharedTbau / rbauSebSeats: see SetSharedTbau.
+	sharedTbau   bool
+	rbauSebSeats int
 
 	// derived
 	movable        []int

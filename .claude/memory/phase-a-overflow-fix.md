@@ -26,3 +26,6 @@ small one → big exams stay in T-Bau, small ones overflow to R-Bau. Also: overf
 addedCost, and in phase A the greedy orders by fewest BOOKED-slot options first (bookedFeasCount) then
 larger (moreConstrainedForPhase). Verified 355 → booked slot across seeds 1/7/42/100/2024; unit tests
 in plexams/examplan/overflow_test.go. OverflowSeat=10000 is a calibration constant (could be tuned).
+
+
+**Update 2026-12-04:** the capacity model described here (independent EXaHM/SEB pools, SEB uncapped) was replaced in phase A by a shared physical pool — see [[phase-a-shared-tbau]].

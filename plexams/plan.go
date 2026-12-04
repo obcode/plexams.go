@@ -43,6 +43,12 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 		return false, err
 	} else if existing != nil {
 		locked = existing.Locked
+		// The room proposal of the EXaHM/SEB phase was made for the old time.
+		if existing.Starttime != nil && !existing.Starttime.Equal(starttime) {
+			if _, err := p.dbClient.DeleteGeneratedPrePlannedRoomsForExam(ctx, ancode); err != nil {
+				log.Error().Err(err).Int("ancode", ancode).Msg("cannot remove the room proposal of a moved exam")
+			}
+		}
 	}
 	ok, err := p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{
 		Starttime: &starttime,

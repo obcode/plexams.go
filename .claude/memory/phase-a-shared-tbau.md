@@ -1,0 +1,62 @@
+---
+name: phase-a-shared-tbau
+description: "EXaHM/SEB phase (2026-12-04): shared physical T-Bau pool, SEB overflow capped by R-Bau, tbauReductionPercent, EXaHM never left over, detailed report + saved room proposal (generated pre_planned_room)"
+metadata:
+  node_type: memory
+  type: project
+---
+
+Done 2026-12-04. Supersedes the capacity model in [[two-phase-exahm-seb]] and the
+"SEB uncapped" part of [[phase-a-overflow-fix]].
+
+**What was wrong.** Every T-Bau room is flagged EXaHM *and* SEB. `annyBookedByTime` put such
+a room into both `exahmSeats` and `sebSeats`, the solver capped EXaHM against the one and
+left SEB uncapped against the other, and nothing compared the sum with the physical seats.
+Result on the real plan: 158 seats on 120 booked ones at one start time, reported as fine
+(`TbauUsage` capped with `minInt`, and the GUI tested the `hardViolations` list with `> 0`).
+
+**Model now (phase A only, `Problem.SetSharedTbau(rbauSebSeats)`).**
+- `Slot.TbauSeats` = physical usable seats, each room once. The rooms both kinds can use are
+  `ExahmSeats + SebSeats - TbauSeats`. `SebTbauCap(slot, exahmUsed)`: EXaHM fills EXaHM-only
+  rooms first, then the shared ones; SEB gets the rest.
+- SEB that does not fit overflows to the R-Bau labs, hard-capped by `nonAnnySebSeats`.
+  Beyond that the SEB exam is infeasible there → it is the SEB exam that stays unplaced.
+- Phase B is deliberately unchanged (independent pools, SEB uncapped): a locked or
+  phase-fixed SEB exam in a slot without a booking would otherwise become a hard violation
+  and block every write.
+- `Weights.UnplacedExahm` (phase A: 9 × Unplaced), greedy order EXaHM first, and
+  `State.proposeEject` (takes movable SEB units out of the way of an unplaced EXaHM unit —
+  relocate/swap never unplace). `overflowTotal` is now part of `Cost()`; before, the
+  overflow penalty only steered the greedy start.
+- `tbauReductionPercent` (generation config, default 10, 0–90, nullable in the type so a
+  stored 0 is not mistaken for "missing"): `tbauUsableSeats` rounds DOWN per room. Applied
+  to slot capacities, the booking-window gate and `roomplan_build.go` (ANNY rooms).
+
+**Lesson from the reported case.** The EXaHM exam that "was left over" was not a priority
+problem at all: it belongs to a joint program, only one of that program's allowed times had
+an own confirmed T-Bau booking, and a locked exam sharing students sat exactly there.
+`noExahmBookingReason` now says so (allowed times, the booked time that would work, the
+fixed exam blocking it, what to do). Check the reason text and the per-slot capacities
+before touching the solver — only 11 of 45 start times had own bookings at all; most
+accepted Anny bookings in the dump belong to other people.
+
+**Report + proposal.** `ExamScheduleReport.roomsPhase` (`ExamRoomsPhaseDetail`): assumptions
+as German sentences, per start time the booked rooms (seats/usable/used, exams) and the
+exams (kind, seats, fixed, carriedOver, rooms, rbauSeats). Built by `roomsPhaseDetail` from
+`examplan.AllocateTbau` — the room-level twin of `SebTbauCap`, deterministic, rooms shared,
+pins first (hand-entered pre-planned rooms; rooms of an exam still running from an earlier
+start time). The same allocation is saved on a write run as `pre_planned_room` rows with
+`generated = true` (migration 00016) via `ReplaceGeneratedPrePlannedRooms`; hand-entered
+rows always win. `SetExamTime` drops an exam's generated rows when its time changes, and
+`buildRoomPlanProblem` ignores a generated row whose room is not available at the exam's
+current time.
+
+**Not hard on purpose.** `roomsPhaseOverTimeWarnings` (EXaHM occupancy over time via
+`cumulativeOverloads`) only prints hints: a locked exam with a 60/60 buffer reaching past
+its booking is the planner's decision, and blocking the run for it helps nobody. A
+carried-over exam in a later start time is likewise no seat problem of that start time.
+
+**Open.** Off-grid fixed EXaHM/SEB exams are handled by subtracting their seats from the
+start times they overlap — an approximation that assumes all rooms are shared ones; no such
+exam existed in the data it was tested on. A full room-planning run on top of the saved
+proposal was not exercised end to end.

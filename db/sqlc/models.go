@@ -538,6 +538,7 @@ type PrePlannedRoom struct {
 	Mtknr      *string
 	Reserve    bool
 	Seats      *int
+	Generated  bool
 }
 
 type PreplanCanShareSlot struct {

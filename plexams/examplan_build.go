@@ -73,6 +73,8 @@ type ExamScheduleResult struct {
 	// structural reason (no allowed joint-program time, no EXaHM/SEB booking covers its
 	// window) or, when it did have candidate slots, that none stayed free in this run.
 	UnplacedReasons []*UnplacedExamReason
+	// RoomsPhase is the detailed outcome of an EXaHM/SEB phase run (nil otherwise).
+	RoomsPhase *model.ExamRoomsPhaseDetail
 }
 
 // UnplacedExamReason is the human-readable reason a single exam ended up unplaced.
@@ -100,6 +102,44 @@ type examPlanBuildInfo struct {
 	unplaceableReason map[int]string
 	// noRegsSkipped: our own exams left out because they have no registrations.
 	noRegsSkipped []int
+
+	// --- EXaHM/SEB phase: what the detailed report and the room proposal need ---
+	// reductionPct: share of every T-building room kept free.
+	reductionPct int
+	// rbauSebSeats: SEB seats of the R-building labs (limit of the SEB overflow).
+	rbauSebSeats int
+	// slotRooms: per slot index, the booked T-building rooms with their usable seats.
+	slotRooms map[int][]examplan.TbauRoom
+	// exams: every EXaHM/SEB exam that is part of the problem, by ancode.
+	exams map[int]roomsPhaseExamInfo
+	// overrun: unit+slot -> later slots the unit still holds its rooms in.
+	overrun map[[2]int][]int
+	// offGridFixed: exams with a fixed time outside the start-time grid whose seats were
+	// taken out of the start times they overlap.
+	offGridFixed []int
+	// exahmIntervals: our booked T-building rooms as time intervals, seats already reduced.
+	exahmIntervals []bookedRoomInterval
+}
+
+// roomsPhaseExamInfo is what the EXaHM/SEB phase knows about one exam.
+type roomsPhaseExamInfo struct {
+	seats int
+	exahm bool // false = SEB
+	fixed bool
+	// durMin and the occupancy buffers give the time the exam keeps its rooms busy.
+	durMin          int
+	occPre, occPost time.Duration
+}
+
+// offGridFixedExam is an EXaHM/SEB exam of ours with a fixed time that is not one of the
+// semester's start times.
+type offGridFixedExam struct {
+	ancode      int
+	start       time.Time
+	seats       int
+	exahm       bool
+	constraints *model.Constraints
+	duration    int
 }
 
 // buildExamPlanProblem assembles the exam-schedule optimization problem from the
@@ -126,12 +166,26 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 			Seats: sc.MaxSeatsPerSlot,
 		})
 	}
+	// A share of every T-building room stays free (broken computers), so the capacities
+	// below are the USABLE seats per room, not the physical ones.
+	reductionPct := p.tbauReductionPercent(ctx)
+	slotRooms := make(map[int][]examplan.TbauRoom)
 	if booked, err := p.annyBookedByTime(ctx, slotStarts); err == nil {
 		for start, sb := range booked {
-			if idx, ok := idxByStart[start]; ok && sb != nil {
-				slots[idx].ExahmSeats = sb.exahmSeats
-				slots[idx].SebSeats = sb.sebSeats
+			idx, ok := idxByStart[start]
+			if !ok || sb == nil {
+				continue
 			}
+			for _, room := range sb.roomList {
+				tr := tbauRoomOf(room, reductionPct)
+				slotRooms[idx] = append(slotRooms[idx], tr)
+				if tr.Exahm {
+					slots[idx].ExahmSeats += tr.Usable
+				}
+				slots[idx].SebSeats += tr.SebUsable
+				slots[idx].TbauSeats += tr.Usable
+			}
+			sort.Slice(slotRooms[idx], func(a, b int) bool { return slotRooms[idx][a].Name < slotRooms[idx][b].Name })
 		}
 	} else {
 		log.Warn().Err(err).Msg("cannot read anny bookings; EXaHM/SEB slots treated as none")
@@ -203,6 +257,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	}
 	rec := make(map[int]*exRec, len(assembled))
 	noRegsSkipped := make([]int, 0)
+	var offGridFixed []offGridFixedExam
 	for _, e := range assembled {
 		c := constraints[e.Ancode]
 		pe := peByAncode[e.Ancode]
@@ -235,6 +290,12 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 			}
 			idx, ok := slotIndexAt(slotStarts, *pe.Starttime)
 			if !ok {
+				// Not on the grid, so it cannot be a unit -- but an EXaHM/SEB exam of ours
+				// still sits in the T-building rooms then. Take its seats out of every
+				// start time it overlaps, otherwise the run plans those rooms twice.
+				if !foreign && (exahm || seb) && e.StudentRegsCount > 0 {
+					offGridFixed = append(offGridFixed, offGridFixedExam{ancode: e.Ancode, start: *pe.Starttime, seats: e.StudentRegsCount, exahm: exahm, constraints: c, duration: e.MaxDuration})
+				}
 				continue
 			}
 			rec[e.Ancode] = &exRec{e: e, fixedSlot: idx, foreign: foreign, exahm: exahm, seb: seb}
@@ -539,6 +600,9 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		// otherwise unanchored (overflow) exam a gradient back to the bookings, so its
 		// placement is no longer arbitrary/seed-dependent. Same magnitude as the fill term.
 		w.OverflowSeat = 10000
+		// When not everything fits, a SEB exam has to stay over, never an EXaHM one: SEB can
+		// also sit in the R-building, EXaHM only in the T-building.
+		w.UnplacedExahm = 9 * w.Unplaced
 	}
 	// start-time window (semester-dependent): resolve the per-slot soft severity, the weight
 	// and — for HARD enforcement — the per-slot "outside the window" flags. EXaHM/SEB exams
@@ -689,6 +753,10 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		log.Warn().Err(err).Msg("cannot read anny bookings for EXaHM window restriction; EXaHM exams left ungated")
 		exahmIntervals = nil
 	}
+	for i := range exahmIntervals { // the gate counts usable seats, like the slot capacities
+		exahmIntervals[i].seats = tbauUsableSeats(exahmIntervals[i].seats, reductionPct)
+		exahmIntervals[i].sebSeats = tbauUsableSeats(exahmIntervals[i].sebSeats, reductionPct)
+	}
 	blockDur := slotBlockDuration(sc.Starttimes)
 	allSlotIdx := make([]int, len(slots))
 	for i := range slots {
@@ -743,8 +811,17 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 			// if it was already the -1 sentinel (e.g. no MUC.DAI time), keep that upstream reason.
 			if hadRealSlots {
 				restrictedUnplaceable = append(restrictedUnplaceable, units[u].ID)
+				var unitExams []*model.AssembledExam
 				for _, a := range units[u].Ancodes {
-					unplaceableReason[a] = unplaceableNoExahmBooking
+					if r := rec[a]; r != nil {
+						unitExams = append(unitExams, r.e)
+					}
+				}
+				reason := p.noExahmBookingReason(ctx, unitExams, base, slots, placedFixed, gapMin, func(start time.Time) bool {
+					return exahmWindowSeats(exahmIntervals, true, start, dur, pre, post) >= units[u].Seats
+				})
+				for _, a := range units[u].Ancodes {
+					unplaceableReason[a] = reason
 				}
 			}
 		}
@@ -841,12 +918,59 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		}
 	}
 
+	info := &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason, noRegsSkipped: noRegsSkipped,
+		reductionPct: reductionPct, slotRooms: slotRooms, overrun: overrun, exams: make(map[int]roomsPhaseExamInfo), exahmIntervals: exahmIntervals}
+	for a, r := range rec {
+		if r.exahm || r.seb {
+			ei := roomsPhaseExamInfo{seats: r.e.StudentRegsCount, exahm: r.exahm, fixed: r.fixedSlot >= 0}
+			if r.e.ZpaExam != nil {
+				ei.durMin = r.e.ZpaExam.Duration
+			}
+			ei.occPre, ei.occPost = exahmOccBuffers(constraints[a])
+			info.exams[a] = ei
+		}
+	}
+	if roomPhase {
+		// EXaHM and SEB exams share the booked T-building rooms; SEB may overflow into the
+		// R-building labs, but only as far as those have SEB seats.
+		rbau, err := p.nonAnnySebSeats(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		info.rbauSebSeats = rbau
+		block := slotBlockDuration(sc.Starttimes)
+		for _, og := range offGridFixed {
+			_, post := exahmOccBuffers(og.constraints)
+			pre, _ := exahmOccBuffers(og.constraints)
+			from, until := og.start.Add(-pre), og.start.Add(time.Duration(og.duration)*time.Minute+post)
+			hit := false
+			for i := range slots {
+				slotFrom := slots[i].Start.Add(-exahmDefaultBuffer / 2)
+				slotUntil := slots[i].Start.Add(block - exahmDefaultBuffer/2)
+				if !from.Before(slotUntil) || !until.After(slotFrom) {
+					continue
+				}
+				hit = true
+				slots[i].TbauSeats = maxInt(0, slots[i].TbauSeats-og.seats)
+				slots[i].ExahmSeats = maxInt(0, slots[i].ExahmSeats-og.seats)
+				slots[i].SebSeats = maxInt(0, slots[i].SebSeats-og.seats)
+			}
+			if hit {
+				info.offGridFixed = append(info.offGridFixed, og.ancode)
+			}
+		}
+		sort.Ints(info.offGridFixed)
+	}
+
 	prob := examplan.NewProblem(slots, units, students, attract, w)
 	prob.SetTimeSeverity(timeSpec.severity)
 	prob.SetTimeWindow(timeSpec.mode, timeSpec.earliestMin, timeSpec.latestMin)
 	prob.SetHardSeparations(hardSep)
 	prob.SetOverrunTargets(overrun)
-	return prob, &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason, noRegsSkipped: noRegsSkipped}, nil
+	if roomPhase {
+		prob.SetSharedTbau(info.rbauSebSeats)
+	}
+	return prob, info, nil
 }
 
 // GenerateExamSchedule builds and solves the exam schedule, streaming progress to the
@@ -944,6 +1068,13 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		hard = append(hard, hardViolationText(v, names))
 	}
 	unplaced := st.UnplacedAncodes()
+	var roomsDetail *model.ExamRoomsPhaseDetail
+	var roomProposal []*model.PrePlannedRoom
+	if roomPhase {
+		var problems []string
+		roomsDetail, roomProposal, problems = p.roomsPhaseDetail(ctx, prob, st, buildInfo)
+		hard = append(hard, problems...)
+	}
 
 	// per-exam reason why it stayed unplaced: a structural reason decided at problem
 	// construction (no MUC.DAI time / no EXaHM booking covers the window), else it had
@@ -978,6 +1109,7 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		HardViolations: hard, Cost: total, CostByConstraint: byC, CostTitles: constraintTitles(reg.Describe()),
 		Iterations: res.Iterations, StoppedEarly: res.StoppedEarly, Seed: int(seed), Diagnostics: st.Diagnostics(),
 		ExahmNtaAncodes: buildInfo.exahmNtaAncodes, UnplacedReasons: unplacedReasons,
+		RoomsPhase: roomsDetail,
 	}
 	for i := range prob.Units {
 		if prob.Units[i].Fixed {
@@ -1030,8 +1162,18 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		log.Warn().Int("ancode", ur.Ancode).Str("reason", ur.Reason).Msg("exam left unplaced")
 	}
 	if roomPhase {
-		be, ue, bs, us := st.TbauUsage()
-		reporter.Println(fmt.Sprintf("T-Bau EXaHM: %d/%d Sitze genutzt, SEB: %d/%d Sitze genutzt", ue, be, us, bs))
+		usable, exahmUsed, sebUsed, rbauUsed := 0, 0, 0, 0
+		for _, sl := range roomsDetail.Slots {
+			usable += sl.TbauUsable
+			exahmUsed += sl.ExahmUsed
+			sebUsed += sl.SebTbauUsed
+			rbauUsed += sl.RbauUsed
+		}
+		reporter.Println(fmt.Sprintf("T-Bau: %d von %d nutzbaren Plätzen belegt (EXaHM %d, SEB %d), Abzug %d %%; %d SEB-Plätze gehen in den R-Bau",
+			exahmUsed+sebUsed, usable, exahmUsed, sebUsed, buildInfo.reductionPct, rbauUsed))
+		for _, warning := range p.roomsPhaseOverTimeWarnings(prob, st, buildInfo, names) {
+			reporter.Println("  Hinweis: " + warning)
+		}
 	} else {
 		reporter.Println(fmt.Sprintf("Prüfungspaare von Studierenden: direkt nacheinander %d, am selben Tag %d (%d Studierende), am Folgetag %d",
 			d.Adjacent, d.SameDay, d.StudentsWithSameDay, d.NextDay))
@@ -1072,6 +1214,14 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 				return result, wrapGerman(err, "Der Termin für %s ließ sich nicht speichern", names.name(a))
 			}
 		}
+	}
+	if roomPhase {
+		// the room proposal belongs to the times just written
+		if err := p.dbClient.ReplaceGeneratedPrePlannedRooms(ctx, roomProposal); err != nil {
+			reporter.StopProgressFail("Speichern fehlgeschlagen: " + err.Error())
+			return result, wrapGerman(err, "Die Termine sind gespeichert, der Raumvorschlag ließ sich aber nicht speichern")
+		}
+		roomsDetail.RoomsSaved = true
 	}
 	result.Written = true
 	p.syncFollowers(ctx)

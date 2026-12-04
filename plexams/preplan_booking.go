@@ -16,6 +16,7 @@ type slotBooking struct {
 	sebSeats   int
 	seats      int             // total physical seats of the booked rooms (each room once)
 	rooms      map[string]bool // normalized names of rooms already booked for the slot
+	roomList   []*model.Room   // the same rooms as records, in booking order
 }
 
 // annyBookedBySlot returns, for each given slot, the EXaHM/SEB seats we have already
@@ -102,6 +103,7 @@ func (p *Plexams) annyBookedByTime(ctx context.Context, starts []time.Time) (map
 			}
 			sb.seats += room.Seats // physical seats, each booked room once
 			sb.rooms[n] = true
+			sb.roomList = append(sb.roomList, room)
 		}
 	}
 	return result, nil

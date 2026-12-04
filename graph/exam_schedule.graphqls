@@ -126,6 +126,71 @@ type ExamScheduleReport {
   exahmNtaAncodes: [Int!]!
   "why each unplaced exam could not be scheduled (empty when everything was placed)."
   unplacedReasons: [UnplacedExamReason!]!
+  "EXaHM/SEB phase only: what the run decided in detail -- which exam at which time in which T-building room, and the assumptions behind it. Null for the ordinary schedule run."
+  roomsPhase: ExamRoomsPhaseDetail
+}
+
+"Detailed outcome of an EXaHM/SEB phase run."
+type ExamRoomsPhaseDetail {
+  "share of every T-building room kept free (percent)."
+  reductionPercent: Int!
+  "SEB seats in the R-building labs, the limit for SEB overflow at one start time."
+  rbauSebSeats: Int!
+  "the assumptions of the run, as German sentences for display."
+  assumptions: [String!]!
+  "every start time that holds an EXaHM/SEB exam or has T-building rooms booked, chronological."
+  slots: [ExamRoomsPhaseSlot!]!
+  "true when the room proposal was saved as generated pre-planned rooms."
+  roomsSaved: Boolean!
+}
+
+type ExamRoomsPhaseSlot {
+  starttime: Time!
+  rooms: [ExamRoomsPhaseRoom!]!
+  exams: [ExamRoomsPhaseExam!]!
+  "usable booked T-building seats (after the reduction), every room once."
+  tbauUsable: Int!
+  "T-building seats taken by EXaHM and SEB exams together."
+  tbauUsed: Int!
+  exahmUsed: Int!
+  sebTbauUsed: Int!
+  "SEB seats that go to the R-building labs."
+  rbauUsed: Int!
+}
+
+type ExamRoomsPhaseRoom {
+  name: String!
+  seats: Int!
+  usableSeats: Int!
+  exahm: Boolean!
+  seb: Boolean!
+  used: Int!
+  exams: [ExamRoomsPhaseSeats!]!
+}
+
+type ExamRoomsPhaseSeats {
+  ancode: Int!
+  seats: Int!
+}
+
+type ExamRoomsPhaseRoomSeats {
+  room: String!
+  seats: Int!
+}
+
+type ExamRoomsPhaseExam {
+  ancode: Int!
+  module: String!
+  mainExamer: String!
+  "EXAHM or SEB"
+  kind: String!
+  seats: Int!
+  "its time was fixed before the run (locked in the plan), not chosen by it."
+  fixed: Boolean!
+  "started at an earlier time and still holds its rooms here (long Nachlauf)."
+  carriedOver: Boolean!
+  rooms: [ExamRoomsPhaseRoomSeats!]!
+  rbauSeats: Int!
 }
 
 "UnplacedExamReason is the reason a single exam ended up unplaced in a generation run."

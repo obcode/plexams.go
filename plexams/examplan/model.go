@@ -38,6 +38,11 @@ type State struct {
 	holeTotal     float64
 	timeTotal     float64
 	nUnplaced     int
+	// overflowTotal is the R-building overflow penalty (see Problem.overflowPenalty) and
+	// nUnplacedExahm the number of unplaced EXaHM units (see Weights.UnplacedExahm). Both
+	// are part of Cost(), so the annealing sees them and not only the greedy start.
+	overflowTotal  float64
+	nUnplacedExahm int
 }
 
 func newState(p *Problem) *State {
@@ -136,9 +141,11 @@ func (st *State) initCost() {
 	}
 	st.slotLoadTotal = 0
 	st.tbauFillTotal = 0
+	st.overflowTotal = 0
 	for s := range p.Slots {
 		st.slotLoadTotal += p.loadPenalty(st.slotSeats[s])
 		st.tbauFillTotal += p.tbauPenalty(s, st.slotExahm[s], st.slotSeb[s])
+		st.overflowTotal += p.overflowPenalty(s, st.slotExahm[s], st.slotSeb[s])
 	}
 	st.holeTotal = 0
 	for d := range p.days {
@@ -151,9 +158,13 @@ func (st *State) initCost() {
 		}
 	}
 	st.nUnplaced = 0
+	st.nUnplacedExahm = 0
 	for _, u := range p.movable {
 		if st.SlotOf[u] < 0 {
 			st.nUnplaced++
+			if p.Units[u].Exahm {
+				st.nUnplacedExahm++
+			}
 		}
 	}
 }
@@ -253,19 +264,23 @@ func (st *State) moveUnit(u, newSlot int) func() {
 	savedHole := st.holeTotal
 	savedTime := st.timeTotal
 	savedUnplaced := st.nUnplaced
+	savedOverflow := st.overflowTotal
+	savedUnplacedExahm := st.nUnplacedExahm
 
 	// start-time avoidance delta: depends only on the moved unit's slot (and its seats)
 	st.timeTotal += p.timePenalty(u, newSlot) - p.timePenalty(u, old)
 
 	// slot-load + T-building-fill deltas over the (at most two) touched slots
-	loadBefore, fillBefore := 0.0, 0.0
+	loadBefore, fillBefore, overBefore := 0.0, 0.0, 0.0
 	if old >= 0 {
 		loadBefore += p.loadPenalty(st.slotSeats[old])
 		fillBefore += p.tbauPenalty(old, st.slotExahm[old], st.slotSeb[old])
+		overBefore += p.overflowPenalty(old, st.slotExahm[old], st.slotSeb[old])
 	}
 	if newSlot >= 0 {
 		loadBefore += p.loadPenalty(st.slotSeats[newSlot])
 		fillBefore += p.tbauPenalty(newSlot, st.slotExahm[newSlot], st.slotSeb[newSlot])
+		overBefore += p.overflowPenalty(newSlot, st.slotExahm[newSlot], st.slotSeb[newSlot])
 	}
 	oldAttractU := st.attractOfUnit(u)
 	// interior-hole delta over the (at most two) days whose occupancy this move changes
@@ -280,23 +295,32 @@ func (st *State) moveUnit(u, newSlot int) func() {
 
 	st.setPhysical(u, newSlot)
 
-	loadAfter, fillAfter := 0.0, 0.0
+	loadAfter, fillAfter, overAfter := 0.0, 0.0, 0.0
 	if old >= 0 {
 		loadAfter += p.loadPenalty(st.slotSeats[old])
 		fillAfter += p.tbauPenalty(old, st.slotExahm[old], st.slotSeb[old])
+		overAfter += p.overflowPenalty(old, st.slotExahm[old], st.slotSeb[old])
 	}
 	if newSlot >= 0 {
 		loadAfter += p.loadPenalty(st.slotSeats[newSlot])
 		fillAfter += p.tbauPenalty(newSlot, st.slotExahm[newSlot], st.slotSeb[newSlot])
+		overAfter += p.overflowPenalty(newSlot, st.slotExahm[newSlot], st.slotSeb[newSlot])
 	}
 	st.slotLoadTotal += loadAfter - loadBefore
 	st.tbauFillTotal += fillAfter - fillBefore
+	st.overflowTotal += overAfter - overBefore
 	st.holeTotal += st.holeOfDays(dOld, dNew) - holeBefore
 	st.attractTotal += st.attractOfUnit(u) - oldAttractU
+	exahmDelta := 0
+	if p.Units[u].Exahm {
+		exahmDelta = 1
+	}
 	if old < 0 && newSlot >= 0 {
 		st.nUnplaced--
+		st.nUnplacedExahm -= exahmDelta
 	} else if old >= 0 && newSlot < 0 {
 		st.nUnplaced++
+		st.nUnplacedExahm += exahmDelta
 	}
 	for _, s := range affected {
 		st.recomputeStudentSpread(s)
@@ -314,6 +338,8 @@ func (st *State) moveUnit(u, newSlot int) func() {
 		st.holeTotal = savedHole
 		st.timeTotal = savedTime
 		st.nUnplaced = savedUnplaced
+		st.overflowTotal = savedOverflow
+		st.nUnplacedExahm = savedUnplacedExahm
 	}
 }
 
@@ -362,6 +388,28 @@ func (st *State) feasible(u, s int) bool {
 		for _, t := range p.overrunTargets(u, s) {
 			if st.slotExahm[t]+st.slotExahmOverrun[t]+seats > p.Slots[t].ExahmSeats {
 				return false
+			}
+		}
+	}
+	// Shared T-building pool: EXaHM and SEB sit in the same booked rooms, so what one kind
+	// takes is gone for the other, and the SEB seats that no longer fit must still find a
+	// place in the R-building labs.
+	if p.sharedTbau && (p.Units[u].Exahm || p.Units[u].Seb) {
+		e, sb := st.slotExahm[s]+st.slotExahmOverrun[s], st.slotSeb[s]
+		if p.Units[u].Exahm {
+			e += seats
+		}
+		if p.Units[u].Seb {
+			sb += seats
+		}
+		if !p.sebOverflowOK(s, e, sb) {
+			return false
+		}
+		if p.Units[u].Exahm {
+			for _, t := range p.overrunTargets(u, s) {
+				if !p.sebOverflowOK(t, st.slotExahm[t]+st.slotExahmOverrun[t]+seats, st.slotSeb[t]) {
+					return false
+				}
 			}
 		}
 	}
@@ -420,7 +468,24 @@ func (st *State) canSwap(u, v int) bool {
 	if p.Units[v].Exahm && st.slotExahm[su]+st.slotExahmOverrun[su]-boolSeats(p, u)+p.Units[v].Seats > p.Slots[su].ExahmSeats {
 		return false
 	}
+	if p.sharedTbau {
+		// after the swap: u in sv, v in su
+		if !p.sebOverflowOK(sv, st.slotExahm[sv]+st.slotExahmOverrun[sv]-boolSeats(p, v)+boolSeats(p, u), st.slotSeb[sv]-sebSeats(p, v)+sebSeats(p, u)) {
+			return false
+		}
+		if !p.sebOverflowOK(su, st.slotExahm[su]+st.slotExahmOverrun[su]-boolSeats(p, u)+boolSeats(p, v), st.slotSeb[su]-sebSeats(p, u)+sebSeats(p, v)) {
+			return false
+		}
+	}
 	return true
+}
+
+// sebSeats returns a unit's seats if it is a SEB exam, else 0 (its contribution to slotSeb).
+func sebSeats(p *Problem, u int) int {
+	if p.Units[u].Seb {
+		return p.Units[u].Seats
+	}
+	return 0
 }
 
 // mayOverrun reports whether unit u has an extended Nachlauf that overruns into a later
@@ -445,6 +510,9 @@ func (st *State) Propose(rng *rand.Rand) func() {
 	if len(st.P.movable) == 0 || len(st.P.Slots) == 0 {
 		return nil
 	}
+	if st.nUnplacedExahm > 0 && rng.Float64() < 0.2 {
+		return st.proposeEject(rng)
+	}
 	if rng.Float64() < 0.7 || len(st.P.movable) < 2 {
 		u := st.P.movable[rng.Intn(len(st.P.movable))]
 		s := rng.Intn(len(st.P.Slots))
@@ -467,15 +535,77 @@ func (st *State) Propose(rng *rand.Rand) func() {
 	}
 }
 
+// proposeEject tries to place an unplaced EXaHM unit by taking movable SEB units out of
+// its way: first those that share students with it at the chosen time, then SEB units of
+// that slot until the seats fit. Relocate and swap never unplace anything, so without
+// this move a SEB exam the greedy start put down first blocks the EXaHM exam for good --
+// although SEB could also sit in the R-building and EXaHM cannot. The ejected units are
+// left unplaced for the ordinary relocate move to put somewhere else; whether the trade is
+// kept is the annealing's decision (an unplaced EXaHM unit costs more than a SEB one).
+func (st *State) proposeEject(rng *rand.Rand) func() {
+	p := st.P
+	var cand []int
+	for _, u := range p.movable {
+		if st.SlotOf[u] < 0 && p.Units[u].Exahm {
+			cand = append(cand, u)
+		}
+	}
+	if len(cand) == 0 {
+		return nil
+	}
+	u := cand[rng.Intn(len(cand))]
+	s := rng.Intn(len(p.Slots))
+	if !p.allows(u, s) {
+		return nil
+	}
+	var undos []func()
+	undoAll := func() {
+		for i := len(undos) - 1; i >= 0; i-- {
+			undos[i]()
+		}
+	}
+	ejectable := func(v int) bool {
+		return !p.Units[v].Fixed && !p.Units[v].Exahm && p.Units[v].Seb && st.SlotOf[v] >= 0
+	}
+	for _, v := range p.hardConfSorted[u] {
+		sv := st.SlotOf[v]
+		if sv < 0 || !p.overlaps(u, s, v, sv) {
+			continue
+		}
+		if !ejectable(v) {
+			undoAll()
+			return nil
+		}
+		undos = append(undos, st.moveUnit(v, -1))
+	}
+	for !st.feasible(u, s) {
+		victim := -1
+		for _, v := range p.movable {
+			if ejectable(v) && st.SlotOf[v] == s && (victim < 0 || p.Units[v].Seats < p.Units[victim].Seats) {
+				victim = v
+			}
+		}
+		if victim < 0 {
+			undoAll()
+			return nil
+		}
+		undos = append(undos, st.moveUnit(victim, -1))
+	}
+	undos = append(undos, st.moveUnit(u, s))
+	return undoAll
+}
+
 // Cost is the maintained total soft objective (O(1)).
 func (st *State) Cost() float64 {
-	return st.spreadTotal + st.attractTotal + st.slotLoadTotal + st.tbauFillTotal + st.holeTotal + st.timeTotal + st.P.W.Unplaced*float64(st.nUnplaced)
+	return st.spreadTotal + st.attractTotal + st.slotLoadTotal + st.tbauFillTotal + st.overflowTotal + st.holeTotal + st.timeTotal +
+		st.P.W.Unplaced*float64(st.nUnplaced) + st.P.W.UnplacedExahm*float64(st.nUnplacedExahm)
 }
 
 func (st *State) Snapshot() any {
 	return snapshot{
 		slotOf: cp(st.SlotOf), slotSeats: cp(st.slotSeats), slotOwn: cp(st.slotOwn), slotExahm: cp(st.slotExahm), slotSeb: cp(st.slotSeb), slotExahmOverrun: cp(st.slotExahmOverrun),
 		pS: cpF(st.pS), spread: st.spreadTotal, attract: st.attractTotal, load: st.slotLoadTotal, fill: st.tbauFillTotal, hole: st.holeTotal, time: st.timeTotal, nUnplaced: st.nUnplaced,
+		overflow: st.overflowTotal, nUnplacedExahm: st.nUnplacedExahm,
 	}
 }
 
@@ -495,13 +625,15 @@ func (st *State) Restore(a any) {
 	st.holeTotal = sn.hole
 	st.timeTotal = sn.time
 	st.nUnplaced = sn.nUnplaced
+	st.overflowTotal = sn.overflow
+	st.nUnplacedExahm = sn.nUnplacedExahm
 }
 
 type snapshot struct {
 	slotOf, slotSeats, slotOwn, slotExahm, slotSeb, slotExahmOverrun []int
 	pS                                                               []float64
-	spread, attract, load, fill, hole, time                          float64
-	nUnplaced                                                        int
+	spread, attract, load, fill, hole, time, overflow                float64
+	nUnplaced, nUnplacedExahm                                        int
 }
 
 func cp(s []int) []int {
@@ -584,6 +716,20 @@ func (st *State) TbauUsage() (bookedExahm, usedExahm, bookedSeb, usedSeb int) {
 		usedSeb += minInt(st.slotSeb[s], bs)
 	}
 	return
+}
+
+// SlotUsage is what the EXaHM/SEB exams of one slot take: EXaHM seats (including those of
+// earlier exams still holding their rooms), SEB seats inside the booked T-building rooms,
+// and SEB seats that overflow into the R-building. Uncapped, so an over-booked slot shows.
+type SlotUsage struct {
+	Exahm, SebTbau, SebRbau int
+}
+
+// SlotUsage returns the usage of slot s under the capacity model of the problem.
+func (st *State) SlotUsage(s int) SlotUsage {
+	e := st.slotExahm[s] + st.slotExahmOverrun[s]
+	over := st.P.SebOverflow(s, e, st.slotSeb[s])
+	return SlotUsage{Exahm: e, SebTbau: st.slotSeb[s] - over, SebRbau: over}
 }
 
 func minInt(a, b int) int {

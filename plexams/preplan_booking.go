@@ -16,13 +16,9 @@ type slotBooking struct {
 	sebSeats   int
 	seats      int             // total physical seats of the booked rooms (each room once)
 	rooms      map[string]bool // normalized names of rooms already booked for the slot
-	roomList   []*model.Room   // the same rooms as records, in booking order
+	roomList   []*model.Room   // the same rooms as records, ordered by room name
 }
 
-// annyBookedBySlot returns, for each given slot, the EXaHM/SEB seats we have already
-// booked in Anny in the T-building rooms (a booking covers a slot when the slot's
-// start time lies within the booking window). Only our own bookings count (matched
-// by the configured personalization names; all bookings when none are configured).
 // slotBlockDuration is the length of a slot block (spacing between consecutive start
 // times, e.g. 2h), used to check a booking covers a whole slot. Defaults to 120 min.
 func slotBlockDuration(starttimes []*model.Starttime) time.Duration {
@@ -37,6 +33,10 @@ func slotBlockDuration(starttimes []*model.Starttime) time.Duration {
 	return block
 }
 
+// annyBookedByTime returns, for each given start time, the EXaHM/SEB seats we have already
+// booked in Anny in the T-building rooms. A room counts when our confirmed bookings of it
+// cover the whole block of that start time -- one booking or several that touch. Only our
+// own bookings count (matched by the configured personalization names).
 func (p *Plexams) annyBookedByTime(ctx context.Context, starts []time.Time) (map[time.Time]*slotBooking, error) {
 	result := make(map[time.Time]*slotBooking, len(starts))
 	if len(starts) == 0 {
@@ -66,24 +66,39 @@ func (p *Plexams) annyBookedByTime(ctx context.Context, starts []time.Time) (map
 		}
 	}
 
+	// Our confirmed bookings of the Anny rooms, with adjacent or overlapping bookings of the
+	// same room merged into one window: a room booked 08:00-10:30 and again 10:30-15:00 is
+	// ours from 08:00 to 15:00 without a gap, so a start time whose block straddles the seam
+	// (10:00-12:30) is booked. The booking-window gate (bookedExahmIntervals) merges the
+	// same way; counting each booking on its own here made the two disagree, and the start
+	// time looked unbooked to the solver although the gate would have accepted it.
+	entries := make([]anny.RoomBooking, 0, len(bookings))
+	for _, b := range bookings {
+		if b.Room == "" {
+			continue
+		}
+		if !anny.MatchesAnyPersonalization(b.PersonalizationName, names) {
+			continue // only our bookings
+		}
+		if !anny.IsApprovedStatus(b.Status) {
+			continue // only confirmed bookings — a canceled/pending one is not capacity
+		}
+		if annyRoom[preplancalc.NormRoomName(b.Room)] == nil {
+			continue
+		}
+		entries = append(entries, anny.RoomBooking{From: b.StartDate, Until: b.EndDate, Rooms: []string{b.Room}, Approved: true})
+	}
+	windows := anny.MergeRoomBookings(entries)
+
 	for _, start := range starts {
 		sb := &slotBooking{rooms: map[string]bool{}}
 		result[start] = sb
-		for _, b := range bookings {
-			if b.Room == "" {
+		for _, w := range windows {
+			// the (merged) booking must fully cover the slot block [start, start+block]
+			if !anny.Covers(w.From, w.Until, start, start.Add(block)) {
 				continue
 			}
-			if !anny.MatchesAnyPersonalization(b.PersonalizationName, names) {
-				continue // only our bookings
-			}
-			if !anny.IsApprovedStatus(b.Status) {
-				continue // only confirmed bookings — a canceled/pending one is not capacity
-			}
-			// the booking must fully cover the slot block [start, start+block]
-			if start.Before(b.StartDate) || start.Add(block).After(b.EndDate) {
-				continue
-			}
-			n := preplancalc.NormRoomName(b.Room)
+			n := preplancalc.NormRoomName(w.Rooms[0])
 			if sb.rooms[n] {
 				continue
 			}

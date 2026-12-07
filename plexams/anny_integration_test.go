@@ -115,6 +115,68 @@ func TestAnnyBookedBySlot(t *testing.T) {
 	}
 }
 
+// Two bookings of one room that touch are one window: a start time whose block straddles
+// the seam is booked. A gap between them, a canceled half or someone else's half is not.
+func TestAnnyBookedByTimeMergesAdjacentBookings(t *testing.T) {
+	p, ctx, slotStart := annyTestPlexams(t) // block 08:30..10:30
+
+	for _, name := range []string{"T3.014", "T3.015", "T3.016", "T3.017"} {
+		if _, err := p.dbClient.AddRoom(ctx, &model.Room{Name: name, Seats: 30, RequestWith: model.RoomRequestTypeAnny, Exahm: true}); err != nil {
+			t.Fatalf("AddRoom(%s): %v", name, err)
+		}
+	}
+	if err := p.dbClient.SetAnnyConfig(ctx, &model.AnnyConfig{PersonalizationNames: []string{"Braun"}}); err != nil {
+		t.Fatalf("SetAnnyConfig: %v", err)
+	}
+
+	n := 0
+	booking := func(room, who, status string, fromMin, untilMin int) *model.AnnyBooking {
+		n++
+		return &model.AnnyBooking{
+			Number: fmt.Sprintf("M%03d", n), Room: room, PersonalizationName: who, Status: status,
+			StartDate: slotStart.Add(time.Duration(fromMin) * time.Minute),
+			EndDate:   slotStart.Add(time.Duration(untilMin) * time.Minute),
+		}
+	}
+	if err := p.dbClient.SaveAnnyBookings(ctx, []*model.AnnyBooking{
+		// T3.014: 08:00-09:30 and 09:30-11:00, written with a stray space like Anny does
+		booking("T3.014", "Braun", "accepted", -30, 60),
+		booking(" T3.014", "Braun", "accepted", 60, 150),
+		// T3.015: 08:00-09:30 and 09:45-11:00 -- a gap of 15 minutes
+		booking("T3.015", "Braun", "accepted", -30, 60),
+		booking("T3.015", "Braun", "accepted", 75, 150),
+		// T3.016: the second half is canceled
+		booking("T3.016", "Braun", "accepted", -30, 60),
+		booking("T3.016", "Braun", "canceled", 60, 150),
+		// T3.017: the second half belongs to someone else
+		booking("T3.017", "Braun", "accepted", -30, 60),
+		booking("T3.017", "Meier", "accepted", 60, 150),
+	}); err != nil {
+		t.Fatalf("SaveAnnyBookings: %v", err)
+	}
+
+	got, err := p.annyBookedByTime(ctx, []time.Time{slotStart})
+	if err != nil {
+		t.Fatalf("annyBookedByTime: %v", err)
+	}
+	sb := got[slotStart]
+	if sb == nil {
+		t.Fatal("no slotBooking for the 08:30 slot")
+		return
+	}
+	if !sb.rooms["T3.014"] {
+		t.Error("T3.014 is booked without a gap from 08:00 to 11:00 and must count for 08:30")
+	}
+	for _, room := range []string{"T3.015", "T3.016", "T3.017"} {
+		if sb.rooms[room] {
+			t.Errorf("%s is not ours for the whole block and must not count", room)
+		}
+	}
+	if sb.exahmSeats != 30 || sb.seats != 30 || len(sb.roomList) != 1 {
+		t.Errorf("exahmSeats = %d, seats = %d, rooms = %d, want 30, 30 and 1 (T3.014 once)", sb.exahmSeats, sb.seats, len(sb.roomList))
+	}
+}
+
 func TestAnnyBookedBySlotEmptyKeys(t *testing.T) {
 	p, ctx, _ := annyTestPlexams(t)
 	got, err := p.annyBookedByTime(ctx, nil)

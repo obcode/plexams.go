@@ -104,7 +104,10 @@ its whole window is the booking-window gate's job (`exahmWindowSeats`, full buff
 the solver's.
 - An extended VORLAUF reaching back into the previous start time is still not a solver
   constraint in `examplan` -- only the over-time hint in `roomsPhase.warnings`.
-- Seen on the way, not changed: `annyBookedByTime` wants ONE booking to cover a start time's
-  block, `bookedExahmIntervals` merges adjacent bookings of a room. A room booked
-  08:00–10:30 and 10:30–15:00 therefore has no seats at 10:00 for the slot capacity, although
-  the gate would accept it.
+- `annyBookedByTime` (seats per start time) now merges adjacent/overlapping bookings of a
+  room like `bookedExahmIntervals` (the gate) always did; before, ONE booking had to cover
+  the block, so a start time straddling the seam of two of our bookings counted as unbooked
+  while the gate accepted it. No start time changed on the real plan: the case that made me
+  report this was a neighbouring booking of SOMEBODY ELSE whose name merely contains one of
+  ours. When looking at bookings by hand, match the configured personalization names
+  exactly (`anny_config.personalization_names`), never by substring.

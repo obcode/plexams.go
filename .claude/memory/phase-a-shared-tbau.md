@@ -90,3 +90,21 @@ knowing:
   `ExamScheduleReport` or the `ExamRoomsPhase*` types; an added field needs no bump.
 - It is a snapshot, not the plan: exams moved by hand afterwards do not show up. The GUI
   says so next to it. The schedule run (phase B) and the room run still keep nothing.
+
+**Extended Nachlauf vs. the next start time (2026-12-07).** An EXaHM exam with a Nachlauf
+above the shared 30 min "overruns" into the next start time of the day (`Problem.overrun`).
+`State.feasible` demanded free booked EXaHM seats there unconditionally -- so such an exam
+could only be placed where the NEXT start time was booked too, and nowhere when the booking
+ends with its own Nachlauf (the normal case: one booking per exam block). The only exam with
+a 60/60 override stayed unplaced in every run ("N mögliche Termine, aber keiner frei"),
+while the same exam locked to one of those times went through: `capacityC` never looked at
+the overrun, so fixed and movable were judged by two different rules. Now a later slot only
+limits the exam while an EXaHM exam sits there. Whether the exam's own rooms are booked for
+its whole window is the booking-window gate's job (`exahmWindowSeats`, full buffers), not
+the solver's.
+- An extended VORLAUF reaching back into the previous start time is still not a solver
+  constraint in `examplan` -- only the over-time hint in `roomsPhase.warnings`.
+- Seen on the way, not changed: `annyBookedByTime` wants ONE booking to cover a start time's
+  block, `bookedExahmIntervals` merges adjacent bookings of a room. A room booked
+  08:00–10:30 and 10:30–15:00 therefore has no seats at 10:00 for the slot capacity, although
+  the gate would accept it.

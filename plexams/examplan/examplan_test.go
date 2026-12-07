@@ -247,6 +247,60 @@ func TestOverrunConsumesNeighborExahmCapacity(t *testing.T) {
 	}
 }
 
+// An extended Nachlauf reaches into the next start time. Where nothing is booked for that
+// start time and no exam sits there, this is no competition for seats: the exam must stay
+// placeable (the booking-window gate decides whether its own rooms are booked long enough).
+func TestOverrunIntoUnbookedSlotStaysFeasible(t *testing.T) {
+	slots := oneDaySlots(3)
+	slots[0].ExahmSeats = 30 // only the first start time is booked
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 13, Exahm: true}, // extended Nachlauf: overruns idx0 -> idx1
+		{ID: 2, Ancodes: []int{2}, Seats: 10, Exahm: true},
+	}
+	p := NewProblem(slots, units, nil, nil, DefaultWeights())
+	p.SetOverrunTargets(map[[2]int][]int{{0, 0}: {1}})
+
+	st := newState(p)
+	if !st.feasible(0, 0) {
+		t.Fatal("an exam with an extended Nachlauf must fit a booked slot although the next start time is not booked")
+	}
+	st.setPhysical(0, 0)
+	if st.feasible(1, 1) {
+		t.Error("the unbooked slot must stay closed for other EXaHM exams")
+	}
+	if !st.feasible(1, 0) {
+		t.Error("the booked slot must still take a second exam that fits")
+	}
+
+	st, _ = Solve(p, fastOpts(), false)
+	if st.SlotOf[0] != 0 || st.SlotOf[1] != 0 {
+		t.Errorf("both exams belong into the only booked slot, got %d and %d", st.SlotOf[0], st.SlotOf[1])
+	}
+	if vs := p.Registry().HardViolations(st); len(vs) != 0 {
+		t.Errorf("unexpected hard violations: %+v", vs)
+	}
+}
+
+// The other direction of the same rule: once an exam sits in the later slot, an exam
+// overrunning into it competes for that slot's booked seats.
+func TestOverrunBlockedByExamInTargetSlot(t *testing.T) {
+	slots := oneDaySlots(3)
+	slots[0].ExahmSeats = 30
+	slots[1].ExahmSeats = 20
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 13, Exahm: true}, // overruns idx0 -> idx1
+		{ID: 2, Ancodes: []int{2}, Seats: 10, Exahm: true},
+	}
+	p := NewProblem(slots, units, nil, nil, DefaultWeights())
+	p.SetOverrunTargets(map[[2]int][]int{{0, 0}: {1}})
+
+	st := newState(p)
+	st.setPhysical(1, 1) // 10 of the 20 seats of idx1 are taken
+	if st.feasible(0, 0) {
+		t.Error("13 overrunning seats do not fit next to 10 taken ones of 20")
+	}
+}
+
 func TestSolveKeepsFixedAndAttracts(t *testing.T) {
 	// two parallel sections that should sit together; one is fixed to idx0.
 	units := []Unit{

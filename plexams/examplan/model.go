@@ -385,8 +385,15 @@ func (st *State) feasible(u, s int) bool {
 		if st.slotExahm[s]+st.slotExahmOverrun[s]+seats > p.Slots[s].ExahmSeats {
 			return false
 		}
+		// A later slot only limits u while an EXaHM exam sits there: its booked seats are
+		// what those exams and u compete for. With nobody there, there is nothing to compete
+		// for -- that u's own rooms are booked for its whole window (Nachlauf included) is
+		// decided by the booking-window gate when the problem is built, not here. Without
+		// this distinction an exam with an extended Nachlauf could only be placed where the
+		// NEXT start time is booked as well, and nowhere if the booking ends with its own
+		// Nachlauf -- while the same exam, locked to that time, was accepted.
 		for _, t := range p.overrunTargets(u, s) {
-			if st.slotExahm[t]+st.slotExahmOverrun[t]+seats > p.Slots[t].ExahmSeats {
+			if st.slotExahm[t] > 0 && st.slotExahm[t]+st.slotExahmOverrun[t]+seats > p.Slots[t].ExahmSeats {
 				return false
 			}
 		}

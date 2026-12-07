@@ -389,8 +389,10 @@ type Problem struct {
 	// overrun[u][s] lists the slot indices an EXaHM unit u, placed at slot s, keeps its
 	// (T-building) rooms occupied into — i.e. later slots whose exam window it reaches with
 	// an extended Nachlauf. Those slots' booked EXaHM seats are then also consumed by u, so
-	// the capacity check (feasible/canSwap) counts u against them too. Empty for every unit
-	// on the ordinary turnaround, so default plans are unaffected. Set via SetOverrunTargets.
+	// the capacity check (feasible/canSwap) counts u against them too -- as long as an EXaHM
+	// exam sits there; an empty later slot, booked or not, does not limit u. Empty for every
+	// unit on the ordinary turnaround, so default plans are unaffected. Set via
+	// SetOverrunTargets.
 	overrun      []map[int][]int
 	unitStudents [][]int        // unit -> student indices that have a pair with it
 	unitAttract  [][]attractRef // unit -> its attract partners

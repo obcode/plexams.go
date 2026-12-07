@@ -233,6 +233,9 @@ func (p *Plexams) SetGenerationConfig(ctx context.Context, cfg *model.Generation
 	} else if *cfg.TbauBorrowSeats < 0 || *cfg.TbauBorrowSeats > maxTbauBorrowSeats {
 		return nil, apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Der kleine Überlauf, der im T-Bau bleiben darf, muss zwischen 0 und %d Plätzen liegen.", maxTbauBorrowSeats))
 	}
+	// Never store what cannot be read back: an empty heat mode is not a valid enum value,
+	// and decoding the stored json would fail on it from then on.
+	fillRoomWeightDefaults(cfg)
 	if err := p.dbClient.SetGenerationConfig(ctx, cfg); err != nil {
 		return nil, err
 	}

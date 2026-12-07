@@ -65,3 +65,4 @@
 - [dry-run bundle size](dry-run-bundle-size.md) — Probeversand bundles max 20 .eml / 5 MiB; one bundle of 121 was silently dropped after SMTP accepted it (2026-12-03)
 - [ZPA students auto-fetch](zpa-students-auto-fetch.md) — generating assembled exams fetches missing ZPA student records (e-mail) itself since 2026-12-03; manual import = full refresh
 - [ignoreJointSlots](ignore-joint-slots.md) — per-exam constraint that lifts the joint-program reservation in the schedule generator, conflicts still count; `restrictToJointSlots`; pre-plan not covered (2026-12-07)
+- [generation config save](generation-config-save.md) — setGenerationConfig dropped the room-planning fields and, since PostgreSQL, left a config that could not be read again; fixed 2026-12-07 (completeness test, repair migration 00019); checklist for a new setting

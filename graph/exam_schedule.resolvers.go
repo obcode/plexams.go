@@ -48,6 +48,11 @@ func (r *queryResolver) ExamRoomsPhaseState(ctx context.Context) (*model.ExamRoo
 	return r.plexams.ExamRoomsPhaseState(ctx)
 }
 
+// LastExamRoomsPhaseRun is the resolver for the lastExamRoomsPhaseRun field.
+func (r *queryResolver) LastExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, error) {
+	return r.plexams.LastExamRoomsPhaseRun(ctx)
+}
+
 // GenerateExamSchedule is the resolver for the generateExamSchedule field. It runs the
 // automatic exam-schedule generation and streams its terminal-style output line by
 // line. The operation runs on a background context so a started (non-dry-run) run
@@ -100,6 +105,13 @@ func (r *subscriptionResolver) GenerateExamRoomsPhase(ctx context.Context, dryRu
 		iterVal = *iterations
 	}
 	reporter := newStreamReporter(ctx, ch)
+	startedBy := ""
+	if user := UserFromContext(ctx); user != nil {
+		startedBy = user.Name
+		if startedBy == "" {
+			startedBy = user.Email
+		}
+	}
 
 	go func() {
 		defer close(ch)
@@ -109,7 +121,13 @@ func (r *subscriptionResolver) GenerateExamRoomsPhase(ctx context.Context, dryRu
 			reporter.emitError(err)
 		}
 		if result != nil {
-			reporter.send(&model.LogLine{Level: model.LogLevelResult, Text: "report", ExamReport: examScheduleReport(result)})
+			report := examScheduleReport(result)
+			// Kept before it is sent, so a page that reloads on the RESULT line
+			// already finds it. A report that cannot be kept is still shown.
+			if err := r.plexams.RememberExamRoomsPhaseRun(context.Background(), report, startedBy); err != nil {
+				reporter.Warnf("Hinweis: Das Ergebnis ließ sich nicht aufbewahren. Es steht unten, ist aber nach dem Schließen der Seite nicht mehr abrufbar.")
+			}
+			reporter.send(&model.LogLine{Level: model.LogLevelResult, Text: "report", ExamReport: report})
 		}
 		reporter.emit(model.LogLevelDone, "done")
 	}()

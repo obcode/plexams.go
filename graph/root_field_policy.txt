@@ -194,6 +194,7 @@ Query.jiraOpenIssuesByType VIEWER
 Query.jiraTransitions VIEWER
 Query.jointExams VIEWER
 Query.jointZpaCandidates VIEWER
+Query.lastExamRoomsPhaseRun VIEWER
 Query.loginAliases ADMIN
 Query.me VIEWER
 Query.mutationLog VIEWER

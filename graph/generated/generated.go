@@ -419,6 +419,12 @@ type ComplexityRoot struct {
 		Seats func(childComplexity int) int
 	}
 
+	ExamRoomsPhaseRun struct {
+		FinishedAt func(childComplexity int) int
+		Report     func(childComplexity int) int
+		StartedBy  func(childComplexity int) int
+	}
+
 	ExamRoomsPhaseSeats struct {
 		Ancode func(childComplexity int) int
 		Seats  func(childComplexity int) int
@@ -1526,6 +1532,7 @@ type ComplexityRoot struct {
 		JiraTransitions               func(childComplexity int, key string) int
 		JointExams                    func(childComplexity int) int
 		JointZpaCandidates            func(childComplexity int, program string, primussAncode int) int
+		LastExamRoomsPhaseRun         func(childComplexity int) int
 		LoginAliases                  func(childComplexity int) int
 		Me                            func(childComplexity int) int
 		MutationLog                   func(childComplexity int, typeArg *string, name *string, ancode *int, args []*model.ArgFilterInput, user *string, since *time.Time, until *time.Time, limit *int) int
@@ -2411,6 +2418,7 @@ type QueryResolver interface {
 	ExamDurationOverrides(ctx context.Context) ([]*model.ExamDurationOverride, error)
 	ExamScheduleConstraints(ctx context.Context) ([]*model.OptimizerConstraint, error)
 	ExamRoomsPhaseState(ctx context.Context) (*model.ExamRoomsPhaseState, error)
+	LastExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, error)
 	GenerationConfig(ctx context.Context) (*model.GenerationConfig, error)
 	Inquiries(ctx context.Context) ([]*model.Inquiry, error)
 	InquiryInboxSummary(ctx context.Context) ([]*model.InquiryInboxEntry, error)
@@ -4070,6 +4078,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseRoomSeats.Seats(childComplexity), true
+
+	case "ExamRoomsPhaseRun.finishedAt":
+		if e.ComplexityRoot.ExamRoomsPhaseRun.FinishedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseRun.FinishedAt(childComplexity), true
+	case "ExamRoomsPhaseRun.report":
+		if e.ComplexityRoot.ExamRoomsPhaseRun.Report == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseRun.Report(childComplexity), true
+	case "ExamRoomsPhaseRun.startedBy":
+		if e.ComplexityRoot.ExamRoomsPhaseRun.StartedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseRun.StartedBy(childComplexity), true
 
 	case "ExamRoomsPhaseSeats.ancode":
 		if e.ComplexityRoot.ExamRoomsPhaseSeats.Ancode == nil {
@@ -9685,6 +9712,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.JointZpaCandidates(childComplexity, args["program"].(string), args["primussAncode"].(int)), true
+	case "Query.lastExamRoomsPhaseRun":
+		if e.ComplexityRoot.Query.LastExamRoomsPhaseRun == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.LastExamRoomsPhaseRun(childComplexity), true
 	case "Query.loginAliases":
 		if e.ComplexityRoot.Query.LoginAliases == nil {
 			break
@@ -14304,6 +14337,23 @@ extend type Query {
   next to the fix/unfix buttons.
   """
   examRoomsPhaseState: ExamRoomsPhaseState!
+  """
+  The last EXaHM/SEB phase run of the semester (dry or written), so its outcome can still
+  be read after the page that started it was closed. Null before the first run. It is
+  what that run reported, not the current plan: exams moved by hand afterwards do not
+  show up in it. The next run replaces it.
+  """
+  lastExamRoomsPhaseRun: ExamRoomsPhaseRun
+}
+
+"The kept report of an EXaHM/SEB phase run."
+type ExamRoomsPhaseRun {
+  "when the run finished."
+  finishedAt: Time!
+  "display name of whoever started the run; empty when unknown."
+  startedBy: String!
+  "the report as the run sent it, except for conflicts and resolvedConflicts: they are not kept and are always empty here."
+  report: ExamScheduleReport!
 }
 
 "State of the EXaHM/SEB room phase (phase A) relative to phase B."
@@ -18210,6 +18260,18 @@ func (ec *executionContext) childFields_ExamRoomsPhaseRoomSeats(ctx context.Cont
 		return ec.fieldContext_ExamRoomsPhaseRoomSeats_seats(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ExamRoomsPhaseRoomSeats", field.Name)
+}
+
+func (ec *executionContext) childFields_ExamRoomsPhaseRun(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "finishedAt":
+		return ec.fieldContext_ExamRoomsPhaseRun_finishedAt(ctx, field)
+	case "startedBy":
+		return ec.fieldContext_ExamRoomsPhaseRun_startedBy(ctx, field)
+	case "report":
+		return ec.fieldContext_ExamRoomsPhaseRun_report(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamRoomsPhaseRun", field.Name)
 }
 
 func (ec *executionContext) childFields_ExamRoomsPhaseSeats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -30957,6 +31019,84 @@ func (ec *executionContext) _ExamRoomsPhaseRoomSeats_seats(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_ExamRoomsPhaseRoomSeats_seats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseRoomSeats", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseRun_finishedAt(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseRun_finishedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FinishedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseRun_finishedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseRun", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseRun_startedBy(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseRun_startedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StartedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseRun_startedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseRun", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseRun_report(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseRun_report(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Report, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamScheduleReport) graphql.Marshaler {
+			return ec.marshalNExamScheduleReport2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleReport(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseRun_report(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExamRoomsPhaseRun",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamScheduleReport(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _ExamRoomsPhaseSeats_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseSeats) (ret graphql.Marshaler) {
@@ -53021,6 +53161,38 @@ func (ec *executionContext) fieldContext_Query_examRoomsPhaseState(_ context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_lastExamRoomsPhaseRun(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_lastExamRoomsPhaseRun(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().LastExamRoomsPhaseRun(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamRoomsPhaseRun) graphql.Marshaler {
+			return ec.marshalOExamRoomsPhaseRun2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamRoomsPhaseRun(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_lastExamRoomsPhaseRun(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamRoomsPhaseRun(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_generationConfig(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -73115,6 +73287,49 @@ func (ec *executionContext) _ExamRoomsPhaseRoomSeats(ctx context.Context, sel as
 	return out
 }
 
+var examRoomsPhaseRunImplementors = []string{"ExamRoomsPhaseRun"}
+
+func (ec *executionContext) _ExamRoomsPhaseRun(ctx context.Context, sel ast.SelectionSet, obj *model.ExamRoomsPhaseRun) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examRoomsPhaseRunImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamRoomsPhaseRun")
+		case "finishedAt":
+			out.Values[i] = ec._ExamRoomsPhaseRun_finishedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "startedBy":
+			out.Values[i] = ec._ExamRoomsPhaseRun_startedBy(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "report":
+			out.Values[i] = ec._ExamRoomsPhaseRun_report(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var examRoomsPhaseSeatsImplementors = []string{"ExamRoomsPhaseSeats"}
 
 func (ec *executionContext) _ExamRoomsPhaseSeats(ctx context.Context, sel ast.SelectionSet, obj *model.ExamRoomsPhaseSeats) graphql.Marshaler {
@@ -80174,6 +80389,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_examRoomsPhaseState(ctx, field)
 				})
+		case "lastExamRoomsPhaseRun":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_lastExamRoomsPhaseRun(ctx, field)
+				})
 		case "generationConfig":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -85780,6 +86001,14 @@ func (ec *executionContext) marshalNExamScheduleDiagnostics2ᚖgithubᚗcomᚋob
 	return ec._ExamScheduleDiagnostics(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNExamScheduleReport2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleReport(ctx context.Context, sel ast.SelectionSet, v *model.ExamScheduleReport) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExamScheduleReport!")
+		return graphql.Null
+	}
+	return ec._ExamScheduleReport(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNExamSpreadStatistics2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamSpreadStatistics(ctx context.Context, sel ast.SelectionSet, v *model.ExamSpreadStatistics) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "ExamSpreadStatistics!")
@@ -89232,6 +89461,13 @@ func (ec *executionContext) marshalOExamRoomsPhaseDetail2ᚖgithubᚗcomᚋobcod
 		return graphql.Null
 	}
 	return ec._ExamRoomsPhaseDetail(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOExamRoomsPhaseRun2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamRoomsPhaseRun(ctx context.Context, sel ast.SelectionSet, v *model.ExamRoomsPhaseRun) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExamRoomsPhaseRun(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOExamScheduleReport2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleReport(ctx context.Context, sel ast.SelectionSet, v *model.ExamScheduleReport) graphql.Marshaler {

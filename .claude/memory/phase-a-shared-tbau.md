@@ -74,3 +74,19 @@ proposal was not exercised end to end.
   read like a problem.
 - `ExamRoomsPhaseExam.roomsFrom/roomsUntil` and `UnplacedExamReason.module/mainExamer` exist
   because the GUI could only name exams that were placed.
+
+**Kept report (2026-12-07).** The report of the last EXaHM/SEB phase run, dry or written, is
+stored (`exam_rooms_phase_run`, migration 00017, one row per semester, jsonb) and served by
+`lastExamRoomsPhaseRun { finishedAt startedBy report }`; until then it lived only in the
+browser tab that started the run. The resolver stores it right before it sends the RESULT
+line, so a run that outlives its tab leaves its result behind too. Three decisions worth
+knowing:
+- `SaveExamRoomsPhaseRun` drops `conflicts`/`resolvedConflicts` itself, whatever the caller
+  passes: they name students, and a snapshot would keep a name after its registration is
+  gone. The phase page never asked for them.
+- A snapshot of another `format_version` reads as "none" (warn log), not as an error — the
+  exception to [[pg-db-layer-conventions]], because nothing is computed from it and an error
+  would fail the whole page load. Bump the version on a rename/removal in
+  `ExamScheduleReport` or the `ExamRoomsPhase*` types; an added field needs no bump.
+- It is a snapshot, not the plan: exams moved by hand afterwards do not show up. The GUI
+  says so next to it. The schedule run (phase B) and the room run still keep nothing.

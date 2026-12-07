@@ -29,6 +29,15 @@ var jsonbTypes = []struct {
 	// The examiner portal (migration 00013).
 	{"inquiry_submission_revision", PreplanPayload{}},
 	{"inquiry_activity", ActivityChange{}},
+	// The kept report of the last EXaHM/SEB phase run (migration 00017).
+	{"exam_rooms_phase_run", model.ExamScheduleReport{}},
+	{"exam_rooms_phase_run", model.ExamScheduleDiagnostics{}},
+	{"exam_rooms_phase_run", model.ConstraintCost{}},
+	{"exam_rooms_phase_run", model.UnplacedExamReason{}},
+	{"exam_rooms_phase_run", model.ExamRoomsPhaseDetail{}},
+	{"exam_rooms_phase_run", model.ExamRoomsPhaseSlot{}},
+	{"exam_rooms_phase_run", model.ExamRoomsPhaseRoom{}},
+	{"exam_rooms_phase_run", model.ExamRoomsPhaseExam{}},
 }
 
 // knownJSONBOmissions lists fields that are deliberately not persisted, with the

@@ -393,3 +393,20 @@ func (p *Plexams) roomsPhaseOverTimeWarnings(prob *examplan.Problem, st *exampla
 	}
 	return out
 }
+
+// RememberExamRoomsPhaseRun keeps the report of an EXaHM/SEB phase run that just
+// finished, dry or written, so the page can show it again after it was closed. It
+// replaces the report of the run before it.
+func (p *Plexams) RememberExamRoomsPhaseRun(ctx context.Context, report *model.ExamScheduleReport, startedBy string) error {
+	return p.dbClient.SaveExamRoomsPhaseRun(ctx, &model.ExamRoomsPhaseRun{
+		FinishedAt: time.Now(),
+		StartedBy:  startedBy,
+		Report:     report,
+	})
+}
+
+// LastExamRoomsPhaseRun returns the kept report of the last EXaHM/SEB phase run, or
+// nil when there was none in this semester.
+func (p *Plexams) LastExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, error) {
+	return p.dbClient.ExamRoomsPhaseRun(ctx)
+}

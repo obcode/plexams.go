@@ -197,6 +197,14 @@ type ExamRoomConstraint struct {
 	Comments         *string
 }
 
+type ExamRoomsPhaseRun struct {
+	SemesterID    string
+	FinishedAt    time.Time
+	StartedBy     string
+	Report        []byte
+	FormatVersion int
+}
+
 type ExamSameSlot struct {
 	SemesterID  string
 	Ancode      int

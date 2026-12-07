@@ -504,6 +504,16 @@ type ExamRoomsPhaseRoomSeats struct {
 	Seats int    `json:"seats"`
 }
 
+// The kept report of an EXaHM/SEB phase run.
+type ExamRoomsPhaseRun struct {
+	// when the run finished.
+	FinishedAt time.Time `json:"finishedAt"`
+	// display name of whoever started the run; empty when unknown.
+	StartedBy string `json:"startedBy"`
+	// the report as the run sent it, except for conflicts and resolvedConflicts: they are not kept and are always empty here.
+	Report *ExamScheduleReport `json:"report"`
+}
+
 type ExamRoomsPhaseSeats struct {
 	Ancode int `json:"ancode"`
 	Seats  int `json:"seats"`

@@ -194,6 +194,7 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 		return nil, err
 	}
 	prob := roomplan.NewProblem(slots, rooms, exams, seats, roomPlanWeights(genCfg))
+	prob.ExtraSeats = reserveSeatsForPins(seats, exams, rooms, allRooms)
 	prob.Summer = p.resolveRoomHeat(genCfg)
 	prob.TimelagMin = p.generationTimelagMin(ctx)
 	return prob, nil
@@ -287,6 +288,30 @@ func bufferExtras(c *model.Constraints, exahmOrSeb bool) (preExtra, postExtra in
 		postExtra = e
 	}
 	return preExtra, postExtra
+}
+
+// reserveSeatsForPins lets pre-planned seats reach into the reserve of a T-building room.
+// Such a room counts only its usable seats (rooms[i].Seats, after the reduction), so a
+// room proposal of the EXaHM/SEB phase that seats a small SEB rest in the reserve -- or a
+// planner who pinned one seat more by hand -- would otherwise be a capacity violation
+// that blocks the whole room plan. The result raises the capacity of exactly those
+// (room, slot) cells to what is pinned there, never beyond the physical seats; seats the
+// solver places itself still stop at the usable ones.
+func reserveSeatsForPins(seats []roomplan.Seat, exams []roomplan.Exam, rooms []roomplan.Room, allRooms []*model.Room) map[[2]int]int {
+	pinned := make(map[[2]int]int)
+	for i := range seats {
+		if seats[i].Fixed {
+			pinned[[2]int{seats[i].FixedRoom, exams[seats[i].Exam].Slot}]++
+		}
+	}
+	extra := make(map[[2]int]int)
+	for cell, n := range pinned {
+		usable, physical := rooms[cell[0]].Seats, allRooms[cell[0]].Seats
+		if n > usable && physical > usable {
+			extra[cell] = min(n, physical) - usable
+		}
+	}
+	return extra
 }
 
 // applyPrePlannedRooms pins seats onto manually pre-planned rooms. A room with a specific

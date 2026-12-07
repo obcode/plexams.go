@@ -246,6 +246,39 @@ func TestPrePlannedFixed(t *testing.T) {
 	}
 }
 
+// TestExtraSeatsForPinnedReserve: pinned seats may reach into a room's reserve where the
+// caller raised that cell's capacity; without it the same pins are a capacity violation,
+// and seats the solver places itself never get the extra seat.
+func TestExtraSeatsForPinnedReserve(t *testing.T) {
+	build := func(extra map[[2]int]int) (*Problem, *State) {
+		rooms := []Room{{Name: "T3.016", Seats: 2}, {Name: "R1.001", Seats: 5, OwnRoom: true}}
+		slots := []Slot{{Start: at(6, 9)}}
+		exams := []Exam{{Ancode: 1, Slot: 0, NormalCount: 4, AllowedNormal: []int{0, 1}, AllowedAlone: []int{0, 1}}}
+		seats := []Seat{
+			{Exam: 0, Mtknr: "X0", Kind: Normal, Fixed: true, FixedRoom: 0},
+			{Exam: 0, Mtknr: "X1", Kind: Normal, Fixed: true, FixedRoom: 0},
+			{Exam: 0, Mtknr: "X2", Kind: Normal, Fixed: true, FixedRoom: 0}, // third seat in a 2-seat room
+			{Exam: 0, Mtknr: "X3", Kind: Normal},
+		}
+		p := NewProblem(slots, rooms, exams, seats, DefaultWeights())
+		p.ExtraSeats = extra
+		opts := optimize.DefaultOptions()
+		opts.Iterations = 5000
+		st, _ := Solve(p, opts, false)
+		return p, st
+	}
+	if _, st := build(nil); len((capacityC{}).Check(st)) == 0 {
+		t.Fatal("setup: three pinned seats in a 2-seat room must be a capacity violation")
+	}
+	p, st := build(map[[2]int]int{{0, 0}: 1})
+	if vs := p.Registry().HardViolations(st); len(vs) > 0 {
+		t.Fatalf("hard violations although the cell was raised to 3 seats: %+v", vs)
+	}
+	if st.roomOf[3] != 1 {
+		t.Fatalf("the free seat must go to the other room, got room %d", st.roomOf[3])
+	}
+}
+
 // TestRoomTurnaround: two exams in the same single room in slots too close together (a long
 // exam overrunning into the next slot) cannot both use it; a wide enough gap is fine.
 func TestRoomTurnaround(t *testing.T) {

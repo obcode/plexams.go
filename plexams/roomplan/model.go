@@ -157,7 +157,7 @@ func (st *State) feasible(i, r int) bool {
 		if st.cellAlone[r][s] > 0 { // a room held alone by an NTA takes no one else
 			return false
 		}
-		if st.cellUsed[r][s]+1 > p.Rooms[r].Seats {
+		if st.cellUsed[r][s]+1 > p.capacity(r, s) {
 			return false
 		}
 	}
@@ -338,7 +338,7 @@ func (st *State) bufferPenaltyOf(e int) float64 {
 			continue
 		}
 		placedNormal += st.examRoom[e][r]
-		if f := p.Rooms[r].Seats - st.cellUsed[r][s]; f > 0 {
+		if f := p.capacity(r, s) - st.cellUsed[r][s]; f > 0 {
 			free += f
 		}
 	}

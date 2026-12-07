@@ -147,6 +147,12 @@ type Problem struct {
 	// (-1 = none), for the churn soft term and the warm start. nil disables churn.
 	PrevRoom []int
 
+	// ExtraSeats optionally raises the capacity of single (room, slot) cells above
+	// Room.Seats, keyed by {room index, slot index}. The caller uses it where pre-planned
+	// seats reach into the reserve of a T-building room: Room.Seats is the usable part
+	// there, and the seats beyond it exist physically.
+	ExtraSeats map[[2]int]int
+
 	// derived
 	movable      []int     // seat indices that may move (not Fixed)
 	seatsOfExam  [][]int   // exam -> its seat indices
@@ -157,6 +163,11 @@ type Problem struct {
 	posInDay     []int     // per slot: chronological position within its day
 	nextInDay    []int     // per slot: the next slot on the same day (-1 = none)
 	prevInDay    []int     // per slot: the previous slot on the same day (-1 = none)
+}
+
+// capacity is the number of seats of room r at slot s.
+func (p *Problem) capacity(r, s int) int {
+	return p.Rooms[r].Seats + p.ExtraSeats[[2]int{r, s}]
 }
 
 // timelag returns the ordinary room turnaround in minutes (default 15).

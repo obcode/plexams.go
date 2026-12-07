@@ -145,7 +145,7 @@ func (capacityC) Check(st *State) []optimize.Violation {
 	var vs []optimize.Violation
 	for r := range st.P.Rooms {
 		for s := range st.P.Slots {
-			if st.cellUsed[r][s] > st.P.Rooms[r].Seats {
+			if st.cellUsed[r][s] > st.P.capacity(r, s) {
 				vs = append(vs, optimize.Violation{Constraint: "capacity",
 					Message: fmt.Sprintf("Raum %s ist am %s überbelegt: mehr Studierende als Plätze", st.P.Rooms[r].Name, labelDE(st.P.Slots[s].Start))})
 			}

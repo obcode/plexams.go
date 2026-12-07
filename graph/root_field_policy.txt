@@ -151,6 +151,7 @@ Query.assembledExamsState VIEWER
 Query.awkwardSlots VIEWER
 Query.backupStatus VIEWER
 Query.blockedRooms VIEWER
+Query.buildingLoadPerSlot VIEWER
 Query.canShareSlotSuggestions VIEWER
 Query.conflictingAncodes VIEWER
 Query.connectedExam VIEWER

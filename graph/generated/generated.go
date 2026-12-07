@@ -172,6 +172,16 @@ type ComplexityRoot struct {
 		Starttime func(childComplexity int) int
 	}
 
+	BuildingLoad struct {
+		RbauSeats         func(childComplexity int) int
+		RbauStudents      func(childComplexity int) int
+		Source            func(childComplexity int) int
+		Starttime         func(childComplexity int) int
+		TbauSeats         func(childComplexity int) int
+		TbauSeatsPhysical func(childComplexity int) int
+		TbauStudents      func(childComplexity int) int
+	}
+
 	Conflict struct {
 		AnCode        func(childComplexity int) int
 		NumberOfStuds func(childComplexity int) int
@@ -1495,6 +1505,7 @@ type ComplexityRoot struct {
 		AwkwardSlots                  func(childComplexity int, ancode int) int
 		BackupStatus                  func(childComplexity int) int
 		BlockedRooms                  func(childComplexity int) int
+		BuildingLoadPerSlot           func(childComplexity int) int
 		CanShareSlotSuggestions       func(childComplexity int) int
 		ConflictingAncodes            func(childComplexity int, ancode int) int
 		ConnectedExam                 func(childComplexity int, ancode int) int
@@ -2404,6 +2415,7 @@ type QueryResolver interface {
 	Me(ctx context.Context) (*model.User, error)
 	Users(ctx context.Context) ([]*model.User, error)
 	BackupStatus(ctx context.Context) (*model.BackupStatus, error)
+	BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoad, error)
 	ConstraintForAncode(ctx context.Context, ancode int) (*model.Constraints, error)
 	ZpaExamsToPlanWithConstraints(ctx context.Context) ([]*model.ZPAExamWithConstraints, error)
 	EmailAttachments(ctx context.Context, kind string) ([]*model.EmailAttachmentInfo, error)
@@ -3148,6 +3160,49 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BlockedRoom.Starttime(childComplexity), true
+
+	case "BuildingLoad.rbauSeats":
+		if e.ComplexityRoot.BuildingLoad.RbauSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.RbauSeats(childComplexity), true
+	case "BuildingLoad.rbauStudents":
+		if e.ComplexityRoot.BuildingLoad.RbauStudents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.RbauStudents(childComplexity), true
+	case "BuildingLoad.source":
+		if e.ComplexityRoot.BuildingLoad.Source == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.Source(childComplexity), true
+	case "BuildingLoad.starttime":
+		if e.ComplexityRoot.BuildingLoad.Starttime == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.Starttime(childComplexity), true
+	case "BuildingLoad.tbauSeats":
+		if e.ComplexityRoot.BuildingLoad.TbauSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.TbauSeats(childComplexity), true
+	case "BuildingLoad.tbauSeatsPhysical":
+		if e.ComplexityRoot.BuildingLoad.TbauSeatsPhysical == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.TbauSeatsPhysical(childComplexity), true
+	case "BuildingLoad.tbauStudents":
+		if e.ComplexityRoot.BuildingLoad.TbauStudents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.TbauStudents(childComplexity), true
 
 	case "Conflict.ancode":
 		if e.ComplexityRoot.Conflict.AnCode == nil {
@@ -9427,6 +9482,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.BlockedRooms(childComplexity), true
+	case "Query.buildingLoadPerSlot":
+		if e.ComplexityRoot.Query.BuildingLoadPerSlot == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.BuildingLoadPerSlot(childComplexity), true
 	case "Query.canShareSlotSuggestions":
 		if e.ComplexityRoot.Query.CanShareSlotSuggestions == nil {
 			break
@@ -13752,6 +13813,38 @@ type BackupStatus {
   lastChangeAt: Time
 }
 `, BuiltIn: false},
+	{Name: "../building_load.graphqls", Input: `extend type Query {
+  "Per slot of the exam period: the students of our own exams in the R- and in the T-building, against the seats of the rooms allowed in that slot."
+  buildingLoadPerSlot: [BuildingLoad!]!
+}
+
+"""
+How the students of a slot were split between the buildings: ROOMS = from the room plan,
+PREPLAN = from pre-planned rooms (e.g. the EXaHM/SEB phase proposal), INFERRED = estimated
+(EXaHM/SEB exams in the T-building when it is booked, everything else in the R-building).
+A slot gets the least certain source of any of its exams.
+"""
+enum BuildingLoadSource {
+  ROOMS
+  PREPLAN
+  INFERRED
+}
+
+type BuildingLoad {
+  starttime: Time!
+  "students of our own exams (not online) that sit in the R-building."
+  rbauStudents: Int!
+  "seats of all rooms allowed in the slot that are not booked via Anny (incl. NTA rooms, labs and requested rooms) — an upper bound."
+  rbauSeats: Int!
+  "students of our own exams that sit in the T-building."
+  tbauStudents: Int!
+  "usable seats of the T-building rooms we booked for the slot (after the reserve tbauReductionPercent); 0 = nothing booked."
+  tbauSeats: Int!
+  "physical seats of the booked T-building rooms."
+  tbauSeatsPhysical: Int!
+  source: BuildingLoadSource!
+}
+`, BuiltIn: false},
 	{Name: "../constraints.graphqls", Input: `scalar Time
 
 extend type Query {
@@ -17870,6 +17963,26 @@ func (ec *executionContext) childFields_BlockedRoom(ctx context.Context, field g
 		return ec.fieldContext_BlockedRoom_reason(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type BlockedRoom", field.Name)
+}
+
+func (ec *executionContext) childFields_BuildingLoad(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "starttime":
+		return ec.fieldContext_BuildingLoad_starttime(ctx, field)
+	case "rbauStudents":
+		return ec.fieldContext_BuildingLoad_rbauStudents(ctx, field)
+	case "rbauSeats":
+		return ec.fieldContext_BuildingLoad_rbauSeats(ctx, field)
+	case "tbauStudents":
+		return ec.fieldContext_BuildingLoad_tbauStudents(ctx, field)
+	case "tbauSeats":
+		return ec.fieldContext_BuildingLoad_tbauSeats(ctx, field)
+	case "tbauSeatsPhysical":
+		return ec.fieldContext_BuildingLoad_tbauSeatsPhysical(ctx, field)
+	case "source":
+		return ec.fieldContext_BuildingLoad_source(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type BuildingLoad", field.Name)
 }
 
 func (ec *executionContext) childFields_Conflict(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -27473,6 +27586,167 @@ func (ec *executionContext) _BlockedRoom_reason(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_BlockedRoom_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BlockedRoom", field, false, false, "String")
+}
+
+func (ec *executionContext) _BuildingLoad_starttime(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_starttime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Starttime, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_starttime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Time")
+}
+
+func (ec *executionContext) _BuildingLoad_rbauStudents(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_rbauStudents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RbauStudents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_rbauStudents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_rbauSeats(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_rbauSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RbauSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_rbauSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_tbauStudents(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_tbauStudents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TbauStudents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_tbauStudents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_tbauSeats(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_tbauSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TbauSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_tbauSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_tbauSeatsPhysical(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_tbauSeatsPhysical(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TbauSeatsPhysical, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_tbauSeatsPhysical(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_source(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_source(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Source, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.BuildingLoadSource) graphql.Marshaler {
+			return ec.marshalNBuildingLoadSource2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoadSource(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "BuildingLoadSource")
 }
 
 func (ec *executionContext) _Conflict_ancode(ctx context.Context, field graphql.CollectedField, obj *model.Conflict) (ret graphql.Marshaler) {
@@ -52671,6 +52945,38 @@ func (ec *executionContext) fieldContext_Query_backupStatus(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_buildingLoadPerSlot(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_buildingLoadPerSlot(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().BuildingLoadPerSlot(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BuildingLoad) graphql.Marshaler {
+			return ec.marshalNBuildingLoad2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoadᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_buildingLoadPerSlot(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BuildingLoad(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_constraintForAncode(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71948,6 +72254,69 @@ func (ec *executionContext) _BlockedRoom(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var buildingLoadImplementors = []string{"BuildingLoad"}
+
+func (ec *executionContext) _BuildingLoad(ctx context.Context, sel ast.SelectionSet, obj *model.BuildingLoad) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, buildingLoadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BuildingLoad")
+		case "starttime":
+			out.Values[i] = ec._BuildingLoad_starttime(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rbauStudents":
+			out.Values[i] = ec._BuildingLoad_rbauStudents(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rbauSeats":
+			out.Values[i] = ec._BuildingLoad_rbauSeats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tbauStudents":
+			out.Values[i] = ec._BuildingLoad_tbauStudents(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tbauSeats":
+			out.Values[i] = ec._BuildingLoad_tbauSeats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tbauSeatsPhysical":
+			out.Values[i] = ec._BuildingLoad_tbauSeatsPhysical(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "source":
+			out.Values[i] = ec._BuildingLoad_source(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var conflictImplementors = []string{"Conflict"}
 
 func (ec *executionContext) _Conflict(ctx context.Context, sel ast.SelectionSet, obj *model.Conflict) graphql.Marshaler {
@@ -80606,6 +80975,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_backupStatus(ctx, field)
 				})
+		case "buildingLoadPerSlot":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_buildingLoadPerSlot(ctx, field)
+				})
 		case "constraintForAncode":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, false,
@@ -85680,6 +86055,40 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 		graphql.AddInvalidNullFromMarshaler(ctx, "Boolean!")
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNBuildingLoad2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoadᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.BuildingLoad) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNBuildingLoad2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoad(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNBuildingLoad2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoad(ctx context.Context, sel ast.SelectionSet, v *model.BuildingLoad) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "BuildingLoad!")
+		return graphql.Null
+	}
+	return ec._BuildingLoad(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNBuildingLoadSource2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoadSource(ctx context.Context, v any) (model.BuildingLoadSource, error) {
+	var res model.BuildingLoadSource
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNBuildingLoadSource2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐBuildingLoadSource(ctx context.Context, sel ast.SelectionSet, v model.BuildingLoadSource) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNConflict2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐConflictᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Conflict) graphql.Marshaler {

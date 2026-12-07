@@ -141,6 +141,21 @@ type BalanceReport struct {
 	MaxUnder        int  `json:"maxUnder"`
 }
 
+type BuildingLoad struct {
+	Starttime time.Time `json:"starttime"`
+	// students of our own exams (not online) that sit in the R-building.
+	RbauStudents int `json:"rbauStudents"`
+	// seats of all rooms allowed in the slot that are not booked via Anny (incl. NTA rooms, labs and requested rooms) — an upper bound.
+	RbauSeats int `json:"rbauSeats"`
+	// students of our own exams that sit in the T-building.
+	TbauStudents int `json:"tbauStudents"`
+	// usable seats of the T-building rooms we booked for the slot (after the reserve tbauReductionPercent); 0 = nothing booked.
+	TbauSeats int `json:"tbauSeats"`
+	// physical seats of the booked T-building rooms.
+	TbauSeatsPhysical int                `json:"tbauSeatsPhysical"`
+	Source            BuildingLoadSource `json:"source"`
+}
+
 type ConflictPerProgram struct {
 	Program   string      `json:"program"`
 	Conflicts []*Conflict `json:"conflicts"`
@@ -2260,6 +2275,67 @@ type ZPAStudentsFetch struct {
 	Unknown int `json:"unknown"`
 	// why the ZPA could not (fully) be asked; null when it worked. German, for the GUI.
 	Error *string `json:"error,omitempty"`
+}
+
+// How the students of a slot were split between the buildings: ROOMS = from the room plan,
+// PREPLAN = from pre-planned rooms (e.g. the EXaHM/SEB phase proposal), INFERRED = estimated
+// (EXaHM/SEB exams in the T-building when it is booked, everything else in the R-building).
+// A slot gets the least certain source of any of its exams.
+type BuildingLoadSource string
+
+const (
+	BuildingLoadSourceRooms    BuildingLoadSource = "ROOMS"
+	BuildingLoadSourcePreplan  BuildingLoadSource = "PREPLAN"
+	BuildingLoadSourceInferred BuildingLoadSource = "INFERRED"
+)
+
+var AllBuildingLoadSource = []BuildingLoadSource{
+	BuildingLoadSourceRooms,
+	BuildingLoadSourcePreplan,
+	BuildingLoadSourceInferred,
+}
+
+func (e BuildingLoadSource) IsValid() bool {
+	switch e {
+	case BuildingLoadSourceRooms, BuildingLoadSourcePreplan, BuildingLoadSourceInferred:
+		return true
+	}
+	return false
+}
+
+func (e BuildingLoadSource) String() string {
+	return string(e)
+}
+
+func (e *BuildingLoadSource) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = BuildingLoadSource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid BuildingLoadSource", str)
+	}
+	return nil
+}
+
+func (e BuildingLoadSource) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *BuildingLoadSource) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e BuildingLoadSource) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }
 
 // ConflictDecision is an explicit per-student override of the automatic handling:

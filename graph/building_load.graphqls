@@ -1,0 +1,31 @@
+extend type Query {
+  "Per slot of the exam period: the students of our own exams in the R- and in the T-building, against the seats of the rooms allowed in that slot."
+  buildingLoadPerSlot: [BuildingLoad!]!
+}
+
+"""
+How the students of a slot were split between the buildings: ROOMS = from the room plan,
+PREPLAN = from pre-planned rooms (e.g. the EXaHM/SEB phase proposal), INFERRED = estimated
+(EXaHM/SEB exams in the T-building when it is booked, everything else in the R-building).
+A slot gets the least certain source of any of its exams.
+"""
+enum BuildingLoadSource {
+  ROOMS
+  PREPLAN
+  INFERRED
+}
+
+type BuildingLoad {
+  starttime: Time!
+  "students of our own exams (not online) that sit in the R-building."
+  rbauStudents: Int!
+  "seats of all rooms allowed in the slot that are not booked via Anny (incl. NTA rooms, labs and requested rooms) — an upper bound."
+  rbauSeats: Int!
+  "students of our own exams that sit in the T-building."
+  tbauStudents: Int!
+  "usable seats of the T-building rooms we booked for the slot (after the reserve tbauReductionPercent); 0 = nothing booked."
+  tbauSeats: Int!
+  "physical seats of the booked T-building rooms."
+  tbauSeatsPhysical: Int!
+  source: BuildingLoadSource!
+}

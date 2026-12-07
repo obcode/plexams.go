@@ -38,6 +38,13 @@ extend type Mutation {
   has no time yet.
   """
   setExamLocked(ancode: Int!, locked: Boolean!): PlanEntry!
+  """
+  Place an exam at an absolute start time and lock it there in one step. Unlike
+  setExamTime it needs no assembled exam, only an exam that is to be planned -- so a
+  fixed time can be set while the exams are still being selected. A pre-planned exam
+  linked to the ancode follows (fixed, same time), as it does for setExamLocked.
+  """
+  fixExamTime(ancode: Int!, starttime: Time!): PlanEntry!
 }
 
 type Emails {

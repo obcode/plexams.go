@@ -942,6 +942,7 @@ type ComplexityRoot struct {
 		DisconnectPrimussAncode       func(childComplexity int, zpaAncode int, program string) int
 		Exahm                         func(childComplexity int, ancode int) int
 		FixExamRoomsPhase             func(childComplexity int) int
+		FixExamTime                   func(childComplexity int, ancode int, starttime time.Time) int
 		GenerateAssembledExams        func(childComplexity int) int
 		GeneratePreparation           func(childComplexity int) int
 		GeneratePreplanAssignment     func(childComplexity int, keepAssigned *bool) int
@@ -2315,6 +2316,7 @@ type MutationResolver interface {
 	RemoveNtaRoomAloneWaiver(ctx context.Context, mtknr string, ancode int) (bool, error)
 	SetExamTime(ctx context.Context, ancode int, starttime time.Time) (bool, error)
 	SetExamLocked(ctx context.Context, ancode int, locked bool) (*model.PlanEntry, error)
+	FixExamTime(ctx context.Context, ancode int, starttime time.Time) (*model.PlanEntry, error)
 	SetSemesterPlaner(ctx context.Context, name *string, email *string, testMail *string, cc *string, noreplyMail *string, noreplyName *string) (*model.Planer, error)
 	ResetSemesterPlaner(ctx context.Context) (*model.Planer, error)
 	SetDryRunTestMail(ctx context.Context, email string) (*model.DryRunTestMailStatus, error)
@@ -6571,6 +6573,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.FixExamRoomsPhase(childComplexity), true
+	case "Mutation.fixExamTime":
+		if e.ComplexityRoot.Mutation.FixExamTime == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_fixExamTime_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.FixExamTime(childComplexity, args["ancode"].(int), args["starttime"].(time.Time)), true
 	case "Mutation.generateAssembledExams":
 		if e.ComplexityRoot.Mutation.GenerateAssembledExams == nil {
 			break
@@ -15594,6 +15607,13 @@ extend type Mutation {
   has no time yet.
   """
   setExamLocked(ancode: Int!, locked: Boolean!): PlanEntry!
+  """
+  Place an exam at an absolute start time and lock it there in one step. Unlike
+  setExamTime it needs no assembled exam, only an exam that is to be planned -- so a
+  fixed time can be set while the exams are still being selected. A pre-planned exam
+  linked to the ancode follows (fixed, same time), as it does for setExamLocked.
+  """
+  fixExamTime(ancode: Int!, starttime: Time!): PlanEntry!
 }
 
 type Emails {
@@ -22033,6 +22053,28 @@ func (ec *executionContext) field_Mutation_exahm_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["ancode"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_fixExamTime_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "starttime",
+		func(ctx context.Context, v any) (time.Time, error) {
+			return ec.unmarshalNTime2timeᚐTime(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["starttime"] = arg1
 	return args, nil
 }
 
@@ -42487,6 +42529,50 @@ func (ec *executionContext) fieldContext_Mutation_setExamLocked(ctx context.Cont
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_setExamLocked_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_fixExamTime(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_fixExamTime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().FixExamTime(ctx, fc.Args["ancode"].(int), fc.Args["starttime"].(time.Time))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.PlanEntry) graphql.Marshaler {
+			return ec.marshalNPlanEntry2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐPlanEntry(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_fixExamTime(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PlanEntry(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_fixExamTime_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -77077,6 +77163,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "setExamLocked":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setExamLocked(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fixExamTime":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_fixExamTime(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

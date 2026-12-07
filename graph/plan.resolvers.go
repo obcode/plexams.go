@@ -22,6 +22,11 @@ func (r *mutationResolver) SetExamLocked(ctx context.Context, ancode int, locked
 	return r.plexams.SetExamLocked(ctx, ancode, locked)
 }
 
+// FixExamTime is the resolver for the fixExamTime field.
+func (r *mutationResolver) FixExamTime(ctx context.Context, ancode int, starttime time.Time) (*model.PlanEntry, error) {
+	return r.plexams.FixExamTime(ctx, ancode, starttime)
+}
+
 // AllProgramsInPlan is the resolver for the allProgramsInPlan field.
 func (r *queryResolver) AllProgramsInPlan(ctx context.Context) ([]string, error) {
 	return r.plexams.AllProgramsInPlan(ctx)

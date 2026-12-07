@@ -41,6 +41,7 @@ Mutation.disconnectPreplanExam PLANER
 Mutation.disconnectPrimussAncode PLANER
 Mutation.exahm PLANER
 Mutation.fixExamRoomsPhase PLANER
+Mutation.fixExamTime PLANER
 Mutation.generateAssembledExams PLANER
 Mutation.generatePreparation PLANER
 Mutation.generatePreplanAssignment PLANER

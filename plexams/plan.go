@@ -38,27 +38,86 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 	// A lock survives a move by hand: it says "the generator keeps this exam where
 	// the planner put it", and moving it is exactly that. The generator never calls
 	// this for a locked exam, so its runs are unaffected.
-	locked := false
-	if existing, err := p.dbClient.PlanEntry(ctx, ancode); err != nil {
+	entry, err := p.placeExam(ctx, ancode, starttime, false)
+	if err != nil {
 		return false, err
-	} else if existing != nil {
-		locked = existing.Locked
-		// The room proposal of the EXaHM/SEB phase was made for the old time.
-		if existing.Starttime != nil && !existing.Starttime.Equal(starttime) {
+	}
+	if entry.Locked {
+		if err := p.syncLinkedPreplanExam(ctx, ancode, &starttime, true); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// placeExam writes the plan entry of one of our own exams at an absolute start time
+// and returns what it wrote. An existing lock is kept; lock sets one. The room
+// proposal of the EXaHM/SEB phase belongs to the old time and goes when the time
+// changes; the phase freeze itself survives only a write that leaves the time alone.
+func (p *Plexams) placeExam(ctx context.Context, ancode int, starttime time.Time, lock bool) (*model.PlanEntry, error) {
+	existing, err := p.dbClient.PlanEntry(ctx, ancode)
+	if err != nil {
+		return nil, err
+	}
+	entry := &model.PlanEntry{Starttime: &starttime, Ancode: ancode, Locked: lock}
+	if existing != nil {
+		entry.Locked = lock || existing.Locked
+		switch {
+		case existing.Starttime == nil:
+		case existing.Starttime.Equal(starttime):
+			// Fixing an exam where it already is must not undo the phase freeze.
+			entry.PhaseFixed = lock && existing.PhaseFixed
+		default:
 			if _, err := p.dbClient.DeleteGeneratedPrePlannedRoomsForExam(ctx, ancode); err != nil {
 				log.Error().Err(err).Int("ancode", ancode).Msg("cannot remove the room proposal of a moved exam")
 			}
 		}
 	}
-	ok, err := p.dbClient.AddExamToSlot(ctx, &model.PlanEntry{
-		Starttime: &starttime,
-		Ancode:    ancode,
-		Locked:    locked,
-	})
-	if err == nil {
-		p.syncFollowers(ctx)
+	if _, err := p.dbClient.AddExamToSlot(ctx, entry); err != nil {
+		return nil, err
 	}
-	return ok, err
+	p.syncFollowers(ctx)
+	return entry, nil
+}
+
+// FixExamTime places one of our own exams at an absolute start time and locks it there
+// in one step: "Terminplan generieren" keeps it. Unlike SetExamTime it does not need an
+// assembled exam, so a fixed time can be set while the exams are still being selected
+// -- the same locked plan entry a fixed pre-planned exam gets when it is linked to its
+// ancode, without the detour through the Vorplanung.
+func (p *Plexams) FixExamTime(ctx context.Context, ancode int, starttime time.Time) (*model.PlanEntry, error) {
+	toPlan, err := p.dbClient.GetZPAExamsToPlan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	found := false
+	for _, exam := range toPlan {
+		if exam.AnCode == ancode {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil, apierr.Newf(apierr.CodeNotFound, "Ancode %d ist keine zu planende Prüfung und lässt sich deshalb nicht fixieren. Unter „Prüfungen auswählen & Vorgaben“ erst auf „planen“ stellen.", ancode)
+	}
+	constraints, err := p.dbClient.GetConstraintsForAncode(ctx, ancode)
+	if err != nil {
+		return nil, err
+	}
+	if constraints != nil && constraints.NotPlannedByMe {
+		return nil, apierr.Newf(apierr.CodeInvalidInput, "Ancode %d hat die Vorgabe „nicht von mir geplant“. Den von außen vorgegebenen Termin trägst du unter „Prüfungen anderer FKs“ ein; fixieren lässt sich nur, was wir selbst planen.", ancode)
+	}
+	if err := p.refuseFollower(ctx, ancode); err != nil {
+		return nil, err
+	}
+	entry, err := p.placeExam(ctx, ancode, starttime, true)
+	if err != nil {
+		return nil, wrapGerman(err, "Ancode %d ließ sich nicht fest auf %s setzen", ancode, slotLabelDE(starttime))
+	}
+	if err := p.syncLinkedPreplanExam(ctx, ancode, &starttime, true); err != nil {
+		return nil, err
+	}
+	return entry, nil
 }
 
 // SetExamLocked locks or unlocks the time of a planned exam: "Terminplan generieren"
@@ -69,7 +128,7 @@ func (p *Plexams) SetExamLocked(ctx context.Context, ancode int, locked bool) (*
 		return nil, err
 	}
 	if entry == nil || entry.Starttime == nil {
-		return nil, apierr.Newf(apierr.CodeNotFound, "Ancode %d hat noch keinen Termin. Erst im Prüfungsplan einen Termin setzen, dann fixieren.", ancode)
+		return nil, apierr.Newf(apierr.CodeNotFound, "Ancode %d hat noch keinen Termin. Erst einen Termin setzen, dann fixieren: im Prüfungsplan oder in den Vorgaben der Prüfung unter „Termin fixieren“.", ancode)
 	}
 	if err := p.refuseFollower(ctx, ancode); err != nil {
 		return nil, err
@@ -79,10 +138,55 @@ func (p *Plexams) SetExamLocked(ctx context.Context, ancode int, locked bool) (*
 	} else {
 		entry, err = p.dbClient.UnlockExam(ctx, ancode)
 	}
-	if err == nil {
-		p.syncFollowers(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return entry, err
+	p.syncFollowers(ctx)
+	if entry != nil {
+		if err := p.syncLinkedPreplanExam(ctx, ancode, entry.Starttime, locked); err != nil {
+			return nil, err
+		}
+	}
+	return entry, nil
+}
+
+// syncLinkedPreplanExam carries a fix made in the plan back to the pre-planned exam
+// linked to the ancode, if there is one: fixed and at the same time, or released.
+// Without it the Vorplanung keeps showing a fix the planner has already released, and
+// counts the exam at a time it has left. A released pre-exam keeps its time -- like
+// the plan entry it is only no longer pinned.
+func (p *Plexams) syncLinkedPreplanExam(ctx context.Context, ancode int, starttime *time.Time, fixed bool) error {
+	all, err := p.dbClient.PreplanExams(ctx)
+	if err != nil {
+		return err
+	}
+	for _, pe := range all {
+		if pe.Ancode == nil || *pe.Ancode != ancode {
+			continue
+		}
+		sameTime := pe.PlannedStarttime != nil && starttime != nil && pe.PlannedStarttime.Equal(*starttime)
+		if pe.IsFixed == fixed && (!fixed || sameTime) {
+			return nil
+		}
+		// Read the one row again: the write replaces the whole pre-exam.
+		preExam, err := p.dbClient.PreplanExam(ctx, pe.ID)
+		if err != nil {
+			return err
+		}
+		if preExam == nil {
+			return nil
+		}
+		preExam.IsFixed = fixed
+		if fixed && starttime != nil {
+			t := *starttime
+			preExam.PlannedStarttime = &t
+		}
+		if _, err := p.dbClient.ReplacePreplanExam(ctx, preExam); err != nil {
+			return wrapGerman(err, "Der Termin von Ancode %d ist gespeichert, aber die verknüpfte Vorplanungs-Prüfung „%s“ ließ sich nicht angleichen", ancode, preExam.Module)
+		}
+		return nil
+	}
+	return nil
 }
 
 func (p *Plexams) AddExamToSlottime(ctx context.Context, ancode int, slottime time.Time) (bool, error) {

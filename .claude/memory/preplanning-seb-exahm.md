@@ -122,6 +122,21 @@ a locked entry; lockExam/unlockExam is the generic pin/unpin. GUI shows "vorgepl
 should key off the real plan entry / isFixed, NOT the tentative pre-plan slot (every
 pre-exam has one). Documented in docs/algorithmen.md. [[planning-state-model]]
 
+FIX / RELEASE OUTSIDE THE VORPLANUNG (2026-12-07, planner request): a SEB exam that
+arrives after the Vorplanung no longer needs a pseudo-exam just to be fixed. Mutation
+`fixExamTime(ancode, starttime)` (`Plexams.FixExamTime`, plan.go) writes the same LOCKED
+plan entry directly; it needs an exam that is "to plan", NOT an assembled one (SetExamTime
+still does), and refuses notPlannedByMe and follower exams. `placeExam` is the shared write
+of SetExamTime/FixExamTime: it keeps an existing lock, drops the generated room proposal on
+a move, and keeps `phase_fixed` only when a fix leaves the time alone (SetExamTime clears it
+as before). Invariant kept by `syncLinkedPreplanExam`: for a pre-exam linked to the ancode,
+`IsFixed` == plan entry locked, and a fixed pre-exam sits at the plan entry's time —
+FixExamTime, SetExamLocked (both ways) and SetExamTime on a locked exam all carry it over.
+Releasing in the plan (`setExamLocked(false)`) keeps time and pre-exam slot, only unpinned;
+releasing in the Vorplanung (`setPreplanExamFixed(false)`) still REMOVES the plan entry —
+the two are deliberately not unified. No booking-window check on a fix set this way; the
+plan validation reports an EXaHM/SEB exam outside its Anny window afterwards.
+
 NEW per-exam **isFixed** flag (commit 8776ec9): PreplanExam.IsFixed + mutation
 setPreplanExamFixed(id,fixed) (rejects fixing an unslotted exam). On
 generatePreplanAssignment: fixed exams keep their slot (pre-occupy capacity), ALL

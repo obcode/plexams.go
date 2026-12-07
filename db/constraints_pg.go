@@ -54,6 +54,7 @@ func constraintsFromRow(row sqlc.ExamConstraint) *model.Constraints {
 		NotPlannedByMeInFk: row.NotPlannedByMeFk,
 		PlanWithoutRegs:    row.PlanWithoutRegs,
 		SameTimeAndRoomAs:  row.SameTimeAndRoomAs,
+		IgnoreJointSlots:   row.IgnoreJointSlots,
 	}
 }
 
@@ -211,6 +212,7 @@ func (db *PG) AddConstraints(ctx context.Context, ancode int, constraints *model
 			FixedTime:         constraints.FixedTime,
 			PlanWithoutRegs:   constraints.PlanWithoutRegs,
 			SameTimeAndRoomAs: constraints.SameTimeAndRoomAs,
+			IgnoreJointSlots:  constraints.IgnoreJointSlots,
 		}); err != nil {
 			return err
 		}

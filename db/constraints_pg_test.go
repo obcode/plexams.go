@@ -312,7 +312,7 @@ func TestFollowerConstraintRoundTripAndOnDelete(t *testing.T) {
 	seedExamFixtures(t, pg, 1, 2)
 
 	if _, err := pg.AddConstraints(ctx, 2, &model.Constraints{
-		Ancode: 2, PlanWithoutRegs: true, SameTimeAndRoomAs: intp(1),
+		Ancode: 2, PlanWithoutRegs: true, SameTimeAndRoomAs: intp(1), IgnoreJointSlots: true,
 	}); err != nil {
 		t.Fatalf("AddConstraints: %v", err)
 	}
@@ -320,8 +320,8 @@ func TestFollowerConstraintRoundTripAndOnDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.PlanWithoutRegs || got.SameTimeAndRoomAs == nil || *got.SameTimeAndRoomAs != 1 {
-		t.Errorf("read back %+v, want planWithoutRegs and sameTimeAndRoomAs 1", got)
+	if !got.PlanWithoutRegs || got.SameTimeAndRoomAs == nil || *got.SameTimeAndRoomAs != 1 || !got.IgnoreJointSlots {
+		t.Errorf("read back %+v, want planWithoutRegs, sameTimeAndRoomAs 1 and ignoreJointSlots", got)
 	}
 
 	if _, err := pg.AddConstraints(ctx, 1, &model.Constraints{Ancode: 1, SameTimeAndRoomAs: intp(1)}); err == nil {

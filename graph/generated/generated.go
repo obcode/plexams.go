@@ -236,6 +236,7 @@ type ComplexityRoot struct {
 		ExcludeDays        func(childComplexity int) int
 		FixedDay           func(childComplexity int) int
 		FixedTime          func(childComplexity int) int
+		IgnoreJointSlots   func(childComplexity int) int
 		Location           func(childComplexity int) int
 		NotPlannedByMe     func(childComplexity int) int
 		NotPlannedByMeInFk func(childComplexity int) int
@@ -3383,6 +3384,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Constraints.FixedTime(childComplexity), true
+	case "Constraints.ignoreJointSlots":
+		if e.ComplexityRoot.Constraints.IgnoreJointSlots == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Constraints.IgnoreJointSlots(childComplexity), true
 	case "Constraints.location":
 		if e.ComplexityRoot.Constraints.Location == nil {
 			break
@@ -13738,6 +13745,12 @@ type Constraints {
   registrations and is written together with another one.
   """
   sameTimeAndRoomAs: Int
+  """
+  Plan this exam at any time although students of a joint study program (e.g. MUC.DAI)
+  are registered: the schedule generator does not restrict it to that program's reserved
+  times. The students' conflicts with their other exams still count.
+  """
+  ignoreJointSlots: Boolean!
   roomConstraints: RoomConstraints
 }
 
@@ -13782,6 +13795,8 @@ input ConstraintsInput {
   planWithoutRegs: Boolean
   "ancode of the exam whose time and rooms this exam takes over."
   sameTimeAndRoomAs: Int
+  "do not restrict this exam to the reserved times of joint study programs."
+  ignoreJointSlots: Boolean
   placesWithSocket: Boolean
   lab: Boolean
   exahm: Boolean
@@ -17912,6 +17927,8 @@ func (ec *executionContext) childFields_Constraints(ctx context.Context, field g
 		return ec.fieldContext_Constraints_planWithoutRegs(ctx, field)
 	case "sameTimeAndRoomAs":
 		return ec.fieldContext_Constraints_sameTimeAndRoomAs(ctx, field)
+	case "ignoreJointSlots":
+		return ec.fieldContext_Constraints_ignoreJointSlots(ctx, field)
 	case "roomConstraints":
 		return ec.fieldContext_Constraints_roomConstraints(ctx, field)
 	}
@@ -28510,6 +28527,29 @@ func (ec *executionContext) _Constraints_sameTimeAndRoomAs(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_Constraints_sameTimeAndRoomAs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Constraints_ignoreJointSlots(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Constraints_ignoreJointSlots(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IgnoreJointSlots, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Constraints_ignoreJointSlots(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Constraints_roomConstraints(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
@@ -69106,7 +69146,7 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "planWithoutRegs", "sameTimeAndRoomAs", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
+	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -69204,6 +69244,13 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 				return it, err
 			}
 			it.SameTimeAndRoomAs = data
+		case "ignoreJointSlots":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("ignoreJointSlots"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.IgnoreJointSlots = data
 		case "placesWithSocket":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("placesWithSocket"))
 			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
@@ -72104,6 +72151,11 @@ func (ec *executionContext) _Constraints(ctx context.Context, sel ast.SelectionS
 		case "sameTimeAndRoomAs":
 			out.Values[i] = ec._Constraints_sameTimeAndRoomAs(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "ignoreJointSlots":
+			out.Values[i] = ec._Constraints_ignoreJointSlots(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "roomConstraints":

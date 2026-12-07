@@ -351,14 +351,15 @@ func (p *Plexams) csvConstraints() csvDataset {
 		"excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot",
 		"allowedRooms", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL",
 		"maxStudents", "additionalSeats", "comments",
-		"planWithoutRegs", "sameTimeAndRoomAs",
+		"planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots",
 	}
 	return csvDataset{
 		Title:  "Constraints (inkl. notPlannedByMe)",
 		File:   "constraints.csv",
 		Header: header,
-		// planWithoutRegs and sameTimeAndRoomAs came later (2026-11)
-		MinColumns: len(header) - 2,
+		// planWithoutRegs and sameTimeAndRoomAs came later (2026-11), ignoreJointSlots
+		// after them (2026-12)
+		MinColumns: len(header) - 3,
 		exportRows: func(ctx context.Context) ([][]string, error) {
 			cs, err := p.dbClient.GetConstraints(ctx)
 			if err != nil {
@@ -382,7 +383,7 @@ func (p *Plexams) csvConstraints() csvDataset {
 					dates2s(c.ExcludeDays), dates2s(c.PossibleDays), datePtr2s(c.FixedDay), dateTimePtr2s(c.FixedTime),
 					ints2s(c.SameSlot),
 					allowed, socket, lab, exahm, seb, kdp, maxStud, addSeats, comments,
-					b2s(c.PlanWithoutRegs), intPtr2s(c.SameTimeAndRoomAs),
+					b2s(c.PlanWithoutRegs), intPtr2s(c.SameTimeAndRoomAs), b2s(c.IgnoreJointSlots),
 				})
 			}
 			return rows, nil
@@ -435,6 +436,7 @@ func (p *Plexams) csvConstraints() csvDataset {
 					RoomConstraints:    rc,
 					PlanWithoutRegs:    s2b(cell(row, 20)),
 					SameTimeAndRoomAs:  follows,
+					IgnoreJointSlots:   s2b(cell(row, 22)),
 				}
 				if _, err := p.dbClient.AddConstraints(ctx, ancode, c); err != nil {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("Zeile %d (ancode %d): %v", i+2, ancode, err))

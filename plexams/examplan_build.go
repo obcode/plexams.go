@@ -104,6 +104,9 @@ type examPlanBuildInfo struct {
 	unplaceableReason map[int]string
 	// noRegsSkipped: our own exams left out because they have no registrations.
 	noRegsSkipped []int
+	// jointSlotsIgnored: movable exams with joint-program students that are NOT held to
+	// the reserved times because the planner set ignoreJointSlots.
+	jointSlotsIgnored []int
 
 	// --- EXaHM/SEB phase: what the detailed report and the room proposal need ---
 	// reductionPct: share of every T-building room kept free.
@@ -519,7 +522,8 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	// reserved slots — this includes normal ZPA exams (e.g. 134/118) a joint-program
 	// student takes, not only the external joint exams. An exam spanning several joint
 	// programs is restricted to the INTERSECTION of their reserved slots. A joint program
-	// with no reserved times configured imposes no restriction.
+	// with no reserved times configured imposes no restriction. The planner can lift the
+	// restriction for a single exam (constraint ignoreJointSlots), see restrictToJointSlots.
 	jointProg := make(map[string]bool)
 	for _, prog := range p.jointProgramNames(ctx) {
 		jointProg[prog] = true
@@ -544,45 +548,16 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	// unplaceableReason collects, per ancode, why it can never be placed (its allowed set
 	// becomes the -1 sentinel). Reported by the caller for the unplaced exams.
 	unplaceableReason := make(map[int]string)
-	if len(jointProg) > 0 && len(progSlotIdx) > 0 {
-		// unit → set of joint programs (with reserved slots) its students belong to
-		unitJointProgs := make(map[int]map[string]bool)
-		for _, s := range studentsRaw {
-			for _, rwp := range s.RegsWithProgram {
-				if !jointProg[rwp.Program] {
-					continue
-				}
-				if _, ok := progSlotIdx[rwp.Program]; !ok {
-					continue // joint program without reserved times → no restriction
-				}
-				if u, ok := unitOf[rwp.ZpaAncode]; ok && !units[u].Fixed {
-					if unitJointProgs[u] == nil {
-						unitJointProgs[u] = make(map[string]bool)
-					}
-					unitJointProgs[u][rwp.Program] = true
-				}
-			}
+	// ignoreJointSlots: exams the planner took out of the reservation by constraint.
+	ignoreJointSlots := make(map[int]bool)
+	for a, c := range constraints {
+		if c != nil && c.IgnoreJointSlots {
+			ignoreJointSlots[a] = true
 		}
-		for u, progs := range unitJointProgs {
-			// intersect the unit's allowed slots with each joint program's reserved slots
-			// (sorted for a deterministic result order)
-			progNames := make([]string, 0, len(progs))
-			for prog := range progs {
-				progNames = append(progNames, prog)
-			}
-			sort.Strings(progNames)
-			inter := units[u].Allowed
-			for _, prog := range progNames {
-				inter = examplan.IntersectSlots(inter, progSlotIdx[prog])
-			}
-			if len(inter) == 0 {
-				inter = []int{-1} // no reserved slot fits its other constraints → unplaceable (reported)
-				for _, a := range units[u].Ancodes {
-					unplaceableReason[a] = unplaceableNoJointSlot
-				}
-			}
-			units[u].Allowed = inter
-		}
+	}
+	noSlot, jointSlotsIgnored := restrictToJointSlots(units, unitOf, studentsRaw, jointProg, progSlotIdx, ignoreJointSlots)
+	for _, a := range noSlot {
+		unplaceableReason[a] = unplaceableNoJointSlot
 	}
 
 	// solver weights from the (GUI-editable) generation config, seeded with the tuned
@@ -923,7 +898,8 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	}
 
 	info := &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason, noRegsSkipped: noRegsSkipped,
-		reductionPct: reductionPct, slotRooms: slotRooms, overrun: overrun, exams: make(map[int]roomsPhaseExamInfo), exahmIntervals: exahmIntervals}
+		jointSlotsIgnored: jointSlotsIgnored,
+		reductionPct:      reductionPct, slotRooms: slotRooms, overrun: overrun, exams: make(map[int]roomsPhaseExamInfo), exahmIntervals: exahmIntervals}
 	for a, r := range rec {
 		if r.exahm || r.seb {
 			ei := roomsPhaseExamInfo{seats: r.e.StudentRegsCount, exahm: r.exahm, fixed: r.fixedSlot >= 0}
@@ -1035,6 +1011,10 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		}
 		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) ohne Anmeldungen werden nicht eingeplant (Vorgabe „trotz 0 Anmeldungen planen“ oder „gleicher Termin und Raum wie“ setzen, falls sie doch stattfinden): %s%s",
 			len(buildInfo.noRegsSkipped), p.newExamNamer(ctx, nil).list(shown), more))
+	}
+	if len(buildInfo.jointSlotsIgnored) > 0 {
+		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) mit Studierenden gemeinsamer Studiengänge werden frei geplant, nicht nur in den reservierten Zeiten (Vorgabe „reservierte Zeiten ignorieren“). Die Konflikte dieser Studierenden zählen weiterhin: %s",
+			len(buildInfo.jointSlotsIgnored), p.newExamNamer(ctx, nil).list(buildInfo.jointSlotsIgnored)))
 	}
 	if len(buildInfo.exahmNtaAncodes) > 0 {
 		reporter.Println(fmt.Sprintf("Hinweis: %d EXaHM/SEB-Prüfung(en) mit Nachteilsausgleich. Bei der Raumplanung einen eigenen Raum dafür buchen: %s",
@@ -1422,4 +1402,73 @@ func constraintTitles(infos []optimize.Info) map[string]string {
 		m[i.Name] = i.Title
 	}
 	return m
+}
+
+// restrictToJointSlots narrows the allowed slots of every movable unit that has students
+// of a joint program to that program's reserved slots — the intersection, if the students
+// belong to several programs. A program without an entry in progSlotIdx has no reserved
+// times and restricts nothing.
+//
+// An exam in ignore is left out: its joint-program students do not restrict its unit.
+// Other exams merged into the same unit (sameSlot) still do. Nothing else changes for
+// such an exam — the students stay in the conflict graph, so a clash with their other
+// exams (which do sit in the reserved slots) is avoided like any other.
+//
+// It returns the ancodes left without any slot, and the ancodes in ignore that would
+// have been restricted otherwise; both sorted.
+func restrictToJointSlots(
+	units []examplan.Unit, unitOf map[int]int, students []*model.Student,
+	jointProg map[string]bool, progSlotIdx map[string][]int, ignore map[int]bool,
+) (noSlot, ignored []int) {
+	if len(jointProg) == 0 || len(progSlotIdx) == 0 {
+		return nil, nil
+	}
+	// unit → set of joint programs (with reserved slots) its students belong to
+	unitJointProgs := make(map[int]map[string]bool)
+	ignoredSet := make(map[int]bool)
+	for _, s := range students {
+		for _, rwp := range s.RegsWithProgram {
+			if !jointProg[rwp.Program] {
+				continue
+			}
+			if _, ok := progSlotIdx[rwp.Program]; !ok {
+				continue // joint program without reserved times → no restriction
+			}
+			u, ok := unitOf[rwp.ZpaAncode]
+			if !ok || units[u].Fixed {
+				continue
+			}
+			if ignore[rwp.ZpaAncode] {
+				ignoredSet[rwp.ZpaAncode] = true
+				continue
+			}
+			if unitJointProgs[u] == nil {
+				unitJointProgs[u] = make(map[string]bool)
+			}
+			unitJointProgs[u][rwp.Program] = true
+		}
+	}
+	for u, progs := range unitJointProgs {
+		// sorted for a deterministic result order
+		progNames := make([]string, 0, len(progs))
+		for prog := range progs {
+			progNames = append(progNames, prog)
+		}
+		sort.Strings(progNames)
+		inter := units[u].Allowed
+		for _, prog := range progNames {
+			inter = examplan.IntersectSlots(inter, progSlotIdx[prog])
+		}
+		if len(inter) == 0 {
+			inter = []int{-1} // no reserved slot fits its other constraints → unplaceable (reported)
+			noSlot = append(noSlot, units[u].Ancodes...)
+		}
+		units[u].Allowed = inter
+	}
+	for a := range ignoredSet {
+		ignored = append(ignored, a)
+	}
+	sort.Ints(noSlot)
+	sort.Ints(ignored)
+	return noSlot, ignored
 }

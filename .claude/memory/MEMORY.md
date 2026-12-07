@@ -64,3 +64,4 @@
 - [Prüfungen: Studiengangsgruppen](assembled-exam-program-groups.md) — doppelte Anmeldungen, Gruppe ohne Primuss-Liste (IN aus WD-Liste), Mails auch mit RS; 2026-12-02
 - [dry-run bundle size](dry-run-bundle-size.md) — Probeversand bundles max 20 .eml / 5 MiB; one bundle of 121 was silently dropped after SMTP accepted it (2026-12-03)
 - [ZPA students auto-fetch](zpa-students-auto-fetch.md) — generating assembled exams fetches missing ZPA student records (e-mail) itself since 2026-12-03; manual import = full refresh
+- [ignoreJointSlots](ignore-joint-slots.md) — per-exam constraint that lifts the joint-program reservation in the schedule generator, conflicts still count; `restrictToJointSlots`; pre-plan not covered (2026-12-07)

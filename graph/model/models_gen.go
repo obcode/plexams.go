@@ -229,8 +229,12 @@ type Constraints struct {
 	// Ancode of the exam this exam follows: it is never scheduled by itself, its time and its
 	// rooms (without students) are copied from that exam. For a second ZPA exam that has no
 	// registrations and is written together with another one.
-	SameTimeAndRoomAs *int             `json:"sameTimeAndRoomAs,omitempty"`
-	RoomConstraints   *RoomConstraints `json:"roomConstraints,omitempty"`
+	SameTimeAndRoomAs *int `json:"sameTimeAndRoomAs,omitempty"`
+	// Plan this exam at any time although students of a joint study program (e.g. MUC.DAI)
+	// are registered: the schedule generator does not restrict it to that program's reserved
+	// times. The students' conflicts with their other exams still count.
+	IgnoreJointSlots bool             `json:"ignoreJointSlots"`
+	RoomConstraints  *RoomConstraints `json:"roomConstraints,omitempty"`
 }
 
 type ConstraintsInput struct {
@@ -249,14 +253,16 @@ type ConstraintsInput struct {
 	// plan this exam even though it has no registrations.
 	PlanWithoutRegs *bool `json:"planWithoutRegs,omitempty"`
 	// ancode of the exam whose time and rooms this exam takes over.
-	SameTimeAndRoomAs *int    `json:"sameTimeAndRoomAs,omitempty"`
-	PlacesWithSocket  *bool   `json:"placesWithSocket,omitempty"`
-	Lab               *bool   `json:"lab,omitempty"`
-	Exahm             *bool   `json:"exahm,omitempty"`
-	Seb               *bool   `json:"seb,omitempty"`
-	KdpJiraURL        *string `json:"kdpJiraURL,omitempty"`
-	MaxStudents       *int    `json:"maxStudents,omitempty"`
-	AdditionalSeats   *int    `json:"additionalSeats,omitempty"`
+	SameTimeAndRoomAs *int `json:"sameTimeAndRoomAs,omitempty"`
+	// do not restrict this exam to the reserved times of joint study programs.
+	IgnoreJointSlots *bool   `json:"ignoreJointSlots,omitempty"`
+	PlacesWithSocket *bool   `json:"placesWithSocket,omitempty"`
+	Lab              *bool   `json:"lab,omitempty"`
+	Exahm            *bool   `json:"exahm,omitempty"`
+	Seb              *bool   `json:"seb,omitempty"`
+	KdpJiraURL       *string `json:"kdpJiraURL,omitempty"`
+	MaxStudents      *int    `json:"maxStudents,omitempty"`
+	AdditionalSeats  *int    `json:"additionalSeats,omitempty"`
 	// Lead time (Vorlauf) in minutes before the exam; total that replaces the default 15.
 	PreExamMinutes *int `json:"preExamMinutes,omitempty"`
 	// Trailing time (Nachlauf) in minutes after the exam; total that replaces the default 15.

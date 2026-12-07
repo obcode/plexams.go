@@ -160,6 +160,9 @@ func (p *Plexams) AddConstraints(ctx context.Context, ancode int, constraintsInp
 		if constraintsInput.PlanWithoutRegs != nil && *constraintsInput.PlanWithoutRegs {
 			constraints.PlanWithoutRegs = true
 		}
+		if constraintsInput.IgnoreJointSlots != nil && *constraintsInput.IgnoreJointSlots {
+			constraints.IgnoreJointSlots = true
+		}
 		if constraintsInput.SameTimeAndRoomAs != nil && *constraintsInput.SameTimeAndRoomAs > 0 {
 			if err := p.checkFollowerConstraint(ctx, ancode, *constraintsInput.SameTimeAndRoomAs); err != nil {
 				return nil, err

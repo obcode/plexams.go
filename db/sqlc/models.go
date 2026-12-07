@@ -166,6 +166,7 @@ type ExamConstraint struct {
 	FixedTime         *time.Time
 	PlanWithoutRegs   bool
 	SameTimeAndRoomAs *int
+	IgnoreJointSlots  bool
 }
 
 type ExamDurationOverride struct {

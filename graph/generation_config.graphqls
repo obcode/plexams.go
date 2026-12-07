@@ -110,6 +110,8 @@ type GenerationConfig {
   preplanCapacityFactor: Float!
   "T-building rooms: share of every room's seats (in percent, 0-90) kept free because computers are broken. Applies to the EXaHM/SEB phase and to room planning. Always set when read (default 10); nullable only so that a stored 0 can be told from a config that predates the field."
   tbauReductionPercent: Int
+  "EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent."
+  tbauBorrowSeats: Int
 
   # --- Room plan (roomplan) solver weights + the summer heat mode. ---
   "Room plan: whether/how the summer heat constraints apply (default AUTO by semester)."
@@ -166,6 +168,8 @@ input GenerationConfigInput {
   preplanCapacityFactor: Float!
   "optional so that an older client keeps working; omitted = keep the stored value."
   tbauReductionPercent: Int
+  "optional so that an older client keeps working; omitted = keep the stored value."
+  tbauBorrowSeats: Int
   roomHeatMode: RoomHeatConstraintMode!
   roomUnplaced: Float!
   roomBuffer: Float!

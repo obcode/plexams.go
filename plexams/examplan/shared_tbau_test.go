@@ -113,3 +113,49 @@ func TestSharedTbauOverflowWithinRbau(t *testing.T) {
 		t.Fatalf("usage = %+v, want EXaHM 29, SEB 79 in the T-building and 17 in the R-building", u)
 	}
 }
+
+// A SEB rest within Slot.BorrowSeats stays in the T-building (reserve) -- even when the
+// R-building has no SEB seats at all -- while a larger one needs the R-building.
+func TestSharedTbauSmallOverflowUsesReserve(t *testing.T) {
+	build := func(sebSeats int) (*Problem, *State) {
+		units := []Unit{
+			{ID: 1, Ancodes: []int{1}, Seats: 29, Exahm: true, Fixed: true, FixedSlot: 0},
+			{ID: 2, Ancodes: []int{2}, Seats: sebSeats, Seb: true},
+		}
+		slots := sharedSlots(1, 108)
+		slots[0].BorrowSeats = 3
+		p := NewProblem(slots, units, nil, nil, phaseAWeights())
+		p.SetSharedTbau(0)
+		st, _ := Solve(p, fastOpts(), false)
+		return p, st
+	}
+	p, st := build(80) // 109 on 108 usable seats
+	if st.SlotOf[1] != 0 {
+		t.Fatalf("one seat over must not leave the SEB exam unplaced, got slot %d", st.SlotOf[1])
+	}
+	if u := st.SlotUsage(0); u.Exahm != 29 || u.SebTbau != 79 || u.SebReserve != 1 || u.SebRbau != 0 {
+		t.Fatalf("usage = %+v, want EXaHM 29, SEB 79 usable + 1 reserve, nothing in the R-building", u)
+	}
+	if vs := p.Registry().HardViolations(st); len(vs) != 0 {
+		t.Fatalf("unexpected hard violations: %v", vs)
+	}
+	if _, st = build(83); st.SlotOf[1] != -1 { // 4 over, limit 3, no R-building seats
+		t.Fatalf("four seats over exceed the limit and there is no R-building: must stay unplaced, got slot %d", st.SlotOf[1])
+	}
+}
+
+// Beyond the limit the whole overflow goes to the R-building; the reserve stays intact.
+func TestSharedTbauLargerOverflowKeepsReserve(t *testing.T) {
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 29, Exahm: true, Fixed: true, FixedSlot: 0},
+		{ID: 2, Ancodes: []int{2}, Seats: 96, Seb: true},
+	}
+	slots := sharedSlots(1, 108)
+	slots[0].BorrowSeats = 3
+	p := NewProblem(slots, units, nil, nil, phaseAWeights())
+	p.SetSharedTbau(121)
+	st, _ := Solve(p, fastOpts(), false)
+	if u := st.SlotUsage(0); u.SebTbau != 79 || u.SebReserve != 0 || u.SebRbau != 17 {
+		t.Fatalf("usage = %+v, want 79 in the T-building, no reserve, 17 in the R-building", u)
+	}
+}

@@ -4,12 +4,15 @@ import "sort"
 
 // TbauRoom is one booked T-building room at one start time. Usable is what planning may
 // fill (the physical seats minus the reserve for broken computers); SebUsable is the SEB
-// share of that (a room may offer fewer SEB seats than seats).
+// share of that (a room may offer fewer SEB seats than seats). Borrow is the number of
+// SEB seats the room may give from its reserve to keep a small overflow out of the
+// R-building (see AllocateTbau); 0 = its reserve is never touched.
 type TbauRoom struct {
 	Name      string
 	Seats     int
 	Usable    int
 	SebUsable int
+	Borrow    int
 	Exahm     bool
 	Seb       bool
 }
@@ -38,10 +41,12 @@ type RoomSeats struct {
 // TbauPlacement is where one exam ended up: its seats per T-building room, and Overflow,
 // the seats that found no T-building room. For a SEB exam those go to the R-building labs;
 // for an EXaHM exam there is nowhere else, so a non-zero Overflow there is a planning error
-// the caller has to report.
+// the caller has to report. Reserve says which of the seats in Rooms were taken from the
+// rooms' reserve (they are part of Rooms, not in addition to it).
 type TbauPlacement struct {
 	Ancode   int
 	Rooms    []RoomSeats
+	Reserve  []RoomSeats
 	Overflow int
 }
 
@@ -52,7 +57,12 @@ type TbauPlacement struct {
 // exams. An exam is kept together where a room can take all of it (the tightest such
 // room), otherwise it fills the emptiest room and continues. Deterministic: ties are
 // broken by ancode and room name. The result is index-aligned with exams.
-func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
+//
+// borrow is the largest SEB overflow of this start time that stays in the T-building: if
+// the SEB seats left over are at most that many and the rooms' reserves (TbauRoom.Borrow)
+// can take them all, they are seated in the reserve and nothing goes to the R-building.
+// All or nothing, like Problem.SebRbau, whose room-level twin this is.
+func AllocateTbau(rooms []TbauRoom, exams []TbauExam, borrow int) []TbauPlacement {
 	free := make(map[string]int, len(rooms))    // physical seats left
 	sebFree := make(map[string]int, len(rooms)) // SEB seats left
 	byName := make(map[string]TbauRoom, len(rooms))
@@ -204,8 +214,78 @@ func AllocateTbau(rooms []TbauRoom, exams []TbauExam) []TbauPlacement {
 			}
 			fill(i, pass == 0)
 		}
+	}
+
+	// A small SEB rest stays in the T-building and takes seats from the reserve.
+	rest := 0
+	for i, e := range exams {
+		if !e.Exahm {
+			rest += left[i]
+		}
+	}
+	if rest > 0 && rest <= borrow {
+		// What a room can still give: a pin that overfilled it already ate into its reserve.
+		lend := make(map[string]int, len(names))
+		total := 0
+		for _, room := range names {
+			r := byName[room]
+			if !r.Seb {
+				continue
+			}
+			n := r.Borrow
+			if over := -minInt(free[room], sebFree[room]); over > 0 {
+				n -= over
+			}
+			if n > 0 {
+				lend[room] = n
+				total += n
+			}
+		}
+		if total >= rest {
+			for _, i := range order {
+				if exams[i].Exahm {
+					continue
+				}
+				// Seat by seat, so the reserve is used evenly: the room with the most
+				// left to give, preferring one the exam already sits in.
+				for left[i] > 0 {
+					best, bestOwn := "", false
+					for _, room := range names {
+						if lend[room] == 0 {
+							continue
+						}
+						own := false
+						for _, rs := range out[i].Rooms {
+							own = own || rs.Room == room
+						}
+						if best == "" || (own && !bestOwn) || (own == bestOwn && lend[room] > lend[best]) {
+							best, bestOwn = room, own
+						}
+					}
+					if best == "" {
+						break
+					}
+					take(i, best, 1)
+					lend[best]--
+					found := false
+					for k := range out[i].Reserve {
+						if out[i].Reserve[k].Room == best {
+							out[i].Reserve[k].Seats++
+							found = true
+						}
+					}
+					if !found {
+						out[i].Reserve = append(out[i].Reserve, RoomSeats{Room: best, Seats: 1})
+					}
+				}
+			}
+		}
+	}
+
+	for i := range out {
 		out[i].Overflow = left[i]
 		sort.Slice(out[i].Rooms, func(a, b int) bool { return out[i].Rooms[a].Room < out[i].Rooms[b].Room })
+		sort.Slice(out[i].Reserve, func(a, b int) bool { return out[i].Reserve[a].Room < out[i].Reserve[b].Room })
 	}
 	return out
 }

@@ -467,6 +467,8 @@ type ExamRoomsPhaseDetail struct {
 	ReductionPercent int `json:"reductionPercent"`
 	// SEB seats in the R-building labs, the limit for SEB overflow at one start time.
 	RbauSebSeats int `json:"rbauSebSeats"`
+	// largest SEB overflow of a start time that stays in the T-building and uses the reserve (generation config tbauBorrowSeats).
+	BorrowSeats int `json:"borrowSeats"`
 	// the assumptions of the run, as German sentences for display.
 	Assumptions []string `json:"assumptions"`
 	// things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations.
@@ -493,15 +495,19 @@ type ExamRoomsPhaseExam struct {
 	RoomsUntil time.Time                  `json:"roomsUntil"`
 	Rooms      []*ExamRoomsPhaseRoomSeats `json:"rooms"`
 	RbauSeats  int                        `json:"rbauSeats"`
+	// how many of its T-building seats come from the reserve (already contained in rooms).
+	ReserveSeats int `json:"reserveSeats"`
 }
 
 type ExamRoomsPhaseRoom struct {
-	Name        string                 `json:"name"`
-	Seats       int                    `json:"seats"`
-	UsableSeats int                    `json:"usableSeats"`
-	Exahm       bool                   `json:"exahm"`
-	Seb         bool                   `json:"seb"`
-	Used        int                    `json:"used"`
+	Name        string `json:"name"`
+	Seats       int    `json:"seats"`
+	UsableSeats int    `json:"usableSeats"`
+	Exahm       bool   `json:"exahm"`
+	Seb         bool   `json:"seb"`
+	Used        int    `json:"used"`
+	// how many of the used seats come from the reserve, i.e. lie above usableSeats.
+	ReserveUsed int                    `json:"reserveUsed"`
 	Exams       []*ExamRoomsPhaseSeats `json:"exams"`
 }
 
@@ -537,6 +543,8 @@ type ExamRoomsPhaseSlot struct {
 	SebTbauUsed int `json:"sebTbauUsed"`
 	// SEB seats that go to the R-building labs.
 	RbauUsed int `json:"rbauUsed"`
+	// SEB seats taken from the T-building reserve (part of tbauUsed and sebTbauUsed, on top of tbauUsable).
+	ReserveUsed int `json:"reserveUsed"`
 }
 
 // State of the EXaHM/SEB room phase (phase A) relative to phase B.
@@ -798,6 +806,8 @@ type GenerationConfig struct {
 	PreplanCapacityFactor float64 `json:"preplanCapacityFactor"`
 	// T-building rooms: share of every room's seats (in percent, 0-90) kept free because computers are broken. Applies to the EXaHM/SEB phase and to room planning. Always set when read (default 10); nullable only so that a stored 0 can be told from a config that predates the field.
 	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
+	// EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent.
+	TbauBorrowSeats *int `json:"tbauBorrowSeats,omitempty"`
 	// Room plan: whether/how the summer heat constraints apply (default AUTO by semester).
 	RoomHeatMode RoomHeatConstraintMode `json:"roomHeatMode"`
 	// Room plan: penalty per unplaced seat (dominant — keep very high so everyone gets a room).
@@ -851,7 +861,9 @@ type GenerationConfigInput struct {
 	ExamClosenessFalloffMin float64                       `json:"examClosenessFalloffMin"`
 	PreplanCapacityFactor   float64                       `json:"preplanCapacityFactor"`
 	// optional so that an older client keeps working; omitted = keep the stored value.
-	TbauReductionPercent *int                   `json:"tbauReductionPercent,omitempty"`
+	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
+	// optional so that an older client keeps working; omitted = keep the stored value.
+	TbauBorrowSeats      *int                   `json:"tbauBorrowSeats,omitempty"`
 	RoomHeatMode         RoomHeatConstraintMode `json:"roomHeatMode"`
 	RoomUnplaced         float64                `json:"roomUnplaced"`
 	RoomBuffer           float64                `json:"roomBuffer"`

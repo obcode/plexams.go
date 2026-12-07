@@ -79,6 +79,51 @@ func fillExamWeightDefaults(cfg *model.GenerationConfig) {
 		pct := defaultTbauReductionPercent
 		cfg.TbauReductionPercent = &pct
 	}
+	if cfg.TbauBorrowSeats == nil {
+		n := defaultTbauBorrowSeats
+		cfg.TbauBorrowSeats = &n
+	}
+}
+
+// defaultTbauBorrowSeats is the largest SEB overflow of one start time that stays in the
+// T-building by default and takes seats from the reserve: for up to three students nobody
+// opens an R-building lab (a room, an invigilator, an examiner in two buildings).
+const defaultTbauBorrowSeats = 3
+
+// maxTbauBorrowSeats caps the setting. The reserve itself is the real limit (see
+// tbauBorrowableSeats); this only keeps a typo from reading like a sensible value.
+const maxTbauBorrowSeats = 20
+
+// tbauBorrowableSeats is the number of SEB seats a T-building room may give from its
+// reserve to keep a small overflow out of the R-building: at most half of the seats kept
+// free (rounded down, so a reserve of one seat is never touched), and never more than the
+// room has SEB seats beyond the usable ones.
+func tbauBorrowableSeats(seats, usable, sebSeats, sebUsable int) int {
+	n := (seats - usable) / 2
+	if d := sebSeats - sebUsable; d < n {
+		n = d
+	}
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+// tbauBorrowSeats reads the setting, falling back to the default when the config cannot
+// be read.
+func (p *Plexams) tbauBorrowSeats(ctx context.Context) int {
+	cfg, err := p.GenerationConfig(ctx)
+	if err != nil || cfg == nil || cfg.TbauBorrowSeats == nil {
+		return defaultTbauBorrowSeats
+	}
+	n := *cfg.TbauBorrowSeats
+	if n < 0 {
+		return 0
+	}
+	if n > maxTbauBorrowSeats {
+		return maxTbauBorrowSeats
+	}
+	return n
 }
 
 // defaultTbauReductionPercent is the share of every T-building room kept free by default:
@@ -181,6 +226,12 @@ func (p *Plexams) SetGenerationConfig(ctx context.Context, cfg *model.Generation
 		cfg.TbauReductionPercent = &pct
 	} else if *cfg.TbauReductionPercent < 0 || *cfg.TbauReductionPercent > maxTbauReductionPercent {
 		return nil, apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Der T-Bau-Abzug muss zwischen 0 und %d Prozent liegen.", maxTbauReductionPercent))
+	}
+	if cfg.TbauBorrowSeats == nil {
+		n := p.tbauBorrowSeats(ctx)
+		cfg.TbauBorrowSeats = &n
+	} else if *cfg.TbauBorrowSeats < 0 || *cfg.TbauBorrowSeats > maxTbauBorrowSeats {
+		return nil, apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Der kleine Überlauf, der im T-Bau bleiben darf, muss zwischen 0 und %d Plätzen liegen.", maxTbauBorrowSeats))
 	}
 	if err := p.dbClient.SetGenerationConfig(ctx, cfg); err != nil {
 		return nil, err

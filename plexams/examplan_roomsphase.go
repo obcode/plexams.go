@@ -28,6 +28,7 @@ func tbauRoomOf(room *model.Room, reductionPct int) examplan.TbauRoom {
 			sebSeats = *room.SebSeats
 		}
 		tr.SebUsable = tbauUsableSeats(sebSeats, reductionPct)
+		tr.Borrow = tbauBorrowableSeats(room.Seats, tr.Usable, sebSeats, tr.SebUsable)
 	}
 	return tr
 }
@@ -163,6 +164,7 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 	detail := &model.ExamRoomsPhaseDetail{
 		ReductionPercent: info.reductionPct,
 		RbauSebSeats:     info.rbauSebSeats,
+		BorrowSeats:      info.borrowSeats,
 		Slots:            make([]*model.ExamRoomsPhaseSlot, 0, len(slotIdxs)),
 		Warnings:         []string{},
 	}
@@ -221,7 +223,7 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 			}
 			in = append(in, te)
 		}
-		placements := examplan.AllocateTbau(rooms, in)
+		placements := examplan.AllocateTbau(rooms, in, info.borrowSeats)
 
 		slot := &model.ExamRoomsPhaseSlot{Starttime: prob.Slots[s].Start}
 		roomOut := make(map[string]*model.ExamRoomsPhaseRoom, len(rooms))
@@ -289,6 +291,13 @@ func (p *Plexams) roomsPhaseDetail(ctx context.Context, prob *examplan.Problem, 
 				ex.RbauSeats = pl.Overflow
 				slot.RbauUsed += pl.Overflow
 			}
+			for _, rs := range pl.Reserve {
+				ex.ReserveSeats += rs.Seats
+				slot.ReserveUsed += rs.Seats
+				if ro := roomOut[rs.Room]; ro != nil {
+					ro.ReserveUsed += rs.Seats
+				}
+			}
 			slot.Exams = append(slot.Exams, ex)
 
 			if !se.carriedOver {
@@ -332,6 +341,17 @@ func roomsPhaseAssumptions(info *examPlanBuildInfo, names examNamer) []string {
 		"Als T-Bau-Kapazität zählen nur unsere eigenen, bestätigten Anny-Buchungen, die den ganzen Termin abdecken.",
 		"EXaHM-Prüfungen gehen nur in EXaHM-Räume im T-Bau und werden zuerst gesetzt. SEB-Prüfungen bekommen die Plätze, die danach im T-Bau frei sind.",
 		fmt.Sprintf("SEB-Plätze, die nicht mehr in den T-Bau passen, gehen in die SEB-Räume im R-Bau – je Termin höchstens %d Plätze. Ob die R-Bau-Räume zu der Zeit frei sind, prüft erst die Raumplanung.", info.rbauSebSeats),
+	)
+	if info.borrowSeats > 0 && info.reductionPct > 0 {
+		plural := "SEB-Plätze"
+		if info.borrowSeats == 1 {
+			plural = "SEB-Platz"
+		}
+		out = append(out, fmt.Sprintf("Ausnahme für einen kleinen Rest: Passen an einem Termin höchstens %d %s nicht mehr in den T-Bau, bleiben sie dort und nehmen Plätze, die sonst frei gehalten werden – je Raum höchstens die Hälfte davon. Für so wenige Studierende wird kein R-Bau-Raum geöffnet.", info.borrowSeats, plural))
+	} else {
+		out = append(out, "Auch ein einzelner SEB-Platz, der nicht mehr in den T-Bau passt, geht in den R-Bau (Einstellung „Kleiner Überlauf bleibt im T-Bau“ steht auf 0 oder es wird kein Platz frei gehalten).")
+	}
+	out = append(out,
 		"Prüfungen dürfen sich einen Raum teilen. Vor- und Nachlauf sind je 30 Minuten, sofern bei der Prüfung nichts anderes eingetragen ist.",
 		"Zeitverlängerung bei Nachteilsausgleich ist nicht eingerechnet; dafür in der Raumplanung einen eigenen Raum vorsehen.",
 	)

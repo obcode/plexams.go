@@ -153,6 +153,8 @@ type ExamRoomsPhaseDetail {
   reductionPercent: Int!
   "SEB seats in the R-building labs, the limit for SEB overflow at one start time."
   rbauSebSeats: Int!
+  "largest SEB overflow of a start time that stays in the T-building and uses the reserve (generation config tbauBorrowSeats)."
+  borrowSeats: Int!
   "the assumptions of the run, as German sentences for display."
   assumptions: [String!]!
   "things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations."
@@ -175,6 +177,8 @@ type ExamRoomsPhaseSlot {
   sebTbauUsed: Int!
   "SEB seats that go to the R-building labs."
   rbauUsed: Int!
+  "SEB seats taken from the T-building reserve (part of tbauUsed and sebTbauUsed, on top of tbauUsable)."
+  reserveUsed: Int!
 }
 
 type ExamRoomsPhaseRoom {
@@ -184,6 +188,8 @@ type ExamRoomsPhaseRoom {
   exahm: Boolean!
   seb: Boolean!
   used: Int!
+  "how many of the used seats come from the reserve, i.e. lie above usableSeats."
+  reserveUsed: Int!
   exams: [ExamRoomsPhaseSeats!]!
 }
 
@@ -213,6 +219,8 @@ type ExamRoomsPhaseExam {
   roomsUntil: Time!
   rooms: [ExamRoomsPhaseRoomSeats!]!
   rbauSeats: Int!
+  "how many of its T-building seats come from the reserve (already contained in rooms)."
+  reserveSeats: Int!
 }
 
 "UnplacedExamReason is the reason a single exam ended up unplaced in a generation run."

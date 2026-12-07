@@ -39,6 +39,11 @@ type Slot struct {
 	// ExahmSeats AND SebSeats, so those two overlap by ExahmSeats+SebSeats-TbauSeats. Only
 	// read when the problem runs with the shared pool (SetSharedTbau).
 	TbauSeats int
+	// BorrowSeats is the number of SEB seats this slot may take from the T-building
+	// reserve (the seats kept free for broken computers) when that keeps the SEB exams out
+	// of the R-building altogether. 0 = the reserve is never touched. Shared pool only;
+	// see SebRbau.
+	BorrowSeats int
 }
 
 // Unit is one schedulable item. A "same slot" group is pre-merged into a single Unit
@@ -216,13 +221,27 @@ func (p *Problem) SebOverflow(slotIdx, exahmUsed, sebUsed int) int {
 	return 0
 }
 
-// sebOverflowOK is the hard side of the shared pool: the SEB overflow of a slot must fit
-// into the R-building labs. Always true without the shared pool.
+// SebRbau is the part of a slot's SEB overflow that really goes to the R-building labs.
+// An overflow of up to Slot.BorrowSeats stays in the T-building and takes seats from the
+// reserve instead: opening a second building (rooms, invigilators, an examiner in two
+// places) for a handful of students costs more than a few reserve computers. All or
+// nothing -- a larger overflow goes to the R-building completely, because once the labs
+// are open anyway the reserve is better left alone.
+func (p *Problem) SebRbau(slotIdx, exahmUsed, sebUsed int) int {
+	over := p.SebOverflow(slotIdx, exahmUsed, sebUsed)
+	if p.sharedTbau && over <= p.Slots[slotIdx].BorrowSeats {
+		return 0
+	}
+	return over
+}
+
+// sebOverflowOK is the hard side of the shared pool: what a slot sends to the R-building
+// labs must fit there. Always true without the shared pool.
 func (p *Problem) sebOverflowOK(slotIdx, exahmUsed, sebUsed int) bool {
 	if !p.sharedTbau {
 		return true
 	}
-	return p.SebOverflow(slotIdx, exahmUsed, sebUsed) <= p.rbauSebSeats
+	return p.SebRbau(slotIdx, exahmUsed, sebUsed) <= p.rbauSebSeats
 }
 
 // tbauPenalty is the T-building fill penalty for a slot given the EXaHM/SEB seats
@@ -260,7 +279,10 @@ func (p *Problem) tbauPenalty(slotIdx, exahmUsed, sebUsed int) float64 {
 // overflowPenalty is the R-building overflow penalty for a slot given the EXaHM/SEB seats
 // placed there: seats used BEYOND the booked T-building capacity (EXaHM + SEB) times
 // OverflowSeat. Per-seat, so a big exam overflowing costs more than a small one — keeping
-// large EXaHM/SEB exams in the bookings and spilling only small ones to R-rooms.
+// large EXaHM/SEB exams in the bookings and spilling only small ones to R-rooms. A seat
+// taken from the reserve (SebRbau) costs the same as one in the R-building: the solver
+// still looks for a start time where everything fits, and the reserve is only what
+// happens to a small rest when there is none.
 func (p *Problem) overflowPenalty(slotIdx, exahmUsed, sebUsed int) float64 {
 	if p.W.OverflowSeat == 0 {
 		return 0

@@ -111,3 +111,32 @@ the solver's.
   report this was a neighbouring booking of SOMEBODY ELSE whose name merely contains one of
   ours. When looking at bookings by hand, match the configured personalization names
   exactly (`anny_config.personalization_names`), never by substring.
+
+**Small SEB rest stays in the T-building (2026-12-07).** Asked by the planner on a real
+case: 109 students on 108 usable seats sent ONE student to the R-building, which means
+another room, another invigilator and an examiner in two buildings. The reduction is a
+buffer, not a wall, so:
+- `tbauBorrowSeats` (generation config, default 3, 0–20, nullable like the reduction): a SEB
+  overflow of at most that many seats per start time takes seats from the reserve instead.
+  **All or nothing** -- a larger overflow goes to the R-building completely, since the labs
+  are open then anyway. A room lends at most half of its reserve, rounded down
+  (`tbauBorrowableSeats`), so a reserve of one seat is never touched; with reduction 0
+  there is nothing to lend and everything behaves as before.
+- Solver: `Slot.BorrowSeats` (= min(setting, what the booked rooms may lend)) and
+  `Problem.SebRbau`; only `sebOverflowOK` uses it. The overflow PENALTY still counts the
+  reserve seats like R-building seats -- on purpose: the solver keeps looking for a start
+  time where everything fits, so existing plans do not shift because of this.
+- Rooms: `AllocateTbau(rooms, exams, borrow)` seats the rest seat by seat in the reserve
+  (rooms the exam already uses first, then the room with the most left to lend) and reports
+  it as `TbauPlacement.Reserve`. Report fields: `roomsPhase.borrowSeats`,
+  slot/room `reserveUsed`, exam `reserveSeats`; `tbauUsed` INCLUDES the reserve seats and
+  may therefore exceed `tbauUsable`.
+- Room planning counts only the usable seats of a T-building room, so the saved proposal
+  (e.g. 29 + 3 seats in a room with 31 usable) was a capacity violation waiting to happen.
+  `reserveSeatsForPins` raises exactly the (room, slot) cells where PINNED seats exceed the
+  usable ones, up to the physical seats (`roomplan.Problem.ExtraSeats`). That also covers a
+  planner who pins one seat more by hand; seats the solver places itself still stop at
+  usable.
+- EXaHM never borrows: an EXaHM exam that does not fit the usable seats is still unplaced.
+  Not asked for, and a broken computer hurts more where there is no second building.
+- Not touched: the Vorplanung (`preplan_*`) has its own R-building rule and no reduction.

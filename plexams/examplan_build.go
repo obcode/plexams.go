@@ -113,6 +113,9 @@ type examPlanBuildInfo struct {
 	reductionPct int
 	// rbauSebSeats: SEB seats of the R-building labs (limit of the SEB overflow).
 	rbauSebSeats int
+	// borrowSeats: largest SEB overflow of a start time that stays in the T-building and
+	// takes seats from the reserve (0 outside the EXaHM/SEB phase).
+	borrowSeats int
 	// slotRooms: per slot index, the booked T-building rooms with their usable seats.
 	slotRooms map[int][]examplan.TbauRoom
 	// exams: every EXaHM/SEB exam that is part of the problem, by ancode.
@@ -919,6 +922,16 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 			return nil, nil, err
 		}
 		info.rbauSebSeats = rbau
+		// A small SEB overflow stays in the T-building, as far as the rooms booked at
+		// that start time can spare reserve seats.
+		info.borrowSeats = p.tbauBorrowSeats(ctx)
+		for i := range slots {
+			lend := 0
+			for _, tr := range slotRooms[i] {
+				lend += tr.Borrow
+			}
+			slots[i].BorrowSeats = min(info.borrowSeats, lend)
+		}
 		block := slotBlockDuration(sc.Starttimes)
 		for _, og := range offGridFixed {
 			_, post := exahmOccBuffers(og.constraints)
@@ -1151,15 +1164,24 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		log.Warn().Int("ancode", ur.Ancode).Str("reason", ur.Reason).Msg("exam left unplaced")
 	}
 	if roomPhase {
-		usable, exahmUsed, sebUsed, rbauUsed := 0, 0, 0, 0
+		usable, exahmUsed, sebUsed, rbauUsed, reserveUsed := 0, 0, 0, 0, 0
 		for _, sl := range roomsDetail.Slots {
 			usable += sl.TbauUsable
 			exahmUsed += sl.ExahmUsed
 			sebUsed += sl.SebTbauUsed
 			rbauUsed += sl.RbauUsed
+			reserveUsed += sl.ReserveUsed
 		}
 		reporter.Println(fmt.Sprintf("T-Bau: %d von %d nutzbaren Plätzen belegt (EXaHM %d, SEB %d), Abzug %d %%; %d SEB-Plätze gehen in den R-Bau",
-			exahmUsed+sebUsed, usable, exahmUsed, sebUsed, buildInfo.reductionPct, rbauUsed))
+			exahmUsed+sebUsed-reserveUsed, usable, exahmUsed, sebUsed-reserveUsed, buildInfo.reductionPct, rbauUsed))
+		if reserveUsed > 0 {
+			what := fmt.Sprintf("%d SEB-Plätze kommen", reserveUsed)
+			if reserveUsed == 1 {
+				what = "1 SEB-Platz kommt"
+			}
+			reporter.Println(fmt.Sprintf("Kleiner Überlauf bleibt im T-Bau: %s aus den frei gehaltenen Plätzen (höchstens %d je Termin), dafür wird kein R-Bau-Raum gebraucht",
+				what, buildInfo.borrowSeats))
+		}
 		roomsDetail.Warnings = append(roomsDetail.Warnings, p.roomsPhaseOverTimeWarnings(prob, st, buildInfo, names)...)
 		for _, warning := range roomsDetail.Warnings {
 			reporter.Println("  Hinweis: " + warning)

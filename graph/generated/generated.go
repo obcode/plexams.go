@@ -384,6 +384,7 @@ type ComplexityRoot struct {
 
 	ExamRoomsPhaseDetail struct {
 		Assumptions      func(childComplexity int) int
+		BorrowSeats      func(childComplexity int) int
 		RbauSebSeats     func(childComplexity int) int
 		ReductionPercent func(childComplexity int) int
 		RoomsSaved       func(childComplexity int) int
@@ -392,23 +393,25 @@ type ComplexityRoot struct {
 	}
 
 	ExamRoomsPhaseExam struct {
-		Ancode      func(childComplexity int) int
-		CarriedOver func(childComplexity int) int
-		Fixed       func(childComplexity int) int
-		Kind        func(childComplexity int) int
-		MainExamer  func(childComplexity int) int
-		Module      func(childComplexity int) int
-		RbauSeats   func(childComplexity int) int
-		Rooms       func(childComplexity int) int
-		RoomsFrom   func(childComplexity int) int
-		RoomsUntil  func(childComplexity int) int
-		Seats       func(childComplexity int) int
+		Ancode       func(childComplexity int) int
+		CarriedOver  func(childComplexity int) int
+		Fixed        func(childComplexity int) int
+		Kind         func(childComplexity int) int
+		MainExamer   func(childComplexity int) int
+		Module       func(childComplexity int) int
+		RbauSeats    func(childComplexity int) int
+		ReserveSeats func(childComplexity int) int
+		Rooms        func(childComplexity int) int
+		RoomsFrom    func(childComplexity int) int
+		RoomsUntil   func(childComplexity int) int
+		Seats        func(childComplexity int) int
 	}
 
 	ExamRoomsPhaseRoom struct {
 		Exahm       func(childComplexity int) int
 		Exams       func(childComplexity int) int
 		Name        func(childComplexity int) int
+		ReserveUsed func(childComplexity int) int
 		Seats       func(childComplexity int) int
 		Seb         func(childComplexity int) int
 		UsableSeats func(childComplexity int) int
@@ -435,6 +438,7 @@ type ComplexityRoot struct {
 		ExahmUsed   func(childComplexity int) int
 		Exams       func(childComplexity int) int
 		RbauUsed    func(childComplexity int) int
+		ReserveUsed func(childComplexity int) int
 		Rooms       func(childComplexity int) int
 		SebTbauUsed func(childComplexity int) int
 		Starttime   func(childComplexity int) int
@@ -615,6 +619,7 @@ type ComplexityRoot struct {
 		SlotTimeWeight          func(childComplexity int) int
 		SlotTimeWinterEarliest  func(childComplexity int) int
 		StartTemp               func(childComplexity int) int
+		TbauBorrowSeats         func(childComplexity int) int
 		TbauReductionPercent    func(childComplexity int) int
 		ToleranceMin            func(childComplexity int) int
 		WeightBeyondTolerance   func(childComplexity int) int
@@ -3932,6 +3937,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseDetail.Assumptions(childComplexity), true
+	case "ExamRoomsPhaseDetail.borrowSeats":
+		if e.ComplexityRoot.ExamRoomsPhaseDetail.BorrowSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseDetail.BorrowSeats(childComplexity), true
 	case "ExamRoomsPhaseDetail.rbauSebSeats":
 		if e.ComplexityRoot.ExamRoomsPhaseDetail.RbauSebSeats == nil {
 			break
@@ -4005,6 +4016,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseExam.RbauSeats(childComplexity), true
+	case "ExamRoomsPhaseExam.reserveSeats":
+		if e.ComplexityRoot.ExamRoomsPhaseExam.ReserveSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseExam.ReserveSeats(childComplexity), true
 	case "ExamRoomsPhaseExam.rooms":
 		if e.ComplexityRoot.ExamRoomsPhaseExam.Rooms == nil {
 			break
@@ -4048,6 +4065,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseRoom.Name(childComplexity), true
+	case "ExamRoomsPhaseRoom.reserveUsed":
+		if e.ComplexityRoot.ExamRoomsPhaseRoom.ReserveUsed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseRoom.ReserveUsed(childComplexity), true
 	case "ExamRoomsPhaseRoom.seats":
 		if e.ComplexityRoot.ExamRoomsPhaseRoom.Seats == nil {
 			break
@@ -4136,6 +4159,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamRoomsPhaseSlot.RbauUsed(childComplexity), true
+	case "ExamRoomsPhaseSlot.reserveUsed":
+		if e.ComplexityRoot.ExamRoomsPhaseSlot.ReserveUsed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamRoomsPhaseSlot.ReserveUsed(childComplexity), true
 	case "ExamRoomsPhaseSlot.rooms":
 		if e.ComplexityRoot.ExamRoomsPhaseSlot.Rooms == nil {
 			break
@@ -4978,6 +5007,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.GenerationConfig.StartTemp(childComplexity), true
+	case "GenerationConfig.tbauBorrowSeats":
+		if e.ComplexityRoot.GenerationConfig.TbauBorrowSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerationConfig.TbauBorrowSeats(childComplexity), true
 	case "GenerationConfig.tbauReductionPercent":
 		if e.ComplexityRoot.GenerationConfig.TbauReductionPercent == nil {
 			break
@@ -14458,6 +14493,8 @@ type ExamRoomsPhaseDetail {
   reductionPercent: Int!
   "SEB seats in the R-building labs, the limit for SEB overflow at one start time."
   rbauSebSeats: Int!
+  "largest SEB overflow of a start time that stays in the T-building and uses the reserve (generation config tbauBorrowSeats)."
+  borrowSeats: Int!
   "the assumptions of the run, as German sentences for display."
   assumptions: [String!]!
   "things the planner should look at (German sentences): a booking that does not cover an exam's Vor-/Nachlauf, rooms occupied twice over time. Not hard violations."
@@ -14480,6 +14517,8 @@ type ExamRoomsPhaseSlot {
   sebTbauUsed: Int!
   "SEB seats that go to the R-building labs."
   rbauUsed: Int!
+  "SEB seats taken from the T-building reserve (part of tbauUsed and sebTbauUsed, on top of tbauUsable)."
+  reserveUsed: Int!
 }
 
 type ExamRoomsPhaseRoom {
@@ -14489,6 +14528,8 @@ type ExamRoomsPhaseRoom {
   exahm: Boolean!
   seb: Boolean!
   used: Int!
+  "how many of the used seats come from the reserve, i.e. lie above usableSeats."
+  reserveUsed: Int!
   exams: [ExamRoomsPhaseSeats!]!
 }
 
@@ -14518,6 +14559,8 @@ type ExamRoomsPhaseExam {
   roomsUntil: Time!
   rooms: [ExamRoomsPhaseRoomSeats!]!
   rbauSeats: Int!
+  "how many of its T-building seats come from the reserve (already contained in rooms)."
+  reserveSeats: Int!
 }
 
 "UnplacedExamReason is the reason a single exam ended up unplaced in a generation run."
@@ -14641,6 +14684,8 @@ type GenerationConfig {
   preplanCapacityFactor: Float!
   "T-building rooms: share of every room's seats (in percent, 0-90) kept free because computers are broken. Applies to the EXaHM/SEB phase and to room planning. Always set when read (default 10); nullable only so that a stored 0 can be told from a config that predates the field."
   tbauReductionPercent: Int
+  "EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent."
+  tbauBorrowSeats: Int
 
   # --- Room plan (roomplan) solver weights + the summer heat mode. ---
   "Room plan: whether/how the summer heat constraints apply (default AUTO by semester)."
@@ -14697,6 +14742,8 @@ input GenerationConfigInput {
   preplanCapacityFactor: Float!
   "optional so that an older client keeps working; omitted = keep the stored value."
   tbauReductionPercent: Int
+  "optional so that an older client keeps working; omitted = keep the stored value."
+  tbauBorrowSeats: Int
   roomHeatMode: RoomHeatConstraintMode!
   roomUnplaced: Float!
   roomBuffer: Float!
@@ -18209,6 +18256,8 @@ func (ec *executionContext) childFields_ExamRoomsPhaseDetail(ctx context.Context
 		return ec.fieldContext_ExamRoomsPhaseDetail_reductionPercent(ctx, field)
 	case "rbauSebSeats":
 		return ec.fieldContext_ExamRoomsPhaseDetail_rbauSebSeats(ctx, field)
+	case "borrowSeats":
+		return ec.fieldContext_ExamRoomsPhaseDetail_borrowSeats(ctx, field)
 	case "assumptions":
 		return ec.fieldContext_ExamRoomsPhaseDetail_assumptions(ctx, field)
 	case "warnings":
@@ -18245,6 +18294,8 @@ func (ec *executionContext) childFields_ExamRoomsPhaseExam(ctx context.Context, 
 		return ec.fieldContext_ExamRoomsPhaseExam_rooms(ctx, field)
 	case "rbauSeats":
 		return ec.fieldContext_ExamRoomsPhaseExam_rbauSeats(ctx, field)
+	case "reserveSeats":
+		return ec.fieldContext_ExamRoomsPhaseExam_reserveSeats(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ExamRoomsPhaseExam", field.Name)
 }
@@ -18263,6 +18314,8 @@ func (ec *executionContext) childFields_ExamRoomsPhaseRoom(ctx context.Context, 
 		return ec.fieldContext_ExamRoomsPhaseRoom_seb(ctx, field)
 	case "used":
 		return ec.fieldContext_ExamRoomsPhaseRoom_used(ctx, field)
+	case "reserveUsed":
+		return ec.fieldContext_ExamRoomsPhaseRoom_reserveUsed(ctx, field)
 	case "exams":
 		return ec.fieldContext_ExamRoomsPhaseRoom_exams(ctx, field)
 	}
@@ -18319,6 +18372,8 @@ func (ec *executionContext) childFields_ExamRoomsPhaseSlot(ctx context.Context, 
 		return ec.fieldContext_ExamRoomsPhaseSlot_sebTbauUsed(ctx, field)
 	case "rbauUsed":
 		return ec.fieldContext_ExamRoomsPhaseSlot_rbauUsed(ctx, field)
+	case "reserveUsed":
+		return ec.fieldContext_ExamRoomsPhaseSlot_reserveUsed(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ExamRoomsPhaseSlot", field.Name)
 }
@@ -18657,6 +18712,8 @@ func (ec *executionContext) childFields_GenerationConfig(ctx context.Context, fi
 		return ec.fieldContext_GenerationConfig_preplanCapacityFactor(ctx, field)
 	case "tbauReductionPercent":
 		return ec.fieldContext_GenerationConfig_tbauReductionPercent(ctx, field)
+	case "tbauBorrowSeats":
+		return ec.fieldContext_GenerationConfig_tbauBorrowSeats(ctx, field)
 	case "roomHeatMode":
 		return ec.fieldContext_GenerationConfig_roomHeatMode(ctx, field)
 	case "roomUnplaced":
@@ -30482,6 +30539,29 @@ func (ec *executionContext) fieldContext_ExamRoomsPhaseDetail_rbauSebSeats(_ con
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseDetail", field, false, false, "Int")
 }
 
+func (ec *executionContext) _ExamRoomsPhaseDetail_borrowSeats(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseDetail_borrowSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BorrowSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseDetail_borrowSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseDetail", field, false, false, "Int")
+}
+
 func (ec *executionContext) _ExamRoomsPhaseDetail_assumptions(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseDetail) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -30845,6 +30925,29 @@ func (ec *executionContext) fieldContext_ExamRoomsPhaseExam_rbauSeats(_ context.
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseExam", field, false, false, "Int")
 }
 
+func (ec *executionContext) _ExamRoomsPhaseExam_reserveSeats(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseExam_reserveSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReserveSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseExam_reserveSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseExam", field, false, false, "Int")
+}
+
 func (ec *executionContext) _ExamRoomsPhaseRoom_name(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseRoom) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -30980,6 +31083,29 @@ func (ec *executionContext) _ExamRoomsPhaseRoom_used(ctx context.Context, field 
 	)
 }
 func (ec *executionContext) fieldContext_ExamRoomsPhaseRoom_used(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseRoom", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseRoom_reserveUsed(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseRoom) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseRoom_reserveUsed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReserveUsed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseRoom_reserveUsed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseRoom", field, false, false, "Int")
 }
 
@@ -31384,6 +31510,29 @@ func (ec *executionContext) _ExamRoomsPhaseSlot_rbauUsed(ctx context.Context, fi
 	)
 }
 func (ec *executionContext) fieldContext_ExamRoomsPhaseSlot_rbauUsed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamRoomsPhaseSlot", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamRoomsPhaseSlot_reserveUsed(ctx context.Context, field graphql.CollectedField, obj *model.ExamRoomsPhaseSlot) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamRoomsPhaseSlot_reserveUsed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReserveUsed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamRoomsPhaseSlot_reserveUsed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ExamRoomsPhaseSlot", field, false, false, "Int")
 }
 
@@ -34714,6 +34863,29 @@ func (ec *executionContext) _GenerationConfig_tbauReductionPercent(ctx context.C
 	)
 }
 func (ec *executionContext) fieldContext_GenerationConfig_tbauReductionPercent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Int")
+}
+
+func (ec *executionContext) _GenerationConfig_tbauBorrowSeats(ctx context.Context, field graphql.CollectedField, obj *model.GenerationConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerationConfig_tbauBorrowSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TbauBorrowSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_GenerationConfig_tbauBorrowSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Int")
 }
 
@@ -69447,7 +69619,7 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
+	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "tbauBorrowSeats", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -69692,6 +69864,13 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 				return it, err
 			}
 			it.TbauReductionPercent = data
+		case "tbauBorrowSeats":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("tbauBorrowSeats"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.TbauBorrowSeats = data
 		case "roomHeatMode":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("roomHeatMode"))
 			data, err := ec.unmarshalNRoomHeatConstraintMode2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomHeatConstraintMode(ctx, v)
@@ -73118,6 +73297,11 @@ func (ec *executionContext) _ExamRoomsPhaseDetail(ctx context.Context, sel ast.S
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "borrowSeats":
+			out.Values[i] = ec._ExamRoomsPhaseDetail_borrowSeats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "assumptions":
 			out.Values[i] = ec._ExamRoomsPhaseDetail_assumptions(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -73221,6 +73405,11 @@ func (ec *executionContext) _ExamRoomsPhaseExam(ctx context.Context, sel ast.Sel
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "reserveSeats":
+			out.Values[i] = ec._ExamRoomsPhaseExam_reserveSeats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -73276,6 +73465,11 @@ func (ec *executionContext) _ExamRoomsPhaseRoom(ctx context.Context, sel ast.Sel
 			}
 		case "used":
 			out.Values[i] = ec._ExamRoomsPhaseRoom_used(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reserveUsed":
+			out.Values[i] = ec._ExamRoomsPhaseRoom_reserveUsed(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -73468,6 +73662,11 @@ func (ec *executionContext) _ExamRoomsPhaseSlot(ctx context.Context, sel ast.Sel
 			}
 		case "rbauUsed":
 			out.Values[i] = ec._ExamRoomsPhaseSlot_rbauUsed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reserveUsed":
+			out.Values[i] = ec._ExamRoomsPhaseSlot_reserveUsed(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -74535,6 +74734,11 @@ func (ec *executionContext) _GenerationConfig(ctx context.Context, sel ast.Selec
 			}
 		case "tbauReductionPercent":
 			out.Values[i] = ec._GenerationConfig_tbauReductionPercent(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "tbauBorrowSeats":
+			out.Values[i] = ec._GenerationConfig_tbauBorrowSeats(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

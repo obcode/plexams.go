@@ -726,17 +726,20 @@ func (st *State) TbauUsage() (bookedExahm, usedExahm, bookedSeb, usedSeb int) {
 }
 
 // SlotUsage is what the EXaHM/SEB exams of one slot take: EXaHM seats (including those of
-// earlier exams still holding their rooms), SEB seats inside the booked T-building rooms,
-// and SEB seats that overflow into the R-building. Uncapped, so an over-booked slot shows.
+// earlier exams still holding their rooms), SEB seats inside the usable booked T-building
+// seats, SEB seats taken from the T-building reserve (a small overflow, see
+// Problem.SebRbau) and SEB seats that overflow into the R-building. Uncapped, so an
+// over-booked slot shows.
 type SlotUsage struct {
-	Exahm, SebTbau, SebRbau int
+	Exahm, SebTbau, SebReserve, SebRbau int
 }
 
 // SlotUsage returns the usage of slot s under the capacity model of the problem.
 func (st *State) SlotUsage(s int) SlotUsage {
 	e := st.slotExahm[s] + st.slotExahmOverrun[s]
 	over := st.P.SebOverflow(s, e, st.slotSeb[s])
-	return SlotUsage{Exahm: e, SebTbau: st.slotSeb[s] - over, SebRbau: over}
+	rbau := st.P.SebRbau(s, e, st.slotSeb[s])
+	return SlotUsage{Exahm: e, SebTbau: st.slotSeb[s] - over, SebReserve: over - rbau, SebRbau: rbau}
 }
 
 func minInt(a, b int) int {
@@ -765,7 +768,11 @@ func overflowCost(st *State) (float64, []optimize.Violation) {
 		c := p.overflowPenalty(s, st.slotExahm[s], st.slotSeb[s])
 		if c > 0 {
 			total += c
-			vs = append(vs, optimize.Violation{Constraint: "tbau-overflow", Message: "EXaHM/SEB-Prüfung außerhalb der gebuchten T-Bau-Kapazität (R-Bau-Überlauf)", Refs: p.slotDayRef(s)})
+			msg := "EXaHM/SEB-Prüfung außerhalb der gebuchten T-Bau-Kapazität (R-Bau-Überlauf)"
+			if st.slotExahm[s] <= p.Slots[s].ExahmSeats && p.SebRbau(s, st.slotExahm[s], st.slotSeb[s]) == 0 {
+				msg = "SEB-Prüfung nutzt Plätze aus der T-Bau-Reserve (kleiner Überlauf, kein R-Bau nötig)"
+			}
+			vs = append(vs, optimize.Violation{Constraint: "tbau-overflow", Message: msg, Refs: p.slotDayRef(s)})
 		}
 	}
 	return total, vs

@@ -25,10 +25,14 @@ func TestGenerationConfigFromInputCopiesEveryField(t *testing.T) {
 			f.SetString("X") // enums are strings; validity is not the point here
 		case reflect.Pointer:
 			v := reflect.New(f.Type().Elem())
-			if v.Elem().Kind() != reflect.Int {
+			switch v.Elem().Kind() {
+			case reflect.Int:
+				v.Elem().SetInt(int64(7 + i))
+			case reflect.Float64:
+				v.Elem().SetFloat(float64(i) + 0.5)
+			default:
 				t.Fatalf("input field %s: pointer to %s, which this test does not know how to fill", in.Type().Field(i).Name, v.Elem().Kind())
 			}
-			v.Elem().SetInt(int64(7 + i))
 			f.Set(v)
 		default:
 			t.Fatalf("input field %s has kind %s, which this test does not know how to fill", in.Type().Field(i).Name, f.Kind())

@@ -72,6 +72,9 @@ func fillExamWeightDefaults(cfg *model.GenerationConfig) {
 		cfg.ExamHole = w.Hole
 		cfg.ExamClosenessFalloffMin = w.ClosenessFalloffMin
 	}
+	if cfg.ExamParallelSections == 0 { // added after the exam-weight group
+		cfg.ExamParallelSections = examplan.DefaultWeights().Section
+	}
 	if cfg.PreplanCapacityFactor == 0 {
 		cfg.PreplanCapacityFactor = preplanCapacityFactor
 	}
@@ -184,6 +187,9 @@ func examScheduleWeights(cfg *model.GenerationConfig) examplan.Weights {
 	w.WorstCase = cfg.ExamWorstCase
 	w.RepeatFactor = cfg.ExamRepeatFactor
 	w.Attract = cfg.ExamAttract
+	if cfg.ExamParallelSections > 0 {
+		w.Section = cfg.ExamParallelSections
+	}
 	w.SlotLoad = cfg.ExamSlotLoad
 	w.LoadThreshold = cfg.ExamLoadThreshold
 	w.Unplaced = cfg.ExamUnplaced

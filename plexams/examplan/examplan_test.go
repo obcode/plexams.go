@@ -805,3 +805,86 @@ func TestCrossCampusSameDayPenalty(t *testing.T) {
 			DefaultWeights().CrossCampus, cross, same)
 	}
 }
+
+// TestSolvePullsParallelSectionsTogether: two sections of one exam whose cohorts write
+// the same other exams end up at the same time.
+func TestSolvePullsParallelSectionsTogether(t *testing.T) {
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 30, Module: "Mathe", Program: "WT"}, // section 1
+		{ID: 2, Ancodes: []int{2}, Seats: 30, Module: "Mathe", Program: "WT"}, // section 2
+		{ID: 3, Ancodes: []int{3}, Seats: 60, Module: "BWL", Program: "WT"},
+		{ID: 4, Ancodes: []int{4}, Seats: 60, Module: "Recht", Program: "WT"},
+	}
+	students := []Student{
+		{ID: "a", Pairs: []Pair{{A: 0, B: 2, Weight: 1}, {A: 0, B: 3, Weight: 1}, {A: 2, B: 3, Weight: 1}}},
+		{ID: "b", Pairs: []Pair{{A: 1, B: 2, Weight: 1}, {A: 1, B: 3, Weight: 1}, {A: 2, B: 3, Weight: 1}}},
+	}
+	w := DefaultWeights()
+	w.SlotLoad = 0 // isolate the section term from the even-distribution term
+	w.Hole = 0
+	p := NewProblem(testSlots(), units, students, AttractPairs(units, 5), w)
+	st, _ := Solve(p, fastOpts(), false)
+
+	if st.SlotOf[0] != st.SlotOf[1] {
+		t.Errorf("parallel sections not in the same slot: %v", st.SlotOf)
+	}
+	d := st.Diagnostics()
+	if d.SectionPairs != 1 || d.SectionPairsApart != 0 {
+		t.Errorf("diagnostics: sections %d, apart %d; want 1, 0", d.SectionPairs, d.SectionPairsApart)
+	}
+	if _, vs := (sectionC{w}).Cost(st); len(vs) != 0 {
+		t.Errorf("unexpected section violations: %+v", vs)
+	}
+}
+
+// TestSectionPreferenceYieldsToStudentClash: a student registered in both sections
+// forbids the same slot (hard) and the spread outweighs the pull, so they land on
+// different days — the section term is a preference, not a constraint.
+func TestSectionPreferenceYieldsToStudentClash(t *testing.T) {
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 30, Module: "Mathe", Program: "WT"},
+		{ID: 2, Ancodes: []int{2}, Seats: 30, Module: "Mathe", Program: "WT"},
+	}
+	students := []Student{{ID: "x", Pairs: []Pair{{A: 0, B: 1, Weight: 1}}}}
+	w := DefaultWeights()
+	w.SlotLoad = 0
+	w.Hole = 0
+	p := NewProblem(testSlots(), units, students, AttractPairs(units, 5), w)
+	st, _ := Solve(p, fastOpts(), false)
+
+	if st.SlotOf[0] == st.SlotOf[1] {
+		t.Fatalf("student clash ignored: %v", st.SlotOf)
+	}
+	if vs := p.Registry().HardViolations(st); len(vs) != 0 {
+		t.Errorf("unexpected hard violations: %+v", vs)
+	}
+	if _, vs := (sectionC{w}).Cost(st); len(vs) != 1 {
+		t.Errorf("want one reported section pair apart, got %+v", vs)
+	}
+}
+
+// TestSectionWeightScalesAttractCost: a section pair costs Section per position apart,
+// a small-examer pair Attract — and the incremental total matches the full recompute.
+func TestSectionWeightScalesAttractCost(t *testing.T) {
+	units := []Unit{
+		{ID: 1, Ancodes: []int{1}, Seats: 3, Fixed: true, FixedSlot: 0},
+		{ID: 2, Ancodes: []int{2}, Seats: 3, Fixed: true, FixedSlot: 1},
+		{ID: 3, Ancodes: []int{3}, Seats: 3, Fixed: true, FixedSlot: 0},
+		{ID: 4, Ancodes: []int{4}, Seats: 3, Fixed: true, FixedSlot: 1},
+	}
+	attract := []AttractPair{
+		{A: 0, B: 1, Weight: 1, Kind: AttractSection},
+		{A: 2, B: 3, Weight: 1, Kind: AttractSmallExamer},
+	}
+	w := DefaultWeights()
+	p := NewProblem(testSlots(), units, nil, attract, w)
+	st, _ := Solve(p, fastOpts(), false)
+	sec, _ := attractCostOf(st, AttractSection)
+	small, _ := attractCostOf(st, AttractSmallExamer)
+	if sec != w.Section || small != w.Attract {
+		t.Errorf("section cost %.0f (want %.0f), small cost %.0f (want %.0f)", sec, w.Section, small, w.Attract)
+	}
+	if full := fullCost(st); math.Abs(st.Cost()-full) > 1e-6 {
+		t.Errorf("incremental cost %.4f != full %.4f", st.Cost(), full)
+	}
+}

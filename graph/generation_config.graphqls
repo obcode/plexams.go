@@ -90,8 +90,10 @@ type GenerationConfig {
   examWorstCase: Float!
   "down-weight applied to (likely) repeat-exam conflict pairs (0..1)."
   examRepeatFactor: Float!
-  "attract: pull parallel sections / small same-examer exams close together."
+  "attract: pull small exams of the same examer close together."
   examAttract: Float!
+  "parallel sections (Züge: same module, same program): per start time apart on the same day; another day costs at least 6×. 0 in a stored config = default."
+  examParallelSections: Float!
   "even distribution: convex penalty on the seat load per start time."
   examSlotLoad: Float!
   "soft seat threshold per start time for the slot-load term."
@@ -158,6 +160,8 @@ input GenerationConfigInput {
   examWorstCase: Float!
   examRepeatFactor: Float!
   examAttract: Float!
+  "optional: omitted or 0 = tuned default."
+  examParallelSections: Float
   examSlotLoad: Float!
   examLoadThreshold: Int!
   examUnplaced: Float!

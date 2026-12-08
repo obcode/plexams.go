@@ -155,7 +155,7 @@ type offGridFixedExam struct {
 // buildExamPlanProblem assembles the exam-schedule optimization problem from the
 // current data: assembled exams to plan (movable), fixed obstacles (locked / external
 // / not-planned-by-me), per-student conflict pairs, EXaHM slot capacities and the
-// attract pairs (parallel sections / small same-examer exams).
+// attract pairs (parallel sections of one exam / small same-examer exams).
 func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPhase bool) (*examplan.Problem, *examPlanBuildInfo, error) {
 	sc := p.semesterConfig
 	if sc == nil {
@@ -1191,6 +1191,10 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 			d.Adjacent, d.SameDay, d.StudentsWithSameDay, d.NextDay))
 		if d.InteriorHoles > 0 {
 			reporter.Println(fmt.Sprintf("leere Startzeiten mitten am Tag: %d (ungünstig für die Aufsichtenplanung)", d.InteriorHoles))
+		}
+		if d.SectionPairs > 0 {
+			reporter.Println(fmt.Sprintf("Parallelzüge: %d von %d Paaren zur selben Zeit, %d an verschiedenen Tagen",
+				d.SectionPairs-d.SectionPairsApart, d.SectionPairs, d.SectionPairsOtherDay))
 		}
 	}
 

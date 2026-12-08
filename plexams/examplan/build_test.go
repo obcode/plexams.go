@@ -6,27 +6,61 @@ import (
 )
 
 func TestAttractPairs(t *testing.T) {
-	// units 0,1: same module+program, different examer -> parallel sections -> attract
-	// unit 2: same module+program as 0/1 but SAME examer as 0 -> no parallel-section pair
-	// units 3,4: small exams (Seats<=5) of the same examer 99 -> attract
-	// unit 5: fixed -> ignored entirely
+	// units 0,1,2: same module+program -> parallel sections, whoever examines them
+	// unit 3: same module, other program -> a different exam, no pair
+	// unit 4: fixed section of M1/IF -> pulls the movable sections toward it
+	// unit 5: fixed section of M1/IF as well -> no pair with the other fixed unit 4
+	// units 6,7: small exams (Seats<=5) of the same examer 99 -> attract (small kind)
 	units := []Unit{
 		{Module: "M1", Program: "IF", Examer: 10, Seats: 100},              // 0
 		{Module: "M1", Program: "IF", Examer: 20, Seats: 100},              // 1
-		{Module: "M1", Program: "IF", Examer: 10, Seats: 100},              // 2
-		{Module: "M2", Program: "IB", Examer: 99, Seats: 3},                // 3
-		{Module: "M3", Program: "IB", Examer: 99, Seats: 4},                // 4
-		{Module: "M1", Program: "IF", Examer: 30, Seats: 100, Fixed: true}, // 5 (ignored)
+		{Module: "M1", Program: "IF", Examer: 10, Seats: 100},              // 2 (same examer as 0)
+		{Module: "M1", Program: "WD", Examer: 10, Seats: 100},              // 3 (other program)
+		{Module: "M1", Program: "IF", Examer: 30, Seats: 100, Fixed: true}, // 4
+		{Module: "M1", Program: "IF", Examer: 40, Seats: 100, Fixed: true}, // 5
+		{Module: "M2", Program: "IB", Examer: 99, Seats: 3},                // 6
+		{Module: "M3", Program: "IB", Examer: 99, Seats: 4},                // 7
 	}
 	got := AttractPairs(units, 5)
 
 	want := []AttractPair{
-		{A: 0, B: 1, Weight: 1}, // parallel sections (examer 10 vs 20)
-		{A: 1, B: 2, Weight: 1}, // parallel sections (examer 20 vs 10)
-		{A: 3, B: 4, Weight: 1}, // small exams, same examer 99
+		{A: 0, B: 1, Weight: 1, Kind: AttractSection},
+		{A: 0, B: 2, Weight: 1, Kind: AttractSection},
+		{A: 0, B: 4, Weight: 1, Kind: AttractSection},
+		{A: 0, B: 5, Weight: 1, Kind: AttractSection},
+		{A: 1, B: 2, Weight: 1, Kind: AttractSection},
+		{A: 1, B: 4, Weight: 1, Kind: AttractSection},
+		{A: 1, B: 5, Weight: 1, Kind: AttractSection},
+		{A: 2, B: 4, Weight: 1, Kind: AttractSection},
+		{A: 2, B: 5, Weight: 1, Kind: AttractSection},
+		{A: 6, B: 7, Weight: 1, Kind: AttractSmallExamer},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("AttractPairs =\n  %+v\nwant\n  %+v", got, want)
+	}
+}
+
+func TestAttractPairsSectionWinsOverSmallExamer(t *testing.T) {
+	// two small sections of one exam with the same examer: one pair, section kind.
+	units := []Unit{
+		{Module: "M", Program: "P", Examer: 7, Seats: 2},
+		{Module: "M", Program: "P", Examer: 7, Seats: 3},
+	}
+	want := []AttractPair{{A: 0, B: 1, Weight: 1, Kind: AttractSection}}
+	if got := AttractPairs(units, 5); !reflect.DeepEqual(got, want) {
+		t.Errorf("AttractPairs = %+v, want %+v", got, want)
+	}
+}
+
+func TestAttractPairsNeedModuleAndProgram(t *testing.T) {
+	units := []Unit{
+		{Module: "M", Program: "", Examer: 1, Seats: 50},
+		{Module: "M", Program: "", Examer: 2, Seats: 50},
+		{Module: "", Program: "P", Examer: 1, Seats: 50},
+		{Module: "", Program: "P", Examer: 2, Seats: 50},
+	}
+	if got := AttractPairs(units, 5); len(got) != 0 {
+		t.Errorf("AttractPairs = %+v, want none", got)
 	}
 }
 

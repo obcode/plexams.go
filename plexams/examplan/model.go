@@ -136,7 +136,7 @@ func (st *State) initCost() {
 	for _, ap := range p.Attract {
 		a, b := st.SlotOf[ap.A], st.SlotOf[ap.B]
 		if a >= 0 && b >= 0 {
-			st.attractTotal += ap.Weight * p.farness(a, b)
+			st.attractTotal += p.attractWeight(ap) * p.farness(a, b)
 		}
 	}
 	st.slotLoadTotal = 0
@@ -690,17 +690,40 @@ func spreadCost(st *State) (float64, []optimize.Violation) {
 	return total, nil
 }
 
+// attractCost is the full attract cost over all pairs (both kinds) — the reference for
+// the incrementally maintained attractTotal.
 func attractCost(st *State) (float64, []optimize.Violation) {
+	small, _ := attractCostOf(st, AttractSmallExamer)
+	section, vs := attractCostOf(st, AttractSection)
+	return small + section, vs
+}
+
+// attractCostOf is the attract cost of the pairs of one kind. For parallel sections it
+// also reports every pair that did not end up in the same slot.
+func attractCostOf(st *State, kind AttractKind) (float64, []optimize.Violation) {
 	p := st.P
 	var total float64
+	var vs []optimize.Violation
 	for _, ap := range p.Attract {
+		if ap.Kind != kind {
+			continue
+		}
 		a, b := st.SlotOf[ap.A], st.SlotOf[ap.B]
 		if a < 0 || b < 0 {
 			continue
 		}
-		total += ap.Weight * p.farness(a, b)
+		c := p.attractWeight(ap) * p.farness(a, b)
+		total += c
+		if kind == AttractSection && a != b {
+			refs := append(append([]int{}, p.Units[ap.A].Ancodes...), p.Units[ap.B].Ancodes...)
+			msg := "Parallelzüge nicht zur selben Zeit"
+			if p.dayOfSlot[a] != p.dayOfSlot[b] {
+				msg = "Parallelzüge an verschiedenen Tagen"
+			}
+			vs = append(vs, optimize.Violation{Constraint: "parallel-sections", Message: msg, Refs: refs, Penalty: c})
+		}
 	}
-	return total, nil
+	return total, vs
 }
 
 func slotLoadCost(st *State) (float64, []optimize.Violation) {

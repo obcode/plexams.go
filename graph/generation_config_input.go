@@ -35,6 +35,7 @@ func generationConfigFromInput(input model.GenerationConfigInput) *model.Generat
 		ExamWorstCase:           input.ExamWorstCase,
 		ExamRepeatFactor:        input.ExamRepeatFactor,
 		ExamAttract:             input.ExamAttract,
+		ExamParallelSections:    floatOrZero(input.ExamParallelSections),
 		ExamSlotLoad:            input.ExamSlotLoad,
 		ExamLoadThreshold:       input.ExamLoadThreshold,
 		ExamUnplaced:            input.ExamUnplaced,
@@ -54,4 +55,13 @@ func generationConfigFromInput(input model.GenerationConfigInput) *model.Generat
 		RoomChurn:               input.RoomChurn,
 		RoomHeatBaselineHour:    input.RoomHeatBaselineHour,
 	}
+}
+
+// floatOrZero dereferences an optional input float; nil (omitted) becomes 0, which the
+// config backfill then replaces with the tuned default.
+func floatOrZero(f *float64) float64 {
+	if f == nil {
+		return 0
+	}
+	return *f
 }

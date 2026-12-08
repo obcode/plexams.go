@@ -2,52 +2,69 @@ package examplan
 
 import "sort"
 
-// AttractPairs computes the attract pairs among the movable (non-fixed) units: parallel
-// sections (same module+program, different examer) and small exams (at most
-// smallExamThreshold seats) of the same examer. Fixed units are ignored. The result is
-// deduplicated on the unit-index pair and sorted (A<B) so a re-run is deterministic.
-// A and B are indices into units.
+// SectionKey identifies the parallel sections (Züge) of one exam: the same module in
+// the same program. Exams with the same module name in another program are different
+// exams. An empty module or program yields "" (not groupable).
+func SectionKey(module, program string) string {
+	if module == "" || program == "" {
+		return ""
+	}
+	return module + "|" + program
+}
+
+// AttractPairs computes the attract pairs: parallel sections (same module+program,
+// regardless of the examer; at least one of the two movable, so a fixed section pulls
+// its movable partner toward it) and small exams (at most smallExamThreshold seats) of
+// the same examer (movable only). The result is deduplicated on the unit-index pair —
+// a pair that is both keeps the section kind — and sorted (A<B) so a re-run is
+// deterministic. A and B are indices into units.
 func AttractPairs(units []Unit, smallExamThreshold int) []AttractPair {
-	attractSet := make(map[[2]int]bool)
-	addAttract := func(a, b int) {
+	attractSet := make(map[[2]int]AttractKind)
+	addAttract := func(a, b int, kind AttractKind) {
 		if a == b {
 			return
 		}
 		if a > b {
 			a, b = b, a
 		}
-		attractSet[[2]int{a, b}] = true
+		if old, ok := attractSet[[2]int{a, b}]; ok && old == AttractSection {
+			return
+		}
+		attractSet[[2]int{a, b}] = kind
 	}
-	byModProg := make(map[string][]int)
+	bySection := make(map[string][]int)
 	byExamer := make(map[int][]int)
 	for i := range units {
+		if k := SectionKey(units[i].Module, units[i].Program); k != "" {
+			bySection[k] = append(bySection[k], i)
+		}
 		if units[i].Fixed {
 			continue
 		}
-		byModProg[units[i].Module+"|"+units[i].Program] = append(byModProg[units[i].Module+"|"+units[i].Program], i)
 		if units[i].Seats <= smallExamThreshold && units[i].Examer != 0 {
 			byExamer[units[i].Examer] = append(byExamer[units[i].Examer], i)
 		}
 	}
-	for _, list := range byModProg { // parallel sections: same module+program, different examer
+	for _, list := range bySection { // parallel sections: same module+program
 		for i := 0; i < len(list); i++ {
 			for j := i + 1; j < len(list); j++ {
-				if units[list[i]].Examer != units[list[j]].Examer {
-					addAttract(list[i], list[j])
+				if units[list[i]].Fixed && units[list[j]].Fixed {
+					continue // nothing to move
 				}
+				addAttract(list[i], list[j], AttractSection)
 			}
 		}
 	}
 	for _, list := range byExamer { // small exams of the same examer
 		for i := 0; i < len(list); i++ {
 			for j := i + 1; j < len(list); j++ {
-				addAttract(list[i], list[j])
+				addAttract(list[i], list[j], AttractSmallExamer)
 			}
 		}
 	}
 	attract := make([]AttractPair, 0, len(attractSet))
-	for k := range attractSet {
-		attract = append(attract, AttractPair{A: k[0], B: k[1], Weight: 1})
+	for k, kind := range attractSet {
+		attract = append(attract, AttractPair{A: k[0], B: k[1], Weight: 1, Kind: kind})
 	}
 	sort.Slice(attract, func(i, j int) bool {
 		if attract[i].A != attract[j].A {

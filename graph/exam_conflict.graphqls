@@ -91,7 +91,7 @@ extend type Query {
   studentConflictDecisions: [StudentConflictDecision!]!
   "Exam pairs declared as allowed to share a slot (no student legitimately sits both)."
   examsCanShareSlot: [ExamPair!]!
-  "Auto-detected canShareSlot candidates (same module+program, different examer) not yet declared."
+  "Auto-detected canShareSlot candidates (parallel sections: same module in the same program) not yet declared."
   canShareSlotSuggestions: [ExamPair!]!
 }
 

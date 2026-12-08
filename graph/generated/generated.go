@@ -605,6 +605,7 @@ type ComplexityRoot struct {
 		ExamDayFactor           func(childComplexity int) int
 		ExamHole                func(childComplexity int) int
 		ExamLoadThreshold       func(childComplexity int) int
+		ExamParallelSections    func(childComplexity int) int
 		ExamRepeatFactor        func(childComplexity int) int
 		ExamSameDay             func(childComplexity int) int
 		ExamSlotLoad            func(childComplexity int) int
@@ -4920,6 +4921,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.GenerationConfig.ExamLoadThreshold(childComplexity), true
+	case "GenerationConfig.examParallelSections":
+		if e.ComplexityRoot.GenerationConfig.ExamParallelSections == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerationConfig.ExamParallelSections(childComplexity), true
 	case "GenerationConfig.examRepeatFactor":
 		if e.ComplexityRoot.GenerationConfig.ExamRepeatFactor == nil {
 			break
@@ -14410,7 +14417,7 @@ extend type Query {
   studentConflictDecisions: [StudentConflictDecision!]!
   "Exam pairs declared as allowed to share a slot (no student legitimately sits both)."
   examsCanShareSlot: [ExamPair!]!
-  "Auto-detected canShareSlot candidates (same module+program, different examer) not yet declared."
+  "Auto-detected canShareSlot candidates (parallel sections: same module in the same program) not yet declared."
   canShareSlotSuggestions: [ExamPair!]!
 }
 
@@ -14770,8 +14777,10 @@ type GenerationConfig {
   examWorstCase: Float!
   "down-weight applied to (likely) repeat-exam conflict pairs (0..1)."
   examRepeatFactor: Float!
-  "attract: pull parallel sections / small same-examer exams close together."
+  "attract: pull small exams of the same examer close together."
   examAttract: Float!
+  "parallel sections (Züge: same module, same program): per start time apart on the same day; another day costs at least 6×. 0 in a stored config = default."
+  examParallelSections: Float!
   "even distribution: convex penalty on the seat load per start time."
   examSlotLoad: Float!
   "soft seat threshold per start time for the slot-load term."
@@ -14838,6 +14847,8 @@ input GenerationConfigInput {
   examWorstCase: Float!
   examRepeatFactor: Float!
   examAttract: Float!
+  "optional: omitted or 0 = tuned default."
+  examParallelSections: Float
   examSlotLoad: Float!
   examLoadThreshold: Int!
   examUnplaced: Float!
@@ -18827,6 +18838,8 @@ func (ec *executionContext) childFields_GenerationConfig(ctx context.Context, fi
 		return ec.fieldContext_GenerationConfig_examRepeatFactor(ctx, field)
 	case "examAttract":
 		return ec.fieldContext_GenerationConfig_examAttract(ctx, field)
+	case "examParallelSections":
+		return ec.fieldContext_GenerationConfig_examParallelSections(ctx, field)
 	case "examSlotLoad":
 		return ec.fieldContext_GenerationConfig_examSlotLoad(ctx, field)
 	case "examLoadThreshold":
@@ -34972,6 +34985,29 @@ func (ec *executionContext) _GenerationConfig_examAttract(ctx context.Context, f
 	)
 }
 func (ec *executionContext) fieldContext_GenerationConfig_examAttract(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Float")
+}
+
+func (ec *executionContext) _GenerationConfig_examParallelSections(ctx context.Context, field graphql.CollectedField, obj *model.GenerationConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerationConfig_examParallelSections(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamParallelSections, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_GenerationConfig_examParallelSections(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Float")
 }
 
@@ -70011,7 +70047,7 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "tbauBorrowSeats", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
+	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examParallelSections", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "tbauBorrowSeats", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -70193,6 +70229,13 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 				return it, err
 			}
 			it.ExamAttract = data
+		case "examParallelSections":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("examParallelSections"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExamParallelSections = data
 		case "examSlotLoad":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("examSlotLoad"))
 			data, err := ec.unmarshalNFloat2float64(ctx, v)
@@ -75144,6 +75187,11 @@ func (ec *executionContext) _GenerationConfig(ctx context.Context, sel ast.Selec
 			}
 		case "examAttract":
 			out.Values[i] = ec._GenerationConfig_examAttract(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "examParallelSections":
+			out.Values[i] = ec._GenerationConfig_examParallelSections(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -90252,6 +90300,23 @@ func (ec *executionContext) marshalOExamerInPlan2ᚕᚖgithubᚗcomᚋobcodeᚋp
 	}
 
 	return ret
+}
+
+func (ec *executionContext) unmarshalOFloat2ᚖfloat64(ctx context.Context, v any) (*float64, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := graphql.UnmarshalFloatContext(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOFloat2ᚖfloat64(ctx context.Context, sel ast.SelectionSet, v *float64) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	_ = sel
+	res := graphql.MarshalFloatContext(*v)
+	return graphql.WrapContextMarshaler(ctx, res)
 }
 
 func (ec *executionContext) unmarshalOInquiryKind2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐInquiryKind(ctx context.Context, v any) (*model.InquiryKind, error) {

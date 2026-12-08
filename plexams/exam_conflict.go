@@ -8,6 +8,7 @@ import (
 
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/conflictcalc"
+	"github.com/obcode/plexams.go/plexams/examplan"
 	"github.com/obcode/plexams.go/plexams/repeatcalc"
 	"github.com/rs/zerolog/log"
 )
@@ -195,7 +196,8 @@ func (p *Plexams) ExamsCanShareSlot(ctx context.Context) ([]*model.ExamPair, err
 }
 
 // CanShareSlotSuggestions returns auto-detected canShareSlot candidates (same
-// module+program, different examer) that are not yet declared.
+// module in the same program — parallel sections, whoever examines them) that are not
+// yet declared.
 func (p *Plexams) CanShareSlotSuggestions(ctx context.Context) ([]*model.ExamPair, error) {
 	assembled, err := p.dbClient.GetAssembledExams(ctx)
 	if err != nil {
@@ -213,7 +215,10 @@ func (p *Plexams) CanShareSlotSuggestions(ctx context.Context) ([]*model.ExamPai
 
 	byKey := make(map[string][]*model.AssembledExam)
 	for _, e := range assembled {
-		key := e.ZpaExam.Module + "|" + firstProgram(e)
+		key := examplan.SectionKey(e.ZpaExam.Module, firstProgram(e))
+		if key == "" {
+			continue
+		}
 		byKey[key] = append(byKey[key], e)
 	}
 	info := p.examInfoMap(ctx)
@@ -221,9 +226,6 @@ func (p *Plexams) CanShareSlotSuggestions(ctx context.Context) ([]*model.ExamPai
 	for _, list := range byKey {
 		for i := 0; i < len(list); i++ {
 			for j := i + 1; j < len(list); j++ {
-				if list[i].ZpaExam.MainExamerID == list[j].ZpaExam.MainExamerID {
-					continue
-				}
 				a, b := conflictcalc.NormPair(list[i].Ancode, list[j].Ancode)
 				if existing[[2]int{a, b}] {
 					continue

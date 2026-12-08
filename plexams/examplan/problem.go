@@ -94,22 +94,41 @@ type Student struct {
 	Pairs []Pair
 }
 
+// AttractKind says why two units attract each other; it selects the weight that scales
+// the pair's distance (Weights.Section or Weights.Attract).
+type AttractKind int
+
+const (
+	// AttractSmallExamer: small exams of the same examer (a mild tie-breaker, Weights.Attract).
+	AttractSmallExamer AttractKind = iota
+	// AttractSection: parallel sections (Züge) of the same exam — same module in the same
+	// program. They should run at the same time (Weights.Section).
+	AttractSection
+)
+
 // AttractPair are two units that should sit close (ideally same slot): parallel
-// sections of the same module, or small exams of the same examer.
+// sections of the same module, or small exams of the same examer. Weight is a
+// per-pair multiplier on top of the kind's weight.
 type AttractPair struct {
 	A, B   int
 	Weight float64
+	Kind   AttractKind
 }
 
 // Weights scale the soft objective. Placeholder values — to be calibrated against
 // real data (Test26SS).
 type Weights struct {
-	Adjacent      float64 // same day, adjacent slot (very bad)
-	SameDay       float64 // same day, non-adjacent
-	DayFactor     float64 // different days: DayFactor / calendarDaysBetween
-	WorstCase     float64 // convex per-student term: + WorstCase * P_s^2
-	RepeatFactor  float64 // multiplier applied (at build time) to repeat-tolerable pairs
-	Attract       float64 // per distance rank for attract pairs (want them close)
+	Adjacent     float64 // same day, adjacent slot (very bad)
+	SameDay      float64 // same day, non-adjacent
+	DayFactor    float64 // different days: DayFactor / calendarDaysBetween
+	WorstCase    float64 // convex per-student term: + WorstCase * P_s^2
+	RepeatFactor float64 // multiplier applied (at build time) to repeat-tolerable pairs
+	Attract      float64 // per distance rank for small same-examer exams (want them close)
+	// Section is the per-distance-rank weight for parallel sections (Züge) of the same
+	// exam: 0 in the same slot, Section per position apart on the same day, and at least
+	// 6·Section on different days. Strong enough to beat a mild spread trade-off, but
+	// below a student's directly-consecutive pair, so it stays a preference.
+	Section       float64
 	SlotLoad      float64 // convex penalty per seat over LoadThreshold in a slot
 	LoadThreshold int     // soft seat threshold per slot
 	Unplaced      float64 // penalty per unplaced unit (dominant)
@@ -156,7 +175,8 @@ func DefaultWeights() Weights {
 		WorstCase:     0.05,
 		RepeatFactor:  0.3,
 		Attract:       50,
-		SlotLoad:      2, // even distribution over slots (deviation from ideal load)²
+		Section:       400, // parallel sections: next start time 400, another day >= 2400
+		SlotLoad:      2,   // even distribution over slots (deviation from ideal load)²
 		LoadThreshold: 200,
 		Unplaced:      1_000_000,
 		CrossCampus:   3000,
@@ -432,7 +452,16 @@ type Problem struct {
 
 type attractRef struct {
 	other  int
-	weight float64
+	weight float64 // effective weight (kind weight · pair multiplier)
+}
+
+// attractWeight is the effective weight of an attract pair: its multiplier times the
+// weight of its kind.
+func (p *Problem) attractWeight(ap AttractPair) float64 {
+	if ap.Kind == AttractSection {
+		return ap.Weight * p.W.Section
+	}
+	return ap.Weight * p.W.Attract
 }
 
 // NewProblem validates the input and precomputes derived structures.
@@ -485,8 +514,9 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 
 	p.unitAttract = make([][]attractRef, len(p.Units))
 	for _, ap := range p.Attract {
-		p.unitAttract[ap.A] = append(p.unitAttract[ap.A], attractRef{ap.B, ap.Weight})
-		p.unitAttract[ap.B] = append(p.unitAttract[ap.B], attractRef{ap.A, ap.Weight})
+		w := p.attractWeight(ap)
+		p.unitAttract[ap.A] = append(p.unitAttract[ap.A], attractRef{ap.B, w})
+		p.unitAttract[ap.B] = append(p.unitAttract[ap.B], attractRef{ap.A, w})
 	}
 
 	// day grouping (for the interior-hole and same-day penalties): collect slot indices per
@@ -659,8 +689,9 @@ func (p *Problem) closeness(a, b int) float64 {
 	return p.W.DayFactor * 24.0 / hours
 }
 
-// farness is the attract penalty (we want the pair close): 0 in the same slot, then
-// growing with distance so the solver pulls them together.
+// farness is the unitless attract distance (we want the pair close): 0 in the same slot,
+// then growing with distance so the solver pulls them together. The caller scales it by
+// the pair's weight (attractWeight).
 func (p *Problem) farness(a, b int) float64 {
 	if a == b {
 		return 0
@@ -668,11 +699,11 @@ func (p *Problem) farness(a, b int) float64 {
 	if p.dayOfSlot[a] == p.dayOfSlot[b] {
 		if p.W.ClosenessFalloffMin > 0 {
 			// continuous: distance grows with the real time gap (hours).
-			return p.W.Attract * math.Abs(p.Slots[a].Start.Sub(p.Slots[b].Start).Hours())
+			return math.Abs(p.Slots[a].Start.Sub(p.Slots[b].Start).Hours())
 		}
-		return p.W.Attract * float64(abs(p.slotDayPos[a]-p.slotDayPos[b]))
+		return float64(abs(p.slotDayPos[a] - p.slotDayPos[b]))
 	}
-	return p.W.Attract * float64(calDays(p.Slots[a].Start, p.Slots[b].Start)+5) // different day: at least beyond any intra-day distance
+	return float64(calDays(p.Slots[a].Start, p.Slots[b].Start) + 5) // different day: at least beyond any intra-day distance
 }
 
 // slotDayRef returns a human-readable reference for slot index s as a derived

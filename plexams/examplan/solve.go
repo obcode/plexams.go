@@ -196,7 +196,7 @@ func addedCost(st *State, u, s int) float64 {
 			continue
 		}
 		if so := st.SlotOf[other]; so >= 0 {
-			c += ap.Weight * p.farness(s, so)
+			c += p.attractWeight(ap) * p.farness(s, so)
 		}
 	}
 	seats := p.Units[u].Seats
@@ -244,7 +244,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			fixedC{}, allowedC{}, sameStudentC{}, capacityC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			spreadC{p.W}, attractC{p.W}, slotLoadC{p.W}, holeC{p.W}, tbauFillC{p.W}, overflowC{p.W}, timeOfDayC{p.W}, placementC{p.W},
+			spreadC{p.W}, sectionC{p.W}, attractC{p.W}, slotLoadC{p.W}, holeC{p.W}, tbauFillC{p.W}, overflowC{p.W}, timeOfDayC{p.W}, placementC{p.W},
 		},
 	}
 }
@@ -336,10 +336,22 @@ func (spreadC) Cost(st *State) (float64, []optimize.Violation) { return spreadCo
 type attractC struct{ w Weights }
 
 func (c attractC) Info() optimize.Info {
-	return optimize.Info{Name: "attract", Title: "Zusammen legen", Kind: optimize.KindSoft, Weight: c.w.Attract, Tier: 20,
-		Description: "Parallelgruppen desselben Moduls und kleine Prüfungen derselben Prüferin bzw. desselben Prüfers möglichst zur selben Zeit."}
+	return optimize.Info{Name: "attract", Title: "Kleine Prüfungen zusammen legen", Kind: optimize.KindSoft, Weight: c.w.Attract, Tier: 20,
+		Description: "Kleine Prüfungen derselben Prüferin bzw. desselben Prüfers möglichst zur selben Zeit."}
 }
-func (attractC) Cost(st *State) (float64, []optimize.Violation) { return attractCost(st) }
+func (attractC) Cost(st *State) (float64, []optimize.Violation) {
+	return attractCostOf(st, AttractSmallExamer)
+}
+
+type sectionC struct{ w Weights }
+
+func (c sectionC) Info() optimize.Info {
+	return optimize.Info{Name: "parallel-sections", Title: "Parallelzüge zusammen", Kind: optimize.KindSoft, Weight: c.w.Section, Tier: 15,
+		Description: "Parallelzüge derselben Prüfung (gleiches Modul im selben Studiengang) möglichst zur selben Zeit, sonst möglichst nah am selben Tag."}
+}
+func (sectionC) Cost(st *State) (float64, []optimize.Violation) {
+	return attractCostOf(st, AttractSection)
+}
 
 type slotLoadC struct{ w Weights }
 

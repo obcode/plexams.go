@@ -801,8 +801,10 @@ type GenerationConfig struct {
 	ExamWorstCase float64 `json:"examWorstCase"`
 	// down-weight applied to (likely) repeat-exam conflict pairs (0..1).
 	ExamRepeatFactor float64 `json:"examRepeatFactor"`
-	// attract: pull parallel sections / small same-examer exams close together.
+	// attract: pull small exams of the same examer close together.
 	ExamAttract float64 `json:"examAttract"`
+	// parallel sections (Züge: same module, same program): per start time apart on the same day; another day costs at least 6×. 0 in a stored config = default.
+	ExamParallelSections float64 `json:"examParallelSections"`
 	// even distribution: convex penalty on the seat load per start time.
 	ExamSlotLoad float64 `json:"examSlotLoad"`
 	// soft seat threshold per start time for the slot-load term.
@@ -842,39 +844,41 @@ type GenerationConfig struct {
 }
 
 type GenerationConfigInput struct {
-	Iterations              int                           `json:"iterations"`
-	StartTemp               float64                       `json:"startTemp"`
-	EndTemp                 float64                       `json:"endTemp"`
-	ToleranceMin            int                           `json:"toleranceMin"`
-	MaxSpanHours            float64                       `json:"maxSpanHours"`
-	WeightMinuteBalance     float64                       `json:"weightMinuteBalance"`
-	WeightBeyondTolerance   float64                       `json:"weightBeyondTolerance"`
-	WeightOverTargetFactor  float64                       `json:"weightOverTargetFactor"`
-	WeightCoverage          float64                       `json:"weightCoverage"`
-	WeightMaxDays           float64                       `json:"weightMaxDays"`
-	WeightPreferExamDays    float64                       `json:"weightPreferExamDays"`
-	WeightDistribution      float64                       `json:"weightDistribution"`
-	WeightDaySpan           float64                       `json:"weightDaySpan"`
-	SlotTimeMode            SlotTimeConstraintMode        `json:"slotTimeMode"`
-	SlotTimeEnforcement     SlotTimeConstraintEnforcement `json:"slotTimeEnforcement"`
-	SlotTimeWeight          float64                       `json:"slotTimeWeight"`
-	SlotTimeWinterEarliest  string                        `json:"slotTimeWinterEarliest"`
-	SlotTimeSummerLatest    string                        `json:"slotTimeSummerLatest"`
-	SlotTimeGradientWeight  float64                       `json:"slotTimeGradientWeight"`
-	ExamAdjacent            float64                       `json:"examAdjacent"`
-	ExamSameDay             float64                       `json:"examSameDay"`
-	ExamDayFactor           float64                       `json:"examDayFactor"`
-	ExamWorstCase           float64                       `json:"examWorstCase"`
-	ExamRepeatFactor        float64                       `json:"examRepeatFactor"`
-	ExamAttract             float64                       `json:"examAttract"`
-	ExamSlotLoad            float64                       `json:"examSlotLoad"`
-	ExamLoadThreshold       int                           `json:"examLoadThreshold"`
-	ExamUnplaced            float64                       `json:"examUnplaced"`
-	ExamCrossCampus         float64                       `json:"examCrossCampus"`
-	ExamTbauFill            float64                       `json:"examTbauFill"`
-	ExamHole                float64                       `json:"examHole"`
-	ExamClosenessFalloffMin float64                       `json:"examClosenessFalloffMin"`
-	PreplanCapacityFactor   float64                       `json:"preplanCapacityFactor"`
+	Iterations             int                           `json:"iterations"`
+	StartTemp              float64                       `json:"startTemp"`
+	EndTemp                float64                       `json:"endTemp"`
+	ToleranceMin           int                           `json:"toleranceMin"`
+	MaxSpanHours           float64                       `json:"maxSpanHours"`
+	WeightMinuteBalance    float64                       `json:"weightMinuteBalance"`
+	WeightBeyondTolerance  float64                       `json:"weightBeyondTolerance"`
+	WeightOverTargetFactor float64                       `json:"weightOverTargetFactor"`
+	WeightCoverage         float64                       `json:"weightCoverage"`
+	WeightMaxDays          float64                       `json:"weightMaxDays"`
+	WeightPreferExamDays   float64                       `json:"weightPreferExamDays"`
+	WeightDistribution     float64                       `json:"weightDistribution"`
+	WeightDaySpan          float64                       `json:"weightDaySpan"`
+	SlotTimeMode           SlotTimeConstraintMode        `json:"slotTimeMode"`
+	SlotTimeEnforcement    SlotTimeConstraintEnforcement `json:"slotTimeEnforcement"`
+	SlotTimeWeight         float64                       `json:"slotTimeWeight"`
+	SlotTimeWinterEarliest string                        `json:"slotTimeWinterEarliest"`
+	SlotTimeSummerLatest   string                        `json:"slotTimeSummerLatest"`
+	SlotTimeGradientWeight float64                       `json:"slotTimeGradientWeight"`
+	ExamAdjacent           float64                       `json:"examAdjacent"`
+	ExamSameDay            float64                       `json:"examSameDay"`
+	ExamDayFactor          float64                       `json:"examDayFactor"`
+	ExamWorstCase          float64                       `json:"examWorstCase"`
+	ExamRepeatFactor       float64                       `json:"examRepeatFactor"`
+	ExamAttract            float64                       `json:"examAttract"`
+	// optional: omitted or 0 = tuned default.
+	ExamParallelSections    *float64 `json:"examParallelSections,omitempty"`
+	ExamSlotLoad            float64  `json:"examSlotLoad"`
+	ExamLoadThreshold       int      `json:"examLoadThreshold"`
+	ExamUnplaced            float64  `json:"examUnplaced"`
+	ExamCrossCampus         float64  `json:"examCrossCampus"`
+	ExamTbauFill            float64  `json:"examTbauFill"`
+	ExamHole                float64  `json:"examHole"`
+	ExamClosenessFalloffMin float64  `json:"examClosenessFalloffMin"`
+	PreplanCapacityFactor   float64  `json:"preplanCapacityFactor"`
 	// optional so that an older client keeps working; omitted = keep the stored value.
 	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
 	// optional so that an older client keeps working; omitted = keep the stored value.

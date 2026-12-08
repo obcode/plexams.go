@@ -26,6 +26,10 @@ type Diagnostics struct {
 	SlotsOverThreshold int
 	MaxExamsPerSlot    int
 	InteriorHoles      int // empty slots between occupied ones on the same day (bad for invigilation)
+
+	SectionPairs         int // placed parallel-section pairs (Züge of one exam)
+	SectionPairsApart    int // ... not in the same slot
+	SectionPairsOtherDay int // ... not even on the same day
 }
 
 // bucket classifies a placed pair by temporal proximity; returns an index into the
@@ -128,6 +132,22 @@ func (st *State) Diagnostics() Diagnostics {
 	}
 	for di := range p.days {
 		d.InteriorHoles += st.dayHoleCount(di)
+	}
+	for _, ap := range p.Attract {
+		if ap.Kind != AttractSection {
+			continue
+		}
+		a, b := st.SlotOf[ap.A], st.SlotOf[ap.B]
+		if a < 0 || b < 0 {
+			continue
+		}
+		d.SectionPairs++
+		if a != b {
+			d.SectionPairsApart++
+			if p.dayOfSlot[a] != p.dayOfSlot[b] {
+				d.SectionPairsOtherDay++
+			}
+		}
 	}
 	return d
 }

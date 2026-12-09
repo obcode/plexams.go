@@ -1,0 +1,53 @@
+package plexams
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/plexams/pdfgen"
+)
+
+func TestExamKind(t *testing.T) {
+	for in, want := range map[string]string{
+		"benotete schriftliche Prüfung 90 Minuten": "schriftliche Prüfung",
+		"praktische Prüfung":                       "praktische Prüfung",
+		"":                                         "schriftliche Prüfung",
+	} {
+		if got := examKind(in); got != want {
+			t.Errorf("examKind(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestExamRoomCoverPage(t *testing.T) {
+	start := time.Date(2026, 7, 22, 8, 30, 0, 0, time.Local)
+	er := &examRoom{
+		exam: &model.PlannedExam{Ancode: 1, ZpaExam: &model.ZPAExam{
+			Module: "Softwareentwicklung I", MainExamer: "Mustermann", Duration: 90,
+			ExamTypeFull: "benotete schriftliche Prüfung 90 Minuten",
+		}},
+		examer:      &model.Teacher{Shortname: "Mustermann, Erika"},
+		start:       start,
+		room:        "R1.001",
+		reserve:     true,
+		students:    3,
+		maxDuration: 99,
+		ntas:        []ExportNtas{{Name: "Student, Anna", Duration: 99}},
+	}
+	want := pdfgen.CoverPage{
+		Examer: "Mustermann, Erika", Module: "Softwareentwicklung I", ExamKind: "schriftliche Prüfung",
+		Room: "R1.001", Reserve: true, Registrations: 3, Date: "22.07.2026", Begin: "08:30",
+		Duration: 90, RoomDuration: 99, Ntas: []pdfgen.CoverPageNta{{Name: "Student, Anna", Duration: 99}},
+	}
+	if got := er.coverPage(); !reflect.DeepEqual(got, want) {
+		t.Errorf("coverPage() =\n%+v\nwant\n%+v", got, want)
+	}
+
+	// Unknown examer locally: fall back to the ZPA name.
+	er.examer = nil
+	if got := er.coverPage().Examer; got != "Mustermann" {
+		t.Errorf("Examer fallback = %q", got)
+	}
+}

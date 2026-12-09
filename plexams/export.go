@@ -66,95 +66,37 @@ type ExportPlannedRooms struct {
 	Duration         int          `json:"duration"`
 	MaxDuration      int          `json:"maxDuration"`
 	Invigilator      string       `json:"invigilator"`
+	Reserve          bool         `json:"reserve"`
 	Ntas             []ExportNtas `json:"ntas"`
 }
 
 // PlannedRoomsForExport builds the planned-rooms export data (one entry per
 // room of each exam I planned, with examer, time, students, durations,
-// invigilator and NTAs) used to generate the cover pages externally.
+// invigilator and NTAs). It used to feed the external cover-page generator; the
+// cover pages are generated in plexams now (cover_pages.go).
 func (p *Plexams) PlannedRoomsForExport(ctx context.Context) ([]*ExportPlannedRooms, error) {
-	plannedExams, err := p.PlannedExams(ctx)
+	rooms, err := p.examRooms(ctx)
 	if err != nil {
-		log.Error().Err(err).Msg("cannot get planned exams")
-	}
-
-	boolVal := false
-	teacher, err := p.GetTeachers(ctx, &boolVal)
-	if err != nil {
-		log.Error().Err(err).Msg("cannot get teachers")
 		return nil, err
 	}
-
-	teachers := make(map[int]*model.Teacher)
-	for _, t := range teacher {
-		teachers[t.ID] = t
+	export := make([]*ExportPlannedRooms, 0, len(rooms))
+	for _, er := range rooms {
+		export = append(export, &ExportPlannedRooms{
+			MainExamer:       teacherName(er.examer, er.exam.ZpaExam.MainExamer),
+			MainExamerID:     er.exam.ZpaExam.MainExamerID,
+			Module:           er.exam.ZpaExam.Module,
+			Room:             er.room,
+			Date:             er.start.Format("02.01.2006"),
+			Starttime:        er.start.Format("15:04"),
+			NumberOfStudents: er.students,
+			Duration:         er.exam.ZpaExam.Duration,
+			MaxDuration:      er.maxDuration,
+			Invigilator:      teacherName(er.invigilator, ""),
+			Reserve:          er.reserve,
+			Ntas:             er.ntas,
+		})
 	}
-
-	exportPlannedRooms := make([]*ExportPlannedRooms, 0)
-	for _, exam := range plannedExams {
-		if exam.Constraints != nil && exam.Constraints.NotPlannedByMe {
-			continue
-		}
-		starttime, ok := planEntryStart(exam.PlanEntry)
-		if !ok {
-			continue
-		}
-
-		plannedRoomsMap := make(map[string][]*model.PlannedRoom)
-		for _, plannedRoom := range exam.PlannedRooms {
-			if _, ok := plannedRoomsMap[plannedRoom.RoomName]; !ok {
-				plannedRoomsMap[plannedRoom.RoomName] = make([]*model.PlannedRoom, 0)
-			}
-			plannedRoomsMap[plannedRoom.RoomName] = append(plannedRoomsMap[plannedRoom.RoomName], plannedRoom)
-		}
-
-		for roomName, plannedRooms := range plannedRoomsMap {
-			invigilator, err := p.invigilatorForRoomAtTime(ctx, roomName, starttime)
-			if err != nil {
-				log.Error().Err(err).Int("ancode", exam.Ancode).Str("room", roomName).
-					Msg("cannot get invigilator for room")
-				return nil, err
-			}
-
-			numberOfStudents := 0
-			maxDuration := 0
-			ntas := make([]ExportNtas, 0)
-
-			for _, plannedRoom := range plannedRooms {
-				numberOfStudents += len(plannedRoom.StudentsInRoom)
-				if plannedRoom.Duration > maxDuration {
-					maxDuration = plannedRoom.Duration
-				}
-				if plannedRoom.NtaMtknr != nil && *plannedRoom.NtaMtknr != "" {
-					nta, err := p.NtaByMtknr(ctx, *plannedRoom.NtaMtknr)
-					if err != nil {
-						log.Error().Err(err).Str("mtknr", *plannedRoom.NtaMtknr).Msg("cannot get nta")
-						return nil, err
-					}
-					ntas = append(ntas, ExportNtas{
-						Name:     nta.Name,
-						Duration: plannedRoom.Duration,
-					})
-				}
-			}
-
-			exportPlannedRooms = append(exportPlannedRooms, &ExportPlannedRooms{
-				MainExamer:       teachers[exam.ZpaExam.MainExamerID].Shortname,
-				MainExamerID:     exam.ZpaExam.MainExamerID,
-				Module:           exam.ZpaExam.Module,
-				Room:             roomName,
-				Date:             starttime.Format("02.01.2006"),
-				Starttime:        starttime.Format("15:04"),
-				NumberOfStudents: numberOfStudents,
-				Duration:         exam.ZpaExam.Duration,
-				MaxDuration:      maxDuration,
-				Invigilator:      teachers[invigilator.ID].Shortname,
-				Ntas:             ntas,
-			})
-		}
-	}
-
-	return exportPlannedRooms, nil
+	return export, nil
 }
 
 // PlannedRoomsJSON returns the planned-rooms export as indented JSON bytes.

@@ -81,6 +81,7 @@ func (p *Plexams) pdfExports() map[string]pdfExport {
 		"draft-fs":          {filename: "draft-fs.pdf", build: p.DraftFSBytes},
 		"draft-lba-rep":     {filename: "draft-lba-rep.pdf", build: p.DraftLbaRepBytes},
 		"draft-si":          {filename: "draft-si.zip", contentType: "application/zip", build: p.DraftSIZipBytes},
+		"cover-pages":       {filename: "deckblaetter.zip", contentType: "application/zip", build: p.CoverPagesZipBytes},
 	}
 }
 
@@ -95,10 +96,15 @@ func (p *Plexams) PDFExportKinds() []string {
 	return kinds
 }
 
-// HTTPDownloadPDF streams one generated PDF (or the draft-si ZIP) as a download.
-// GET /download/pdf/{kind}
+// HTTPDownloadPDF streams one generated PDF (or a ZIP of several) as a download.
+// GET /download/pdf/{kind}; cover-pages?examer=<id> gives one examer's PDF instead
+// of the ZIP of all.
 func (p *Plexams) HTTPDownloadPDF(w http.ResponseWriter, r *http.Request) {
 	kind := chi.URLParam(r, "kind")
+	if kind == "cover-pages" && r.URL.Query().Has("examer") {
+		p.httpDownloadCoverPage(w, r)
+		return
+	}
 	export, ok := p.pdfExports()[kind]
 	if !ok {
 		http.Error(w, fmt.Sprintf("Unbekannte PDF-Art „%s“ (bekannt: %s).", kind, strings.Join(p.PDFExportKinds(), ", ")), http.StatusBadRequest)

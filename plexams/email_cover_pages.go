@@ -19,10 +19,10 @@ type CoverMailData struct {
 	GeneratorName string
 }
 
-// coverPagePDF returns the cover-page PDF for an examer: first from the uploaded
-// attachment store (kind cover-page, key = examer id), then falling back to the
-// configured coverPages.dir so the CLI keeps working without an upload. The
-// returned source is a short label for logging/streaming.
+// coverPagePDF returns the cover-page PDF for an examer: an uploaded attachment
+// (kind cover-page, key = examer id) wins as a manual override; otherwise the PDF
+// is generated from the plan (cover_pages.go); the configured coverPages.dir is
+// the last fallback. The returned source is a short label for logging/streaming.
 func (p *Plexams) coverPagePDF(ctx context.Context, examerID int) (data []byte, source string, err error) {
 	att, err := p.GetEmailAttachment(ctx, AttachmentKindCoverPage, strconv.Itoa(examerID))
 	if err != nil {
@@ -30,6 +30,14 @@ func (p *Plexams) coverPagePDF(ctx context.Context, examerID int) (data []byte, 
 	}
 	if att != nil && len(att.Data) > 0 {
 		return att.Data, "upload", nil
+	}
+
+	data, err = p.CoverPagesPDFForExamer(ctx, examerID)
+	if err == nil {
+		return data, "generiert", nil
+	}
+	if ae, ok := apierr.As(err); !ok || ae.Code != apierr.CodeNotFound {
+		log.Error().Err(err).Int("examerID", examerID).Msg("cannot generate cover pages")
 	}
 
 	dir := viper.GetString("coverPages.dir")
@@ -82,10 +90,14 @@ func (p *Plexams) SendCoverPageMail(ctx context.Context, examerID int, run bool,
 		return err
 	}
 
+	generator := "Prof. Dr. Edda Eich-Söllner" // uploaded or from coverPages.dir
+	if source == "generiert" {
+		generator = "Plexams"
+	}
 	coverMailData := &CoverMailData{
 		PlanerName:    p.planer.Name,
 		Teacher:       teacher,
-		GeneratorName: "Prof. Dr. Edda Eich-Söllner",
+		GeneratorName: generator,
 	}
 
 	text, html, err := p.mailRenderer().Render("coverPageEmail.md.tmpl", false, coverMailData)

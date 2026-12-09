@@ -145,8 +145,8 @@ and ZPA upload) plus the REST routes registered in
 |-------|---------|
 | `POST /upload/primuss-zip`, `/upload/email-attachment(s-zip)` | Primuss Sammellisten ZIP, email-attachment uploads |
 | `POST /upload/jira-attachment` | attach an uploaded file (PDF/CSV) to a Jira issue (multipart: `key`, `file`) |
-| `GET /download/planned-rooms.json` | planned rooms export (for external cover-page generation) |
-| `GET /download/pdf/{kind}` | draft/plan PDFs (`exams-to-plan`, `constraints`, `draft-fk08/fk10/exahm/muc.dai/fs/lba-rep`, `same-module-name`; `draft-si` returns a ZIP) |
+| `GET /download/planned-rooms.json` | planned rooms export (one entry per exam and room, incl. reserve rooms) |
+| `GET /download/pdf/{kind}` | draft/plan PDFs (`exams-to-plan`, `constraints`, `draft-fk08/fk10/exahm/muc.dai/fs/lba-rep`, `same-module-name`; `draft-si` returns a ZIP; `cover-pages` returns a ZIP of the generated cover pages, one PDF per examer, `cover-pages?examer=<id>` the PDF of one examer) |
 | `GET /download/csv/{kind}` | draft CSVs (`draft?program=…`, `exahm`, `lba-repeater`) |
 | `GET /download/ics/{program}` | per-program exam calendar (ICS) |
 | `GET/POST /download|upload/dataset-csv`, `GET /download/my-inputs-csv.zip` | CSV export/import of a single dataset, or of everything entered by hand |

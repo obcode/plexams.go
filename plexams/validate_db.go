@@ -312,6 +312,9 @@ func (p *Plexams) ValidateDBRooms(reporter Reporter) (*model.ValidationReport, e
 		}
 
 		// every seated student must be registered for the exam, and seated only once.
+		// Without any prepared registrations there is nothing to compare with. With
+		// them, an exam that has none left is no reason to skip the check: every
+		// student seated for it is then a student who is not registered.
 		ancodeRegs := regs[pr.Ancode]
 		seated := seatedForAncode[pr.Ancode]
 		if seated == nil {
@@ -319,7 +322,7 @@ func (p *Plexams) ValidateDBRooms(reporter Reporter) (*model.ValidationReport, e
 			seatedForAncode[pr.Ancode] = seated
 		}
 		for _, mtknr := range pr.StudentsInRoom {
-			if ancodeRegs != nil && !ancodeRegs[mtknr] {
+			if len(regs) > 0 && !ancodeRegs[mtknr] {
 				v.warnf(ref{Ancode: ptr(pr.Ancode), Room: ptr(pr.RoomName), StudentMtknr: ptr(mtknr), Starttime: pr.Starttime}.hint("Die Räume neu generieren."),
 					"Matrikelnummer %s hat einen Platz in Raum %s für die Prüfung mit Ancode %d, ist aber nicht (mehr) dazu angemeldet.", mtknr, pr.RoomName, pr.Ancode)
 			}

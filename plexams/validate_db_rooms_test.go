@@ -144,3 +144,22 @@ func TestValidateDBRoomsRoomsWithoutStudents(t *testing.T) {
 	report, err := f.p.ValidateDBRooms(newDiscardReporter())
 	expectFindings(t, report, err)
 }
+
+// The room plan of an exam whose registrations are all gone (the exam lost its
+// Primuss connection after the rooms were generated): every seated student is
+// someone who is not registered.
+func TestValidateDBRoomsExamWithoutRegistrations(t *testing.T) {
+	f := seedRoomsFixture(t)
+	f.plannedRooms(f.seat(101, "R1.001", "00000004"))
+
+	// the registrations for 101 disappear from Primuss
+	f.primussRegs(
+		reg{"IF", 100, "00000001", "IF"},
+		reg{"IF", 100, "00000002", "IF"},
+		reg{"IF", 100, "00000003", "IF"},
+	)
+	f.prepare()
+
+	report, err := f.p.ValidateDBRooms(newDiscardReporter())
+	expectFindings(t, report, err, warnAt(101, "00000004 hat einen Platz in Raum R1.001"))
+}

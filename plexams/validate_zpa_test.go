@@ -1,0 +1,156 @@
+package plexams
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/zpa"
+)
+
+// The ZPA validators talk to the ZPA through the real client; an httptest server
+// stands in for the ZPA. Its date and time formats are the ones the validator
+// compares with ("2006-01-02", "15:04:05"), "-" for "no date".
+
+// fakeZPA serves the given exams (GET exams) and planned exams (GET
+// exam_schedules) and points the fixture's ZPA client at it.
+func (f *vfix) fakeZPA(exams []*model.ZPAExam, planned []*zpa.PlannedExam) {
+	f.t.Helper()
+	mux := http.NewServeMux()
+	serve := func(path string, v any) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(v)
+		})
+	}
+	serve("/teachers", []*model.Teacher{})
+	serve("/exams", exams)
+	if planned == nil {
+		planned = []*zpa.PlannedExam{}
+	}
+	serve("/exam_schedules", planned)
+	srv := httptest.NewServer(mux)
+	f.t.Cleanup(srv.Close)
+	f.p.zpa = &ZPA{baseurl: srv.URL, token: "test-token"}
+}
+
+func zpaDated(ancode int, module, date, start string) *model.ZPAExam {
+	e := zpaExam(ancode, module, "IF")
+	e.Date, e.Starttime = date, start
+	return e
+}
+
+// assembledWith caches assembled exams carrying their ZPA exam and constraints, as
+// the generation does; the ZPA validators read both.
+func (f *vfix) assembledWith(exams ...*model.AssembledExam) {
+	f.t.Helper()
+	if err := f.pg.CacheAssembledExams(f.ctx, exams); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func asm(exam *model.ZPAExam, c *model.Constraints) *model.AssembledExam {
+	return &model.AssembledExam{Ancode: exam.AnCode, ZpaExam: exam, Constraints: c, MaxDuration: 90}
+}
+
+// seedZPAFixture: 100 planned Monday 08:30, 101 assembled but not planned, 102
+// planned by another faculty (time set externally), 9001 an external exam.
+func seedZPAFixture(t *testing.T) *vfix {
+	t.Helper()
+	f := newWinterVFix(t)
+	e100, e101, e102 := zpaExam(100, "Analysis", "IF"), zpaExam(101, "Algebra", "IF"), zpaExam(102, "Physik", "IF")
+	f.zpa([]*model.ZPAExam{e100, e101, e102})
+	f.external(9001, "Fremd")
+	notByMe := &model.Constraints{Ancode: 102, NotPlannedByMe: true}
+	f.constraints(102, notByMe)
+	ext, err := f.pg.ExternalExam(f.ctx, 9001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.assembledWith(asm(e100, nil), asm(e101, nil), asm(e102, notByMe), asm(ext, &model.Constraints{NotPlannedByMe: true}))
+	f.plan(100, f.at(2027, 1, 25, 8, 30), false)
+	f.plan(102, f.at(2027, 1, 26, 13, 30), true)
+	f.plan(9001, f.at(2027, 1, 26, 10, 30), true)
+	return f
+}
+
+func TestValidateZPADateTimesClean(t *testing.T) {
+	f := seedZPAFixture(t)
+	f.fakeZPA([]*model.ZPAExam{
+		zpaDated(100, "Analysis", "2027-01-25", "08:30:00"),
+		zpaDated(101, "Algebra", "-", "-"),
+		zpaDated(102, "Physik", "-", "-"),        // not ours: we publish no date
+		zpaDated(103, "Nicht geplant", "-", "-"), // not planned in plexams, no date in ZPA
+	}, nil)
+
+	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
+	expectFindings(t, report, err)
+}
+
+func TestValidateZPADateTimesDifferences(t *testing.T) {
+	f := seedZPAFixture(t)
+	f.fakeZPA([]*model.ZPAExam{
+		zpaDated(100, "Analysis", "2027-01-25", "08:00:00"),
+		zpaDated(101, "Algebra", "2027-01-27", "11:00:00"),
+		zpaDated(102, "Physik", "2027-01-26", "13:30:00"),
+		zpaDated(103, "Nicht geplant", "2027-01-28", "08:30:00"),
+	}, nil)
+
+	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
+	expectFindings(t, report, err,
+		errAt(100, "in Plexams geplant am 2027-01-25 um 08:30:00, im ZPA am 2027-01-25 um 08:00:00"),
+		errAt(101, "in Plexams geplant am - um -, im ZPA am 2027-01-27 um 11:00:00"),
+		errAt(102, "in Plexams geplant am - um -, im ZPA am 2027-01-26 um 13:30:00"),
+		errAt(103, "in Plexams ist die Prüfung aber nicht geplant"),
+	)
+}
+
+// After the switch to summer time 08:30 is 08:30 CEST in both systems.
+func TestValidateZPADateTimesAcrossDSTSwitch(t *testing.T) {
+	useBerlin(t)
+	f := newVFix(t, time.Date(2027, 3, 22, 0, 0, 0, 0, time.Local), time.Date(2027, 4, 2, 0, 0, 0, 0, time.Local))
+	e100 := zpaExam(100, "Analysis", "IF")
+	f.zpa([]*model.ZPAExam{e100})
+	f.assembledWith(asm(e100, nil))
+	f.plan(100, f.at(2027, 3, 29, 8, 30), false)
+	f.fakeZPA([]*model.ZPAExam{zpaDated(100, "Analysis", "2027-03-29", "08:30:00")}, nil)
+
+	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
+	expectFindings(t, report, err)
+}
+
+// A planned exam the ZPA does not know at all.
+//
+// CURRENT BEHAVIOUR, questionable: only the server log hears about it ("zpa exam not
+// found"); the report stays green although the upload cannot place the exam.
+func TestValidateZPADateTimesExamMissingInZPA(t *testing.T) {
+	f := seedZPAFixture(t)
+	f.fakeZPA([]*model.ZPAExam{
+		zpaDated(101, "Algebra", "-", "-"),
+		zpaDated(102, "Physik", "-", "-"),
+	}, nil)
+
+	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
+	expectFindings(t, report, err)
+}
+
+func TestValidateZPAShorterName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Muster, Anna": "Muster, A.",
+		"Muster,Anna":  "Muster, A.",
+		"Muster, ":     "Muster",
+		"Muster":       "Muster",
+		"":             "",
+		"A, B, C":      "A, B, C",
+	} {
+		if got := shorterName(in); got != want {
+			t.Errorf("shorterName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if !roomNameOK("ONLINE_2", "ONLINE") || !roomNameOK("R1.001", "R1.001") || roomNameOK("R1.001", "R1.002") || roomNameOK("ONLINE", "R1.001") {
+		t.Error("roomNameOK")
+	}
+}

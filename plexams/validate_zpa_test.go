@@ -228,3 +228,87 @@ func TestValidateZPARoomsMissing(t *testing.T) {
 		errAt(100, "Raum ONLINE_1 für 100."),
 	)
 }
+
+// The invigilators of the fixture: Prof. Muster in R1.001, Dr. Beispiel as reserve.
+func (f *vfix) invigilators() {
+	f.t.Helper()
+	if err := f.pg.CacheTeachers([]*model.Teacher{
+		{ID: 1, Shortname: "Muster, Anna", Fullname: "Anna Muster"},
+		{ID: 2, Shortname: "Beispiel, Bob", Fullname: "Bob Beispiel"},
+	}, "2026 WS"); err != nil {
+		f.t.Fatal(err)
+	}
+	start := f.at(2027, 1, 25, 8, 30)
+	if err := f.pg.AddInvigilationAt(f.ctx, "R1.001", start, 1); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := f.pg.AddInvigilationAt(f.ctx, "reserve", start, 2); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func zpaInvigilated(ancode int, room, supervisor, reserve string) *zpa.PlannedExam {
+	pe := zpaPlanned(ancode, room, 1)
+	pe.Supervisor, pe.ReserveSupervisor = supervisor, reserve
+	return pe
+}
+
+// seedZPAInvigilatorsFixture: 100 planned Monday 08:30 in R1.001, 101 assembled but
+// not planned yet, 103 "do not publish" and the external 9001 in R1.002.
+func seedZPAInvigilatorsFixture(t *testing.T) *vfix {
+	t.Helper()
+	f := newWinterVFix(t)
+	e100, e101, e103 := zpaExam(100, "Analysis", "IF"), zpaExam(101, "Algebra", "IF"), zpaExam(103, "Intern", "IF")
+	f.zpa([]*model.ZPAExam{e100, e101, e103})
+	f.external(9001, "Fremd")
+	dnp := &model.Constraints{Ancode: 103, DoNotPublish: true}
+	f.constraints(103, dnp)
+	ext, err := f.pg.ExternalExam(f.ctx, 9001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.assembledWith(asm(e100, nil), asm(e101, nil), asm(e103, dnp), asm(ext, &model.Constraints{NotPlannedByMe: true}))
+	start := f.at(2027, 1, 25, 8, 30)
+	f.plan(100, start, false)
+	f.plan(103, start, false)
+	f.plan(9001, start, false)
+	f.room("R1.001", false)
+	f.room("R1.002", false)
+	f.plannedRooms(
+		f.seat(100, "R1.001", "00000001"),
+		f.seat(103, "R1.002", "00000004"),
+		f.seat(9001, "R1.002", "00000005"),
+	)
+	return f
+}
+
+func TestValidateZPAInvigilatorsClean(t *testing.T) {
+	f := seedZPAInvigilatorsFixture(t)
+	f.invigilators()
+	f.fakeZPA(nil, []*zpa.PlannedExam{zpaInvigilated(100, "R1.001", "Muster, A.", "Beispiel, B.")})
+
+	report, err := f.p.ValidateZPAInvigilators(newDiscardReporter())
+	expectFindings(t, report, err)
+}
+
+func TestValidateZPAInvigilatorsDifferences(t *testing.T) {
+	f := seedZPAInvigilatorsFixture(t)
+	f.invigilators()
+	f.fakeZPA(nil, []*zpa.PlannedExam{zpaInvigilated(100, "R1.001", "Anders, C.", "Beispiel, B.")})
+
+	report, err := f.p.ValidateZPAInvigilators(newDiscardReporter())
+	expectFindings(t, report, err, errAt(100, "Im ZPA steht als Aufsicht Anders, C., in Plexams ist Muster, A. eingeteilt"))
+}
+
+// Before the invigilation is planned there is nobody to compare with: the ZPA
+// still has its old supervisor, plexams has none.
+func TestValidateZPAInvigilatorsWithoutInvigilation(t *testing.T) {
+	f := seedZPAInvigilatorsFixture(t)
+	f.fakeZPA(nil, []*zpa.PlannedExam{zpaInvigilated(100, "R1.001", "Muster, A.", "Beispiel, B.")})
+
+	report, err := f.p.ValidateZPAInvigilators(newDiscardReporter())
+	expectFindings(t, report, err,
+		errAt(100, "Im ZPA steht als Reserveaufsicht Beispiel, B., in Plexams ist niemand eingeteilt"),
+		errAt(100, "Im ZPA steht als Aufsicht Muster, A., in Plexams ist niemand eingeteilt"),
+	)
+}

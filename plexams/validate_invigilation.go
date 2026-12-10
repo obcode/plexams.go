@@ -73,9 +73,9 @@ func (p *Plexams) ValidateInvigilatorRequirements(reporter Reporter) (*model.Val
 					exam.PlanEntry.Starttime.Equal(*invigilation.Starttime) {
 					when := slotLabelDE(*invigilation.Starttime)
 					if invigilation.IsReserve {
-						v.errorf(ref{Ancode: ptr(exam.Constraints.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
+						v.errorf(ref{Ancode: ptr(exam.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
 							"%s ist am %s als Reserveaufsicht eingeteilt, hat zur selben Zeit aber die eigene Prüfung %s.",
-							invigilator.Teacher.Fullname, when, exams.name(exam.Constraints.Ancode))
+							invigilator.Teacher.Fullname, when, exams.name(exam.Ancode))
 					}
 
 					roomsForExam, err := p.dbClient.PlannedRoomsForAncode(ctx, exam.Ancode)
@@ -90,10 +90,10 @@ func (p *Plexams) ValidateInvigilatorRequirements(reporter Reporter) (*model.Val
 						if rooms.Cardinality() > 1 {
 							roomNames := rooms.ToSlice()
 							sort.Strings(roomNames)
-							v.errorf(ref{Ancode: ptr(exam.Constraints.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
+							v.errorf(ref{Ancode: ptr(exam.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
 								"%s ist am %s als Aufsicht eingeteilt, während die eigene Prüfung %s in mehreren Räumen läuft (%s). "+
 									"Während einer eigenen Prüfung in mehreren Räumen übernimmt die prüfende Person keine Aufsicht.",
-								invigilator.Teacher.Fullname, when, exams.name(exam.Constraints.Ancode), strings.Join(roomNames, ", "))
+								invigilator.Teacher.Fullname, when, exams.name(exam.Ancode), strings.Join(roomNames, ", "))
 						}
 					}
 
@@ -305,11 +305,7 @@ func (p *Plexams) ValidateInvigilationsTimeDistance(reporter Reporter) (*model.V
 		})
 
 		for i := 0; i+1 < len(invigs); i++ {
-			inv1, inv2 := invigs[i], invigs[i+1]
-			// only compare invigilations on the same calendar day
-			if !sameCalendarDay(*inv1.Starttime, *inv2.Starttime) {
-				continue
-			}
+			inv1 := invigs[i]
 			v.step("prüfe %s am %s", name(id), dayLabelDE(*inv1.Starttime))
 
 			realtime := inv1.Duration // TODO: calculate me
@@ -333,7 +329,14 @@ func (p *Plexams) ValidateInvigilationsTimeDistance(reporter Reporter) (*model.V
 
 			end1 := inv1.Starttime.Add(time.Duration(realtime) * time.Minute)
 
-			if inv2.Starttime.Before(end1.Add(time.Duration(timelag) * time.Minute)) {
+			// Compare with every later invigilation on the same calendar day, not
+			// only the next one: a long first duty can reach past a short second
+			// one into the third.
+			for j := i + 1; j < len(invigs) && sameCalendarDay(*inv1.Starttime, *invigs[j].Starttime); j++ {
+				inv2 := invigs[j]
+				if !inv2.Starttime.Before(end1.Add(time.Duration(timelag) * time.Minute)) {
+					continue
+				}
 				gap := fmt.Sprintf("dazwischen liegen nur %.0f Minuten", inv2.Starttime.Sub(end1).Minutes())
 				if inv2.Starttime.Before(end1) {
 					gap = "die beiden überschneiden sich"

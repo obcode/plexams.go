@@ -325,7 +325,7 @@ func (p *Plexams) datesToDay(dates []*time.Time) []int {
 	days := set.NewSet[int]()
 	for _, date := range dates {
 		for i, day := range p.semesterConfig.Days {
-			if day.Date.Month() == date.Month() && day.Date.Day() == date.Day() {
+			if sameDate(day.Date, date.In(time.Local)) {
 				days.Add(i + 1)
 			}
 		}

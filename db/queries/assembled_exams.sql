@@ -12,15 +12,16 @@ order by ancode;
 
 -- The examer lives inside the document. Mongo indexed nothing here either and
 -- scanned the collection; at ~320 exams both are a scan of the same size.
--- The key is `zpaExam`/`mainExamerID` -- the json tags, camelCase -- and no
--- longer the lowercased Go field names bson produced.
+-- The keys are the json tags: `zpaExam` on AssembledExam, but `main_examer_id`
+-- on ZPAExam (snake_case, as the ZPA sends it) -- not the lowercased Go field
+-- names bson produced.
 --
 -- @examer_id and not $2: with a cast on the left-hand side sqlc infers the
 -- parameter's type from the expression and would call it `Exam []byte`.
 -- name: ListAssembledExamsForExamer :many
 select exam, format_version from assembled_exam
 where semester_id = @semester_id
-  and (exam -> 'zpaExam' ->> 'mainExamerID')::int = @examer_id::int
+  and (exam -> 'zpaExam' ->> 'main_examer_id')::int = @examer_id::int
 order by ancode;
 
 -- name: GetAssembledExam :one

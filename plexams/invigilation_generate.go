@@ -548,6 +548,12 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 				posIdx, ok = posIndexByRoomAt[posKey{pp.Starttime.Unix(), *pp.RoomName}]
 			}
 		}
+		if !ok && includeExcluded {
+			// The validation (the only caller with includeExcluded) reports this
+			// pre-planned invigilation itself and checks the rest of the plan;
+			// aborting here would hide every other finding.
+			continue
+		}
 		if !ok {
 			when := "ohne Startzeit"
 			if pp.Starttime != nil {

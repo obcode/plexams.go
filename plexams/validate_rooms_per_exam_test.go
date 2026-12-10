@@ -179,6 +179,48 @@ func TestRoomsPerExamNtaRoomAlone(t *testing.T) {
 	})
 }
 
+// The NTA's own room must not be used by another exam at the same time either.
+func TestRoomsPerExamNtaRoomSharedWithAnotherExam(t *testing.T) {
+	useBerlin(t)
+	start := lt(time.January, 25, 8, 30)
+	f := ntaFixture(t, start)
+	f.exam(101, &start, 60, mtknrs(101, 2)...)
+	f.plan(
+		pr(100, "R1.001", 90, mtknrs(1, 20)...),
+		ntaRoom(100, "R1.009", 113, "00000021"),
+		pr(101, "R1.009", 60, mtknrs(101, 2)...),
+	)
+	r := run(t, f.p.ValidateRoomsPerExam)
+	wantCounts(t, r, 1, 0)
+	got := wantN(t, r, 1, model.ValidationLevelError, "NTA 00000021", "nicht allein", "R1.009")
+	if len(got) == 1 && (got[0].Code == nil || *got[0].Code != FindingNTARoomNotAlone) {
+		t.Errorf("Code = %v, want %s", got[0].Code, FindingNTARoomNotAlone)
+	}
+
+	t.Run("an empty reserve room of another exam is fine", func(t *testing.T) {
+		f := ntaFixture(t, start)
+		f.exam(101, &start, 60, mtknrs(101, 2)...)
+		f.room("R1.002", 30)
+		f.plan(
+			pr(100, "R1.001", 90, mtknrs(1, 20)...),
+			ntaRoom(100, "R1.009", 113, "00000021"),
+			pr(101, "R1.002", 60, mtknrs(101, 2)...),
+			reserve(101, "R1.009", 60),
+		)
+		wantClean(t, run(t, f.p.ValidateRoomsPerExam))
+	})
+	t.Run("the same room at the next start is fine", func(t *testing.T) {
+		f := ntaFixture(t, start)
+		f.exam(101, tp(start.Add(2*time.Hour)), 60, mtknrs(101, 2)...)
+		f.plan(
+			pr(100, "R1.001", 90, mtknrs(1, 20)...),
+			ntaRoom(100, "R1.009", 113, "00000021"),
+			pr(101, "R1.009", 60, mtknrs(101, 2)...),
+		)
+		wantClean(t, run(t, f.p.ValidateRoomsPerExam))
+	})
+}
+
 // An NTA alone in an own (R-building) EXaHM room gets a hint to book T3.021 instead.
 func TestRoomsPerExamNtaInOwnExahmRoomGetsHint(t *testing.T) {
 	useBerlin(t)

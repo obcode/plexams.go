@@ -439,6 +439,21 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 		return nil, err
 	}
 
+	// all planned rooms of all exams by room name + start, for the NTA room-alone check.
+	allPlannedRooms, err := p.dbClient.PlannedRooms(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get planned rooms")
+		return nil, err
+	}
+	roomsAt := make(map[string][]*model.PlannedRoom)
+	for _, pr := range allPlannedRooms {
+		if pr.Starttime == nil {
+			continue
+		}
+		key := pr.RoomName + "@" + startKey(*pr.Starttime)
+		roomsAt[key] = append(roomsAt[key], pr)
+	}
+
 	for _, exam := range exams {
 		if exam.PlanEntry == nil {
 			continue
@@ -555,8 +570,14 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 							"%s (NTA) sitzt bei %s am %s allein im EXaHM-Raum %s im R-Bau, weil zu dieser Zeit kein gebuchter T-Bau-Raum für NTA (T3.021) frei war. Damit ist ein ganzer Raum für eine Person belegt.",
 							nta.Name, name, examStart, roomForNta.RoomName)
 					}
+					// everyone in this room at this time, from all exams -- another exam
+					// sharing the room breaks "alone" just as well as this exam's students.
+					var inRoom []*model.PlannedRoom
+					if exam.PlanEntry.Starttime != nil {
+						inRoom = roomsAt[roomForNta.RoomName+"@"+startKey(*exam.PlanEntry.Starttime)]
+					}
 				OUTER:
-					for _, room := range exam.PlannedRooms {
+					for _, room := range inRoom {
 						if room.RoomName == roomForNta.RoomName {
 							for _, mtknr := range room.StudentsInRoom {
 								if mtknr != nta.Mtknr {

@@ -15,7 +15,7 @@ import (
 // minutes) in R1.001.
 func twoExamsInRoom(t *testing.T, first time.Time, firstDur int, second time.Time) *roomFixture {
 	t.Helper()
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, &first, firstDur, mtknrs(1, 10)...)
 	f.exam(101, &second, 60, mtknrs(101, 10)...)
@@ -25,7 +25,7 @@ func twoExamsInRoom(t *testing.T, first time.Time, firstDur int, second time.Tim
 
 func TestRoomsTimeDistanceSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	if r := run(t, f.p.ValidateRoomsTimeDistance); !r.Skipped {
 		t.Errorf("want skipped without planned rooms")
 	}
@@ -80,7 +80,7 @@ func TestRoomsTimeDistanceConfiguredTimelag(t *testing.T) {
 func TestRoomsTimeDistanceSharedStartAndOtherRooms(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.room("R1.002", 30)
 	f.exam(100, &start, 90, mtknrs(1, 10)...)
@@ -90,7 +90,7 @@ func TestRoomsTimeDistanceSharedStartAndOtherRooms(t *testing.T) {
 	wantClean(t, run(t, f.p.ValidateRoomsTimeDistance))
 
 	t.Run("the longer exam at a shared start decides", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 10)...)
 		f.exam(101, &start, 120, mtknrs(101, 10)...)
@@ -104,7 +104,7 @@ func TestRoomsTimeDistanceSharedStartAndOtherRooms(t *testing.T) {
 func TestRoomsTimeDistanceNtaExtension(t *testing.T) {
 	useBerlin(t)
 	first := lt(time.January, 25, 8, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.009", 5, handicapRoom)
 	f.exam(100, &first, 90, mtknrs(1, 1)...)
 	f.exam(101, tp(first.Add(2*time.Hour)), 90, mtknrs(101, 1)...)
@@ -148,7 +148,7 @@ func TestRoomsTimeDistanceExtraBuffers(t *testing.T) {
 // reported, not only the directly following one.
 func TestRoomsTimeDistanceLongExamOverlapsSeveral(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, tp(lt(time.January, 25, 8, 30)), 300, mtknrs(1, 10)...) // until 13:30
 	f.exam(101, tp(lt(time.January, 25, 10, 30)), 60, mtknrs(101, 10)...)

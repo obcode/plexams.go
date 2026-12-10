@@ -43,7 +43,7 @@ func TestInvigilatorRequirementsCleanPlan(t *testing.T) {
 	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1002, PartTime: 1, ExcludedDates: []string{"27.01.27"}})
 	f.constraints(&model.InvigilatorConstraints{TeacherID: 1002, ExcludedDates: []time.Time{ivAt(t, "2027-01-25 12:00")}})
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 }
 
 // The ZPA sends excluded days as "02.01.06" strings.
@@ -74,7 +74,7 @@ func TestInvigilatorRequirementsExcludedDayOfAnotherYear(t *testing.T) {
 	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1002, PartTime: 1, ExcludedDates: []string{"26.01.26"}})
 	f.constraints(&model.InvigilatorConstraints{TeacherID: 1002, ExcludedDates: []time.Time{ivAt(t, "2026-01-26 12:00")}})
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 	invigilators, err := f.p.InvigilatorsWithReq(f.ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestInvigilatorRequirementsExcludedDayAnyTimeOfDay(t *testing.T) {
 
 			r := runInvigilatorRequirements(t, f)
 			if tc.want == 0 {
-				wantClean(t, r)
+				wantNoFindings(t, r)
 				return
 			}
 			onlyFindings(t, r, model.ValidationLevelError, tc.want, "Prof. B", "Do 28.01.")
@@ -188,7 +188,7 @@ func TestInvigilatorRequirementsDutiesAtDifferentTimes(t *testing.T) {
 	f.exam(101, 1001, s2, 90, ivRoom{name: "R1", duration: 90})
 	f.invig(1002, "R1", s1, 90)
 	f.invig(1002, "R1", s2, 90)
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 
 	f.exam(102, 1001, s2, 90, ivRoom{name: "R2", duration: 90}, ivRoom{name: "R3", duration: 90})
 	f.invig(1002, "R2", s2, 90)
@@ -206,7 +206,7 @@ func TestInvigilatorRequirementsSelfInvigilationIsFine(t *testing.T) {
 	f.selfInvig(1001, "R1", s)
 	f.invig(1002, "", s, 90)
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 }
 
 // Reserve while one's own exam runs: the examiner is bound to their exam. Exams
@@ -251,7 +251,7 @@ func TestInvigilatorRequirementsOwnExamAtAnotherTime(t *testing.T) {
 	f.exam(101, 1002, s, 60, ivRoom{name: "R3", duration: 60})
 	f.invig(1001, "", s, 60)
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 }
 
 // CURRENT BEHAVIOUR, questionable: an examiner whose own exam runs in ONE room but
@@ -269,7 +269,7 @@ func TestInvigilatorRequirementsOtherRoomDuringOwnSingleRoomExam(t *testing.T) {
 	f.exam(101, 1002, s, 90, ivRoom{name: "R2", duration: 90})
 	f.invig(1001, "R2", s, 90)
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 }
 
 // A person without any duty, and a person with an excluded day but no duty on it,
@@ -285,7 +285,7 @@ func TestInvigilatorRequirementsPeopleWithoutDuty(t *testing.T) {
 	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1003, PartTime: 1, ExcludedDates: []string{"26.01.27"}})
 	f.constraints(&model.InvigilatorConstraints{TeacherID: 1003, ExcludedDates: []time.Time{ivAt(t, "2027-01-26 12:00")}})
 
-	wantClean(t, runInvigilatorRequirements(t, f))
+	wantNoFindings(t, runInvigilatorRequirements(t, f))
 }
 
 // The requirements of an invigilator list the times and days of their own exams

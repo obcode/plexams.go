@@ -31,18 +31,19 @@ type roomFixture struct {
 // Times used as map keys compare the *time.Location pointer, so every call hands out
 // the same location -- a second LoadLocation would be a different key. Call it at
 // the top of a test, before computing any time with lt.
-func useBerlin(t *testing.T) {
+func useBerlin(t *testing.T) *time.Location {
 	t.Helper()
 	berlinOnce.Do(func() { berlinLoc, berlinErr = time.LoadLocation("Europe/Berlin") })
 	if berlinErr != nil {
 		t.Skip("no time zone data")
 	}
 	if time.Local == berlinLoc {
-		return
+		return berlinLoc
 	}
 	old := time.Local
 	time.Local = berlinLoc
 	t.Cleanup(func() { time.Local = old })
+	return berlinLoc
 }
 
 var (
@@ -278,14 +279,6 @@ func wantCounts(t *testing.T, r *model.ValidationReport, errs, warns int) {
 	if r.ErrorCount != errs || r.WarningCount != warns {
 		t.Errorf("got %d errors / %d warnings, want %d / %d:\n%s", r.ErrorCount, r.WarningCount, errs, warns, dumpFindings(r))
 	}
-}
-
-func dumpFindings(r *model.ValidationReport) string {
-	var sb strings.Builder
-	for _, f := range r.Findings {
-		fmt.Fprintf(&sb, "  [%s] %s\n", f.Level, f.Message)
-	}
-	return sb.String()
 }
 
 // request adds a building-management room request for the exam slot at start, valid

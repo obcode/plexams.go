@@ -12,7 +12,7 @@ import (
 
 func TestRoomsEnoughSeatsSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	if r := run(t, f.p.ValidateRoomsEnoughSeats); !r.Skipped {
 		t.Errorf("want skipped without planned rooms")
 	}
@@ -35,7 +35,7 @@ func TestRoomsEnoughSeatsBufferBoundary(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := newRoomFixture(t, gridSlots()...)
+			f := newRoomFixture(t, roomGridSlots()...)
 			f.room("R0.101", c.seats)
 			f.exam(100, &start, 90, mtknrs(1, c.students)...)
 			f.plan(pr(100, "R0.101", 90, mtknrs(1, c.students)...))
@@ -54,7 +54,7 @@ func TestRoomsEnoughSeatsBufferBoundary(t *testing.T) {
 func TestRoomsEnoughSeatsSeveralRooms(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.room("R1.002", 30)
 	f.exam(100, &start, 90, mtknrs(1, 57)...)
@@ -67,7 +67,7 @@ func TestRoomsEnoughSeatsReserveAndNtaRooms(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
 	t.Run("full room plus reserve room", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.room("R1.002", 10)
 		f.exam(100, &start, 90, mtknrs(1, 30)...)
@@ -75,7 +75,7 @@ func TestRoomsEnoughSeatsReserveAndNtaRooms(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsEnoughSeats))
 	})
 	t.Run("the NTA's own room does not add free seats", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.room("R1.009", 20, handicapRoom)
 		f.exam(100, &start, 90, mtknrs(1, 31)...)
@@ -84,7 +84,7 @@ func TestRoomsEnoughSeatsReserveAndNtaRooms(t *testing.T) {
 		wantCounts(t, run(t, f.p.ValidateRoomsEnoughSeats), 0, 1)
 	})
 	t.Run("only an NTA room: nothing to check", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.009", 1, handicapRoom)
 		f.exam(100, &start, 90, "00000001")
 		f.nta("00000001", true, 100)
@@ -97,7 +97,7 @@ func TestRoomsEnoughSeatsReserveAndNtaRooms(t *testing.T) {
 func TestRoomsEnoughSeatsIgnoresExamsNotPlannedByMe(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, &start, 90, mtknrs(1, 30)...)
 	f.constraints(100, &model.Constraints{NotPlannedByMe: true})
@@ -119,7 +119,7 @@ func TestRoomsEnoughSeatsSharedRoom(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := newRoomFixture(t, gridSlots()...)
+			f := newRoomFixture(t, roomGridSlots()...)
 			f.room("R0.101", c.seats)
 			f.exam(100, &start, 90, mtknrs(1, 20)...)
 			f.exam(101, &start, 60, mtknrs(101, 20)...)
@@ -137,7 +137,7 @@ func TestRoomsEnoughSeatsSharedRoom(t *testing.T) {
 		})
 	}
 	t.Run("same room at consecutive starts is not shared", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R0.101", 22)
 		f.exam(100, &start, 90, mtknrs(1, 20)...)
 		f.exam(101, tp(start.Add(2*time.Hour)), 90, mtknrs(101, 20)...)
@@ -145,7 +145,7 @@ func TestRoomsEnoughSeatsSharedRoom(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsEnoughSeats))
 	})
 	t.Run("shared handicap room is not checked", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.009", 4, handicapRoom)
 		f.exam(100, &start, 90, mtknrs(1, 2)...)
 		f.exam(101, &start, 90, mtknrs(101, 2)...)

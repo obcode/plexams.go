@@ -13,7 +13,7 @@ import (
 // blockedFixture plans exam 100 in R1.001 and exam 101 in R1.002, both at start.
 func blockedFixture(t *testing.T, start time.Time) *roomFixture {
 	t.Helper()
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.room("R1.002", 30)
 	f.exam(100, &start, 90, mtknrs(1, 10)...)
@@ -24,7 +24,7 @@ func blockedFixture(t *testing.T, start time.Time) *roomFixture {
 
 func TestRoomsBlockedSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.block("R1.001", lt(time.January, 25, 8, 30))
 	if r := run(t, f.p.ValidateRoomsBlocked); !r.Skipped {
@@ -95,7 +95,7 @@ func TestRoomsBlockedOverlappingOffGridExamIsNotReported(t *testing.T) {
 	useBerlin(t)
 	slot := lt(time.January, 25, 10, 30)
 	offGrid := lt(time.January, 25, 11, 0)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, &offGrid, 90, mtknrs(1, 10)...)
 	f.plan(pr(100, "R1.001", 90, mtknrs(1, 10)...))

@@ -34,20 +34,6 @@ type invigFixture struct {
 	self         []interface{}
 }
 
-// useBerlin pins time.Local to Europe/Berlin for the test, as main.go does in
-// production. Everything day- and slot-related depends on it.
-func useBerlin(t *testing.T) *time.Location {
-	t.Helper()
-	berlin, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		t.Skip("no time zone data")
-	}
-	old := time.Local
-	time.Local = berlin
-	t.Cleanup(func() { time.Local = old })
-	return berlin
-}
-
 // newInvigFixture creates a semester from `from` to `until` (dates as "2006-01-02")
 // with the given daily start times.
 func newInvigFixture(t *testing.T, from, until string, startTimes ...string) *invigFixture {
@@ -252,16 +238,8 @@ func findingsAt(r *model.ValidationReport, level model.ValidationLevel) []*model
 	return out
 }
 
-func dumpFindings(r *model.ValidationReport) string {
-	var b strings.Builder
-	for _, f := range r.Findings {
-		fmt.Fprintf(&b, "\n  [%s] %s", f.Level, f.Message)
-	}
-	return b.String()
-}
-
-// wantClean fails unless the report ran and found nothing.
-func wantClean(t *testing.T, r *model.ValidationReport) {
+// wantNoFindings fails unless the report ran and found nothing.
+func wantNoFindings(t *testing.T, r *model.ValidationReport) {
 	t.Helper()
 	if r == nil {
 		t.Fatal("no report")

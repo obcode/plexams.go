@@ -71,7 +71,7 @@ func TestInvigilationConstraintsMinutesExactlyWithinTolerance(t *testing.T) {
 	f := constraintsFixture(t, 180, 60)
 	assignCrosswise(t, f, 180, 60)
 
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 }
 
 // One minute more on one side: A 241, B 119 -- both are reported.
@@ -95,7 +95,7 @@ func TestInvigilationConstraintsPartTimeFactor(t *testing.T) {
 	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1001, PartTime: 1})
 	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1002, PartTime: 0.5})
 	// targets A 240, B 120: 20 off on both sides
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 }
 
 // A person in a free semester owes nothing; every minute is too much beyond the
@@ -138,7 +138,7 @@ func TestInvigilationConstraintsExcludedDay(t *testing.T) {
 
 			r := runInvigilationConstraints(t, f)
 			if tc.want == 0 {
-				wantClean(t, r)
+				wantNoFindings(t, r)
 				return
 			}
 			onlyFindings(t, r, model.ValidationLevelError, 1, "Prof. A ist am Di 26.01. 08:30 für Raum R1 eingeteilt, hat diesen Tag bzw. diesen Termin aber gesperrt")
@@ -191,7 +191,7 @@ func TestInvigilationConstraintsTimeWindow(t *testing.T) {
 
 			r := runInvigilationConstraints(t, f)
 			if !tc.wantErr {
-				wantClean(t, r)
+				wantNoFindings(t, r)
 				return
 			}
 			onlyFindings(t, r, model.ValidationLevelError, 1, "Prof. A ist am Di 26.01. für Raum R1 eingeteilt (08:30–11:30 Uhr)", "außerhalb der Zeiten")
@@ -228,7 +228,7 @@ func TestInvigilationConstraintsTimeWindowAcrossDST(t *testing.T) {
 	}
 
 	set("10:00")
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 	set("09:59")
 	onlyFindings(t, runInvigilationConstraints(t, f), model.ValidationLevelError, 1, "Mo 29.03.", "(08:30–10:00 Uhr)")
 }
@@ -262,7 +262,7 @@ func TestInvigilationConstraintsSelfInvigilationIsFine(t *testing.T) {
 	f.invig(1002, "", s, 90)
 
 	// the reserve (60 minutes) is the only work: B 60 of 30, A 0 of 30
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 }
 
 // An exam running into the next start time (an NTA extension) blocks that start
@@ -329,7 +329,7 @@ func TestInvigilationConstraintsBreak(t *testing.T) {
 	f.invig(1002, "", ivAt(t, "2027-01-26 10:30"), 90) // reserve 08:30 ends 10:00 too
 
 	f.p.semesterConfig.TimelagMin = 30
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 	f.p.semesterConfig.TimelagMin = 31
 	onlyFindings(t, runInvigilationConstraints(t, f), model.ValidationLevelError, 2,
 		"Prof. A hat am Di 26.01. zwei Aufsichten zu dicht hintereinander: die Aufsicht in Raum R1 endet um 10:00, die Aufsicht in Raum R2 beginnt um 10:30. Nötig sind mindestens 31 Minuten",
@@ -401,7 +401,7 @@ func TestInvigilationConstraintsPrePlannedHonoured(t *testing.T) {
 	f.prePlan(1001, "R1", ivAt(t, "2027-01-26 08:30"))
 	f.prePlan(1001, "", ivAt(t, "2027-01-27 08:30"))
 
-	wantClean(t, runInvigilationConstraints(t, f))
+	wantNoFindings(t, runInvigilationConstraints(t, f))
 }
 
 func TestInvigilationConstraintsPrePlannedOverridden(t *testing.T) {

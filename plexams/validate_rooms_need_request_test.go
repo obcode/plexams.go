@@ -14,7 +14,7 @@ import (
 // needRequestFixture plans exam 100 (90 min, 40 students) at start in room.
 func needRequestFixture(t *testing.T, start time.Time, room string, mods ...func(*model.Room)) *roomFixture {
 	t.Helper()
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room(room, 80, mods...)
 	f.exam(100, &start, 90, mtknrs(1, 40)...)
 	f.plan(pr(100, room, 90, mtknrs(1, 40)...))
@@ -23,7 +23,7 @@ func needRequestFixture(t *testing.T, start time.Time, room string, mods ...func
 
 func TestRoomsNeedRequestSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	if r := run(t, f.p.ValidateRoomsNeedRequest); !r.Skipped {
 		t.Errorf("want skipped without planned rooms")
 	}
@@ -117,7 +117,7 @@ func TestRoomsNeedRequestIgnoresSetupBuffers(t *testing.T) {
 func TestRoomsNeedRequestNtaRoomUsesExtendedDuration(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 10, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R0.101", 80, viaManagement)
 	f.room("R0.102", 10, viaManagement)
 	f.exam(100, &start, 90, mtknrs(1, 41)...)

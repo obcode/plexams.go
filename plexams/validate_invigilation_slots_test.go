@@ -70,8 +70,8 @@ func TestInvigilationDupsAndSlotsCleanPlan(t *testing.T) {
 	f.invig(1003, "R1", later, 60)
 	f.invig(1001, "", later, 60)
 
-	wantClean(t, runInvigilationDups(t, f))
-	wantClean(t, runInvigilatorSlots(t, f))
+	wantNoFindings(t, runInvigilationDups(t, f))
+	wantNoFindings(t, runInvigilatorSlots(t, f))
 }
 
 func TestInvigilationDupsTwoInOneRoom(t *testing.T) {
@@ -128,7 +128,7 @@ func TestInvigilationDupsRoomAndReserveAreDifferent(t *testing.T) {
 	f.invig(1001, "R1", s, 90)
 	f.invig(1001, "", s, 90)
 
-	wantClean(t, runInvigilationDups(t, f))
+	wantNoFindings(t, runInvigilationDups(t, f))
 }
 
 func TestInvigilatorSlotsRoomWithoutInvigilator(t *testing.T) {
@@ -202,7 +202,7 @@ func TestInvigilatorSlotsSelfInvigilationCovers(t *testing.T) {
 	f.selfInvig(1001, "R1", s)
 	f.invig(1002, "", s, 90)
 
-	wantClean(t, runInvigilatorSlots(t, f))
+	wantNoFindings(t, runInvigilatorSlots(t, f))
 }
 
 // Two exams sharing one room at one time: one position, one invigilator.
@@ -214,7 +214,7 @@ func TestInvigilatorSlotsSharedRoomIsOnePosition(t *testing.T) {
 	f.invig(1002, "R2", s, 90)
 	f.invig(1003, "", s, 90)
 
-	wantClean(t, runInvigilatorSlots(t, f))
+	wantNoFindings(t, runInvigilatorSlots(t, f))
 }
 
 // Slots after the switch to summer time are checked like any other.
@@ -245,5 +245,5 @@ func TestInvigilatorSlotsIgnoresOffGridRooms(t *testing.T) {
 	f.invig(1003, "", s, 90)
 	f.exam(101, 2001, ivAt(t, "2027-01-27 11:00"), 90, ivRoom{name: "R3", duration: 90})
 
-	wantClean(t, runInvigilatorSlots(t, f))
+	wantNoFindings(t, runInvigilatorSlots(t, f))
 }

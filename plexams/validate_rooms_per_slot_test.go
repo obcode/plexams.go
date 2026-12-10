@@ -11,7 +11,7 @@ import (
 // available at its start time and not hold more students than it has seats.
 
 // gridSlots is the slot grid of Mo 25.01. and Di 26.01.2027.
-func gridSlots() []time.Time {
+func roomGridSlots() []time.Time {
 	slots := make([]time.Time, 0, 8)
 	for _, day := range []int{25, 26} {
 		for _, h := range []int{8, 10, 12, 14} {
@@ -23,7 +23,7 @@ func gridSlots() []time.Time {
 
 func TestRoomsPerSlotSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.exam(100, tp(lt(time.January, 25, 8, 30)), 90, mtknrs(1, 3)...)
 	r := run(t, f.p.ValidateRoomsPerSlot)
 	if !r.Skipped {
@@ -33,7 +33,7 @@ func TestRoomsPerSlotSkipsWithoutRooms(t *testing.T) {
 
 func TestRoomsPerSlotExactlyFullRoomIsFine(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, tp(lt(time.January, 25, 8, 30)), 90, mtknrs(1, 30)...)
 	f.plan(pr(100, "R1.001", 90, mtknrs(1, 30)...))
@@ -42,7 +42,7 @@ func TestRoomsPerSlotExactlyFullRoomIsFine(t *testing.T) {
 
 func TestRoomsPerSlotOneStudentTooMany(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, tp(lt(time.January, 25, 8, 30)), 90, mtknrs(1, 31)...)
 	f.plan(pr(100, "R1.001", 90, mtknrs(1, 31)...))
@@ -56,7 +56,7 @@ func TestRoomsPerSlotSharedRoomCountsBothExams(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 10, 30)
 	t.Run("fits", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 15)...)
 		f.exam(101, &start, 60, mtknrs(101, 15)...)
@@ -64,7 +64,7 @@ func TestRoomsPerSlotSharedRoomCountsBothExams(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsPerSlot))
 	})
 	t.Run("one too many", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 15)...)
 		f.exam(101, &start, 60, mtknrs(101, 16)...)
@@ -78,7 +78,7 @@ func TestRoomsPerSlotSharedRoomCountsBothExams(t *testing.T) {
 // The same full room at two consecutive start times is two separate groups.
 func TestRoomsPerSlotConsecutiveSlotsAreSeparate(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.exam(100, tp(lt(time.January, 25, 8, 30)), 90, mtknrs(1, 30)...)
 	f.exam(101, tp(lt(time.January, 25, 10, 30)), 90, mtknrs(101, 30)...)
@@ -89,7 +89,7 @@ func TestRoomsPerSlotConsecutiveSlotsAreSeparate(t *testing.T) {
 // An NTA's own room and a reserve room count their (one / zero) students.
 func TestRoomsPerSlotNtaAndReserveRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.room("R1.002", 1, handicapRoom)
 	f.room("R1.003", 20)
@@ -103,7 +103,7 @@ func TestRoomsPerSlotNtaAndReserveRooms(t *testing.T) {
 // needing an own room is among them.
 func TestRoomsPerSlotReportsUnplacedStudents(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	start := lt(time.January, 25, 8, 30)
 	f.exam(100, &start, 90, mtknrs(1, 32)...)
@@ -135,7 +135,7 @@ func TestRoomsPerSlotRequestRoomAvailability(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 10, 30)
 	setup := func(t *testing.T) *roomFixture {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R0.101", 80, viaManagement)
 		f.exam(100, &start, 90, mtknrs(1, 60)...)
 		f.plan(pr(100, "R0.101", 90, mtknrs(1, 60)...))
@@ -170,7 +170,7 @@ func TestRoomsPerSlotBlockedAndDeactivatedRooms(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 12, 30)
 	t.Run("blocked at this start", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 10)...)
 		f.plan(pr(100, "R1.001", 90, mtknrs(1, 10)...))
@@ -178,7 +178,7 @@ func TestRoomsPerSlotBlockedAndDeactivatedRooms(t *testing.T) {
 		wantN(t, run(t, f.p.ValidateRoomsPerSlot), 1, model.ValidationLevelError, "R1.001", "nicht zur Verfügung")
 	})
 	t.Run("blocked at the next start only", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 10)...)
 		f.plan(pr(100, "R1.001", 90, mtknrs(1, 10)...))
@@ -186,7 +186,7 @@ func TestRoomsPerSlotBlockedAndDeactivatedRooms(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsPerSlot))
 	})
 	t.Run("deactivated", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30, func(r *model.Room) { r.Deactivated = true })
 		f.exam(100, &start, 90, mtknrs(1, 10)...)
 		f.plan(pr(100, "R1.001", 90, mtknrs(1, 10)...))
@@ -211,7 +211,7 @@ func TestRoomsPerSlotAnnyBookingCoversSlotBlock(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := newRoomFixture(t, gridSlots()...)
+			f := newRoomFixture(t, roomGridSlots()...)
 			f.room("T3.014", 30, viaAnny, exahmRoom)
 			f.exam(100, &start, 90, mtknrs(1, 20)...)
 			f.plan(pr(100, "T3.014", 90, mtknrs(1, 20)...))
@@ -225,7 +225,7 @@ func TestRoomsPerSlotAnnyBookingCoversSlotBlock(t *testing.T) {
 		})
 	}
 	t.Run("booked by another faculty", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("T3.014", 30, viaAnny, exahmRoom)
 		f.exam(100, &start, 90, mtknrs(1, 20)...)
 		f.plan(pr(100, "T3.014", 90, mtknrs(1, 20)...))
@@ -235,7 +235,7 @@ func TestRoomsPerSlotAnnyBookingCoversSlotBlock(t *testing.T) {
 		wantN(t, run(t, f.p.ValidateRoomsPerSlot), 1, model.ValidationLevelError, "T3.014", "nicht zur Verfügung")
 	})
 	t.Run("canceled booking", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("T3.014", 30, viaAnny, exahmRoom)
 		f.exam(100, &start, 90, mtknrs(1, 20)...)
 		f.plan(pr(100, "T3.014", 90, mtknrs(1, 20)...))
@@ -255,7 +255,7 @@ func TestRoomsPerSlotAnnyBookingCoversSlotBlock(t *testing.T) {
 // is free all day is reported the same way.
 func TestRoomsPerSlotOffGridExam(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	offGrid := lt(time.January, 25, 11, 0)
 	f.exam(100, &offGrid, 90, mtknrs(1, 10)...)
@@ -289,7 +289,7 @@ func TestRoomsPerSlotAcrossDSTSwitch(t *testing.T) {
 // the validation of every other room.
 func TestRoomsPerSlotOffGridRoomRequestDoesNotBreakValidation(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R0.101", 80, viaManagement)
 	f.room("R1.001", 30)
 	start := lt(time.January, 25, 10, 30)

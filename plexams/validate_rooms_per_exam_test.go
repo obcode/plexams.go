@@ -13,7 +13,7 @@ import (
 
 func TestRoomsPerExamSkipsWithoutRooms(t *testing.T) {
 	useBerlin(t)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	if r := run(t, f.p.ValidateRoomsPerExam); !r.Skipped {
 		t.Errorf("want skipped without planned rooms")
 	}
@@ -23,7 +23,7 @@ func TestRoomsPerExamEveryStudentHasASeat(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
 	t.Run("all seated over two rooms", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.room("R1.002", 30)
 		f.exam(100, &start, 90, mtknrs(1, 40)...)
@@ -31,7 +31,7 @@ func TestRoomsPerExamEveryStudentHasASeat(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsPerExam))
 	})
 	t.Run("one registration without a seat", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 31)...)
 		f.plan(pr(100, "R1.001", 90, mtknrs(1, 30)...))
@@ -43,7 +43,7 @@ func TestRoomsPerExamEveryStudentHasASeat(t *testing.T) {
 		}
 	})
 	t.Run("seated in another exam's room does not count", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.room("R1.002", 30)
 		f.exam(100, &start, 90, mtknrs(1, 2)...)
@@ -52,7 +52,7 @@ func TestRoomsPerExamEveryStudentHasASeat(t *testing.T) {
 		wantN(t, run(t, f.p.ValidateRoomsPerExam), 1, model.ValidationLevelError, "00000002", "keinen Platz")
 	})
 	t.Run("exam without a time is not checked", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 2)...)
 		f.exam(101, nil, 90, mtknrs(101, 2)...)
@@ -60,7 +60,7 @@ func TestRoomsPerExamEveryStudentHasASeat(t *testing.T) {
 		wantClean(t, run(t, f.p.ValidateRoomsPerExam))
 	})
 	t.Run("exam not planned by me is not checked", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 2)...)
 		f.exam(101, &start, 90, mtknrs(101, 2)...)
@@ -94,7 +94,7 @@ func TestRoomsPerExamRoomConstraints(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := newRoomFixture(t, gridSlots()...)
+			f := newRoomFixture(t, roomGridSlots()...)
 			mods := []func(*model.Room){}
 			if c.room != nil {
 				mods = append(mods, c.room)
@@ -117,7 +117,7 @@ func TestRoomsPerExamRoomConstraints(t *testing.T) {
 // (00000021, own room) in R1.009.
 func ntaFixture(t *testing.T, start time.Time) *roomFixture {
 	t.Helper()
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30)
 	f.room("R1.009", 5, handicapRoom)
 	f.exam(100, &start, 90, mtknrs(1, 21)...)
@@ -170,7 +170,7 @@ func TestRoomsPerExamNtaRoomAlone(t *testing.T) {
 		wantN(t, run(t, f.p.ValidateRoomsPerExam), 1, model.ValidationLevelError, "NTA 00000021", "nicht allein")
 	})
 	t.Run("an NTA without own-room entitlement may share", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30)
 		f.exam(100, &start, 90, mtknrs(1, 21)...)
 		f.nta("00000021", false, 100)
@@ -251,7 +251,7 @@ func TestRoomsPerExamNtaWithoutOwnRoomSitsWithOthers(t *testing.T) {
 		wantN(t, r, 1, model.ValidationLevelInfo, "verzichtet")
 	})
 	t.Run("in an ordinary EXaHM room with others: no R-building hint", func(t *testing.T) {
-		f := newRoomFixture(t, gridSlots()...)
+		f := newRoomFixture(t, roomGridSlots()...)
 		f.room("R1.001", 30, exahmRoom)
 		f.exam(100, &start, 90, mtknrs(1, 21)...)
 		f.nta("00000021", true, 100)
@@ -268,7 +268,7 @@ func TestRoomsPerExamNtaWithoutOwnRoomSitsWithOthers(t *testing.T) {
 func TestRoomsPerExamNtaInOwnExahmRoomGetsHint(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 8, 30)
-	f := newRoomFixture(t, gridSlots()...)
+	f := newRoomFixture(t, roomGridSlots()...)
 	f.room("R1.001", 30, exahmRoom)
 	f.room("R1.011", 30, exahmRoom)
 	f.exam(100, &start, 90, mtknrs(1, 21)...)

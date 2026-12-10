@@ -45,7 +45,7 @@ func TestInvigilationsTimeDistanceExactlyAtTheLimit(t *testing.T) {
 	f.invig(1001, "R1", ivAt(t, "2027-01-26 08:30"), 90)
 	f.invig(1001, "R2", ivAt(t, "2027-01-26 10:30"), 90)
 
-	wantClean(t, runInvigilationsTimeDistance(t, f, 30))
+	wantNoFindings(t, runInvigilationsTimeDistance(t, f, 30))
 	got := onlyFindings(t, runInvigilationsTimeDistance(t, f, 31), model.ValidationLevelError, 1,
 		"Prof. A", "Di 26.01.", "endet um 10:00", "beginnt um 10:30", "nur 30 Minuten (nötig sind 31)")
 	if len(got) == 1 && (got[0].InvigilatorID == nil || *got[0].InvigilatorID != 1001) {
@@ -80,7 +80,7 @@ func TestInvigilationsTimeDistanceOtherPersonAndOtherDay(t *testing.T) {
 	f.exam(103, 2001, ivAt(t, "2027-01-27 08:30"), 90, ivRoom{name: "R1", duration: 90})
 	f.invig(1001, "R1", ivAt(t, "2027-01-27 08:30"), 90)
 
-	wantClean(t, runInvigilationsTimeDistance(t, f, 30))
+	wantNoFindings(t, runInvigilationsTimeDistance(t, f, 30))
 }
 
 // A reserve lasts until the longest exam at its start time ends, whatever the
@@ -91,7 +91,7 @@ func TestInvigilationsTimeDistanceReserveLastsAsLongAsTheLongestExam(t *testing.
 	f.invig(1001, "", ivAt(t, "2027-01-26 08:30"), 60)
 	f.invig(1001, "R2", ivAt(t, "2027-01-26 10:30"), 90)
 
-	wantClean(t, runInvigilationsTimeDistance(t, f, 10))
+	wantNoFindings(t, runInvigilationsTimeDistance(t, f, 10))
 	onlyFindings(t, runInvigilationsTimeDistance(t, f, 11), model.ValidationLevelError, 1,
 		"die Reserveaufsicht endet um 10:20", "nur 10 Minuten", "Die erste ist eine Reserveaufsicht")
 }
@@ -109,7 +109,7 @@ func TestInvigilationsTimeDistanceSelfInvigilationLastsAsLongAsItsRoom(t *testin
 	f.exam(102, 2001, ivAt(t, "2027-01-26 10:45"), 60, ivRoom{name: "R3", duration: 60})
 	f.invig(1001, "R3", ivAt(t, "2027-01-26 10:45"), 60)
 
-	wantClean(t, runInvigilationsTimeDistance(t, f, 15))
+	wantNoFindings(t, runInvigilationsTimeDistance(t, f, 15))
 	onlyFindings(t, runInvigilationsTimeDistance(t, f, 16), model.ValidationLevelError, 1,
 		"die Aufsicht in Raum R1 endet um 10:30", "nur 15 Minuten")
 }
@@ -145,7 +145,7 @@ func TestInvigilationsTimeDistanceAcrossDST(t *testing.T) {
 	f.exam(102, 2001, ivAt(t, "2027-03-26 14:30"), 600, ivRoom{name: "R3", duration: 600})
 	f.invig(1001, "R3", ivAt(t, "2027-03-26 14:30"), 600)
 
-	wantClean(t, runInvigilationsTimeDistance(t, f, 30))
+	wantNoFindings(t, runInvigilationsTimeDistance(t, f, 30))
 	onlyFindings(t, runInvigilationsTimeDistance(t, f, 31), model.ValidationLevelError, 1, "Mo 29.03.", "endet um 10:00")
 }
 

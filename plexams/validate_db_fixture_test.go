@@ -15,21 +15,6 @@ import (
 // Database-backed fixtures for the validators. All names and Matrikelnummern are
 // invented.
 
-// useBerlin pins time.Local to Europe/Berlin for the test, as main.go does in
-// production. It must run before the database is opened: the session time zone and
-// every time read back from PostgreSQL follow time.Local.
-func useBerlin(t *testing.T) *time.Location {
-	t.Helper()
-	berlin, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		t.Skip("no time zone data")
-	}
-	old := time.Local
-	time.Local = berlin
-	t.Cleanup(func() { time.Local = old })
-	return berlin
-}
-
 // The exam period of the fixture: two weeks, Monday 25.01.2027 to Friday
 // 05.02.2027, four start times a day. 10:30 and 13:30 are deliberately NOT on the
 // grid -- those are typical start times of other faculties.

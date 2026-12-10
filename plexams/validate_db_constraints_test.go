@@ -31,7 +31,8 @@ func TestValidateDBConstraintsFixedDayMatches(t *testing.T) {
 
 // An exam on a day other than its fixed day is an error -- whichever way the day
 // was stored. The neighbouring days are the dangerous ones: a comparison in the
-// wrong zone moves midnight to the previous day.
+// wrong zone moves midnight to the previous day. Reported by ValidateConstraints with
+// the other constraints; the database check leaves it out.
 func TestValidateDBConstraintsFixedDayMismatch(t *testing.T) {
 	f := newWinterVFix(t)
 	f.zpa([]*model.ZPAExam{zpaExam(100, "A", "IF"), zpaExam(101, "B", "IF"), zpaExam(102, "C", "IF")})
@@ -48,10 +49,16 @@ func TestValidateDBConstraintsFixedDayMismatch(t *testing.T) {
 	f.plan(102, f.at(2027, 1, 26, 16, 30), false)
 
 	report, err := f.p.ValidateDBConstraints(newDiscardReporter())
+	expectFindings(t, report, err)
+
+	if err := f.pg.SetPlanningCondition(f.ctx, condExamScheduleGenerated, true); err != nil {
+		t.Fatal(err)
+	}
+	report, err = f.p.ValidateConstraints(newDiscardReporter())
 	expectFindings(t, report, err,
-		errAt(100, "liegt aber am 28.01.2027"),
-		errAt(101, "liegt aber am 26.01.2027"),
-		errAt(102, "liegt aber am 26.01.2027"),
+		errAt(100, "liegt aber am Do 28.01."),
+		errAt(101, "liegt aber am Di 26.01."),
+		errAt(102, "liegt aber am Di 26.01."),
 	)
 	for _, finding := range report.Findings {
 		if finding.Starttime == nil {
@@ -74,7 +81,13 @@ func TestValidateDBConstraintsFixedDayAfterDSTSwitch(t *testing.T) {
 	f.plan(101, f.at(2027, 3, 26, 8, 30), false)
 
 	report, err := f.p.ValidateDBConstraints(newDiscardReporter())
-	expectFindings(t, report, err, errAt(101, "auf den 29.03.2027 festgelegt, liegt aber am 26.03.2027"))
+	expectFindings(t, report, err)
+
+	if err := f.pg.SetPlanningCondition(f.ctx, condExamScheduleGenerated, true); err != nil {
+		t.Fatal(err)
+	}
+	report, err = f.p.ValidateConstraints(newDiscardReporter())
+	expectFindings(t, report, err, errAt(101, "auf Mo 29.03. festgelegt, liegt aber am Fr 26.03."))
 }
 
 // A fixed day without a plan entry is a reminder, not an error.

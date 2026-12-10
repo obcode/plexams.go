@@ -62,6 +62,30 @@ func TestInvigilatorRequirementsExcludedDayFromZPA(t *testing.T) {
 	}
 }
 
+// An excluded day is a date, not a day of the year: the same day a year earlier
+// (a leftover in the ZPA or in the constraints) does not exclude anything now.
+func TestInvigilatorRequirementsExcludedDayOfAnotherYear(t *testing.T) {
+	f := newStdInvigFixture(t)
+	f.teacher(1001, "Prof. A")
+	f.teacher(1002, "Prof. B")
+	s := ivAt(t, "2027-01-26 08:30")
+	f.exam(100, 1001, s, 90, ivRoom{name: "R1", duration: 90})
+	f.invig(1002, "R1", s, 90)
+	f.requirement(&zpa.SupervisorRequirements{InvigilatorID: 1002, PartTime: 1, ExcludedDates: []string{"26.01.26"}})
+	f.constraints(&model.InvigilatorConstraints{TeacherID: 1002, ExcludedDates: []time.Time{ivAt(t, "2026-01-26 12:00")}})
+
+	wantClean(t, runInvigilatorRequirements(t, f))
+	invigilators, err := f.p.InvigilatorsWithReq(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, inv := range invigilators {
+		if len(inv.Requirements.ExcludedDays) != 0 {
+			t.Errorf("%s: excluded days %v, want none", inv.Teacher.Fullname, inv.Requirements.ExcludedDays)
+		}
+	}
+}
+
 // Excluded days from the GUI are stored at noon; older data may hold local midnight
 // or midnight UTC. All of them mean the same calendar day, and the day after is free.
 func TestInvigilatorRequirementsExcludedDayAnyTimeOfDay(t *testing.T) {

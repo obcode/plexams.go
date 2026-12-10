@@ -620,18 +620,17 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 		}
 
 		for _, day := range constraint.ExcludeDays {
-			if day.Equal(time.Date(slot.Starttime.Year(), slot.Starttime.Month(), slot.Starttime.Day(), 0, 0, 0, 0, time.Local)) {
+			if sameDate(day.In(time.Local), slot.Starttime.In(time.Local)) {
 				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Im Prüfungsplan die Prüfung auf einen anderen Tag legen."),
 					"%s liegt am %s, an diesem Tag soll sie aber nicht stattfinden (Sperrtag der Prüfung).", examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime))
 			}
 		}
 
 		if len(constraint.PossibleDays) > 0 {
-			plannedDay := time.Date(slot.Starttime.Year(), slot.Starttime.Month(), slot.Starttime.Day(), 0, 0, 0, 0, time.Local)
 			possible := make([]string, 0, len(constraint.PossibleDays))
 			possibleDaysOk := false
 			for _, day := range constraint.PossibleDays {
-				if day.Equal(plannedDay) {
+				if sameDate(day.In(time.Local), slot.Starttime.In(time.Local)) {
 					possibleDaysOk = true
 				}
 				possible = append(possible, weekdaysDE[int(day.Weekday())]+" "+day.Format("02.01."))

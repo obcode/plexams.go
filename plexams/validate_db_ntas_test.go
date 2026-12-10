@@ -93,3 +93,30 @@ func TestValidateDBNtasWithoutRegistrations(t *testing.T) {
 	report, err := f.p.ValidateDBNtas(newDiscardReporter())
 	expectFindings(t, report, err)
 }
+
+// A registration added by hand carries no student program. When it is the
+// student's first registration, the preparation must still take the student's
+// program from a Primuss registration -- otherwise the NTA is dropped.
+func TestValidateDBNtasManualRegistrationKeepsTheNta(t *testing.T) {
+	f := seedNtaFixture(t,
+		[]reg{{"IF", 100, "00000001", "IF"}},
+		nta("00000001", "IF", 25),
+	)
+	// IB sorts before IF, so the manual registration comes first.
+	if err := f.pg.AddStudentReg(f.ctx, "IB", 102, "00000001"); err != nil {
+		t.Fatal(err)
+	}
+	f.prepare()
+
+	report, err := f.p.ValidateDBNtas(newDiscardReporter())
+	expectFindings(t, report, err)
+
+	student, err := f.pg.StudentByMtknr(f.ctx, "00000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if student.Program != "IF" || student.Nta == nil || len(student.ZpaAncodes) != 2 {
+		t.Errorf("prepared student: program %q, nta %v, ancodes %v; want IF, the NTA, [100 102]",
+			student.Program, student.Nta, student.ZpaAncodes)
+	}
+}

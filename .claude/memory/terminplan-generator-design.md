@@ -40,3 +40,16 @@ Original agreed design below.
 **Constraint introspection (read-only):** constraints in the generic core are self-describing (Name/Title/Description + kind hard/soft + weight/tier); a read-only GraphQL query lists, per generator (Terminplan/Pre-Plan/Aufsichten), the currently-applied hard & soft constraints so the user can see what is considered. No configuration via GUI, only understanding.
 
 **Surface:** streaming subscription `generateExamSchedule(dryRun, seed, iterations)` (like AssignInvigilations); writes only non-locked PlanEntries; validate via existing ValidateConflicts; new phase-1 planning-state point "Terminplan generiert" + gate (see [[planning-state-model]]). Reuse: ValidateConflicts already does the per-student same-slot/adjacent/same-day pairwise detection.
+
+**Update 2026-12-10 — moves and plan times.** `ExamScheduleReport.moves` lists every exam
+whose time in the run differs from the saved plan (read before any write, so a dry run
+shows it too): `{ancode module mainExamer from to}`, `from` null = newly placed, `to` null =
+left unplaced, ordered by new time; fixed units never appear. Pure helper `scheduleMoves`
+(plexams/examplan_moves.go, unit-tested). The kept phase-A report decodes old JSON without
+`moves` as an empty list. New light query `planEntries(ancodes: [Int!]!)` (VIEWER) — the
+plan entries of the given exams, for showing their time next to them.
+**Trap seen while testing:** the generator reads constraints from the *assembled* exams. A
+new `excludeDays` has no effect — even with keepAssigned the exam stays on the excluded day
+— until the exams are re-assembled (`generateAssembledExams`; the GUI shows the "Aufbereitete
+Prüfungen sind veraltet" banner). After re-assembling, a keepAssigned dry run moved exactly the
+affected exam plus four neighbours.

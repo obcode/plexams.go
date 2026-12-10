@@ -11,6 +11,12 @@ extend type Query {
   preExamsAt(starttime: Time!): [PreExam!]
 
   examsAt(starttime: Time!): [PlannedExam!]
+  """
+  The plan entries of the given exams, for showing their times next to them. Exams
+  without a time are left out. For an exam planned by another faculty the entry holds
+  the time entered for it (external = true).
+  """
+  planEntries(ancodes: [Int!]!): [PlanEntry!]!
   examsWithoutSlot: [PlannedExam!]!
 
   """

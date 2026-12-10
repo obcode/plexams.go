@@ -57,6 +57,11 @@ func (r *queryResolver) ExamsAt(ctx context.Context, starttime time.Time) ([]*mo
 	return r.plexams.ExamsAt(ctx, starttime)
 }
 
+// PlanEntries is the resolver for the planEntries field.
+func (r *queryResolver) PlanEntries(ctx context.Context, ancodes []int) ([]*model.PlanEntry, error) {
+	return r.plexams.PlanEntriesFor(ctx, ancodes)
+}
+
 // ExamsWithoutSlot is the resolver for the examsWithoutSlot field.
 func (r *queryResolver) ExamsWithoutSlot(ctx context.Context) ([]*model.PlannedExam, error) {
 	return r.plexams.ExamsWithoutSlot(ctx)

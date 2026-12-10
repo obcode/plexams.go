@@ -635,6 +635,18 @@ type ExamScheduleDiagnostics struct {
 	MaxExamsAt int `json:"maxExamsAt"`
 }
 
+// An exam whose time in a generation run differs from the saved plan.
+type ExamScheduleMove struct {
+	Ancode int `json:"ancode"`
+	// module and main examer of the exam, for display (empty when unknown).
+	Module     string `json:"module"`
+	MainExamer string `json:"mainExamer"`
+	// time in the saved plan; null when the exam had none yet.
+	From *time.Time `json:"from,omitempty"`
+	// time in this run; null when the run left the exam unplaced.
+	To *time.Time `json:"to,omitempty"`
+}
+
 type ExamScheduleReport struct {
 	Units            int               `json:"units"`
 	Fixed            int               `json:"fixed"`
@@ -654,6 +666,10 @@ type ExamScheduleReport struct {
 	Conflicts []*ExamScheduleConflict `json:"conflicts"`
 	// conflicts that were in the saved plan but are gone in the generated one (diffStatus "resolved").
 	ResolvedConflicts []*ExamScheduleConflict `json:"resolvedConflicts"`
+	// exams whose time in this run differs from the saved plan (also on a dry run, so the
+	// consequences of a change can be seen before anything is written), ordered by the
+	// new time. Exams with a fixed time never show up here.
+	Moves []*ExamScheduleMove `json:"moves"`
 	// EXaHM/SEB exams (ancodes) that carry an NTA. Their NTA time extension is not gated against the Anny booking window (the NTA student is seated in a separate NTA room booked later at room planning) — this is the reminder to book that room.
 	ExahmNtaAncodes []int `json:"exahmNtaAncodes"`
 	// why each unplaced exam could not be scheduled (empty when everything was placed).

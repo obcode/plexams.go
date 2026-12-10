@@ -76,6 +76,9 @@ func (db *PG) ExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, 
 		log.Error().Err(err).Msg("cannot decode exam rooms phase report")
 		return nil, err
 	}
+	if report.Moves == nil { // kept before the report had moves
+		report.Moves = make([]*model.ExamScheduleMove, 0)
+	}
 	return &model.ExamRoomsPhaseRun{
 		FinishedAt: row.FinishedAt,
 		StartedBy:  row.StartedBy,

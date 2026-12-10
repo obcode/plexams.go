@@ -64,6 +64,8 @@ type ExamScheduleResult struct {
 	Diagnostics       examplan.Diagnostics
 	Conflicts         []*model.ExamScheduleConflict
 	ResolvedConflicts []*model.ExamScheduleConflict
+	// Moves are the exams whose time in this run differs from the saved plan.
+	Moves []*model.ExamScheduleMove
 	// ExahmNtaAncodes are the EXaHM/SEB exams that carry an NTA. Their NTA time extension is
 	// deliberately not gated against the Anny booking window (the NTA student is seated in a
 	// separate NTA room booked later, at room planning); this list is the reminder to book
@@ -1137,6 +1139,33 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 			}
 		}
 	}
+	// which exams this run moves compared to the saved plan (read before any write below)
+	result.Moves = make([]*model.ExamScheduleMove, 0)
+	if savedEntries, err := p.dbClient.PlanEntries(ctx); err == nil {
+		saved := make(map[int]time.Time, len(savedEntries))
+		for _, e := range savedEntries {
+			if e != nil && e.Starttime != nil {
+				saved[e.Ancode] = *e.Starttime
+			}
+		}
+		generated := make(map[int]*time.Time)
+		for i := range prob.Units {
+			if prob.Units[i].Fixed {
+				continue
+			}
+			var to *time.Time
+			if st.SlotOf[i] >= 0 {
+				start := prob.Slots[st.SlotOf[i]].Start
+				to = &start
+			}
+			for _, a := range prob.Units[i].Ancodes {
+				generated[a] = to
+			}
+		}
+		result.Moves = scheduleMoves(saved, generated, p.examInfoMap(ctx))
+	} else {
+		log.Error().Err(err).Msg("cannot read the saved plan for the moves of this run")
+	}
 	if conflicts, err := p.conflictsFromSlots(ctx, slotByAncode); err == nil {
 		result.Conflicts = conflicts
 		// diff against the currently saved plan (computed before any write below), so the
@@ -1198,6 +1227,11 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		}
 	}
 
+	if n := len(result.Moves); n > 0 {
+		reporter.Println(fmt.Sprintf("Gegenüber dem gespeicherten Plan ändert sich der Termin von %d Prüfung(en).", n))
+	} else {
+		reporter.Println("Gegenüber dem gespeicherten Plan ändert sich kein Termin.")
+	}
 	if dryRun {
 		reporter.StopProgress("Probelauf: nichts gespeichert")
 		return result, nil

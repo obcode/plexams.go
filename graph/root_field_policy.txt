@@ -211,6 +211,7 @@ Query.ntas VIEWER
 Query.ntasWithRegs VIEWER
 Query.openTodoCountsByLink VIEWER
 Query.permanentNonInvigilators VIEWER
+Query.planEntries VIEWER
 Query.planer VIEWER
 Query.plannedExam VIEWER
 Query.plannedExams VIEWER

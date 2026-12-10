@@ -139,6 +139,12 @@ type ExamScheduleReport {
   conflicts: [ExamScheduleConflict!]!
   "conflicts that were in the saved plan but are gone in the generated one (diffStatus \"resolved\")."
   resolvedConflicts: [ExamScheduleConflict!]!
+  """
+  exams whose time in this run differs from the saved plan (also on a dry run, so the
+  consequences of a change can be seen before anything is written), ordered by the
+  new time. Exams with a fixed time never show up here.
+  """
+  moves: [ExamScheduleMove!]!
   "EXaHM/SEB exams (ancodes) that carry an NTA. Their NTA time extension is not gated against the Anny booking window (the NTA student is seated in a separate NTA room booked later at room planning) — this is the reminder to book that room."
   exahmNtaAncodes: [Int!]!
   "why each unplaced exam could not be scheduled (empty when everything was placed)."
@@ -221,6 +227,18 @@ type ExamRoomsPhaseExam {
   rbauSeats: Int!
   "how many of its T-building seats come from the reserve (already contained in rooms)."
   reserveSeats: Int!
+}
+
+"An exam whose time in a generation run differs from the saved plan."
+type ExamScheduleMove {
+  ancode: Int!
+  "module and main examer of the exam, for display (empty when unknown)."
+  module: String!
+  mainExamer: String!
+  "time in the saved plan; null when the exam had none yet."
+  from: Time
+  "time in this run; null when the run left the exam unplaced."
+  to: Time
 }
 
 "UnplacedExamReason is the reason a single exam ended up unplaced in a generation run."

@@ -52,6 +52,7 @@ func examScheduleReport(r *plexams.ExamScheduleResult) *model.ExamScheduleReport
 		},
 		Conflicts:         r.Conflicts,
 		ResolvedConflicts: r.ResolvedConflicts,
+		Moves:             nonNilMoves(r.Moves),
 		ExahmNtaAncodes:   r.ExahmNtaAncodes,
 		UnplacedReasons:   unplacedReasons(r.UnplacedReasons),
 		RoomsPhase:        r.RoomsPhase,
@@ -65,4 +66,12 @@ func unplacedReasons(rs []*plexams.UnplacedExamReason) []*model.UnplacedExamReas
 		out = append(out, &model.UnplacedExamReason{Ancode: r.Ancode, Module: r.Module, MainExamer: r.MainExamer, Reason: r.Reason})
 	}
 	return out
+}
+
+// nonNilMoves keeps the non-null list non-null for a result built without moves.
+func nonNilMoves(m []*model.ExamScheduleMove) []*model.ExamScheduleMove {
+	if m == nil {
+		return make([]*model.ExamScheduleMove, 0)
+	}
+	return m
 }

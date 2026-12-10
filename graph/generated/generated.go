@@ -503,6 +503,14 @@ type ComplexityRoot struct {
 		WorstStudentPenalty  func(childComplexity int) int
 	}
 
+	ExamScheduleMove struct {
+		Ancode     func(childComplexity int) int
+		From       func(childComplexity int) int
+		MainExamer func(childComplexity int) int
+		Module     func(childComplexity int) int
+		To         func(childComplexity int) int
+	}
+
 	ExamScheduleReport struct {
 		Conflicts         func(childComplexity int) int
 		Cost              func(childComplexity int) int
@@ -512,6 +520,7 @@ type ComplexityRoot struct {
 		Fixed             func(childComplexity int) int
 		HardViolations    func(childComplexity int) int
 		Iterations        func(childComplexity int) int
+		Moves             func(childComplexity int) int
 		Placed            func(childComplexity int) int
 		ResolvedConflicts func(childComplexity int) int
 		RoomsPhase        func(childComplexity int) int
@@ -1566,6 +1575,7 @@ type ComplexityRoot struct {
 		NtasWithRegs                  func(childComplexity int) int
 		OpenTodoCountsByLink          func(childComplexity int, kind model.TodoLinkKind) int
 		PermanentNonInvigilators      func(childComplexity int) int
+		PlanEntries                   func(childComplexity int, ancodes []int) int
 		Planer                        func(childComplexity int) int
 		PlannedExam                   func(childComplexity int, ancode int) int
 		PlannedExams                  func(childComplexity int) int
@@ -2486,6 +2496,7 @@ type QueryResolver interface {
 	ExamersWithExamsPlannedByMe(ctx context.Context) ([]*model.Teacher, error)
 	PreExamsAt(ctx context.Context, starttime time.Time) ([]*model.PreExam, error)
 	ExamsAt(ctx context.Context, starttime time.Time) ([]*model.PlannedExam, error)
+	PlanEntries(ctx context.Context, ancodes []int) ([]*model.PlanEntry, error)
 	ExamsWithoutSlot(ctx context.Context) ([]*model.PlannedExam, error)
 	ExamsNotOnSlotGrid(ctx context.Context) ([]*model.PlannedExam, error)
 	AllowedSlots(ctx context.Context, ancode int) ([]*model.Slot, error)
@@ -4494,6 +4505,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ExamScheduleDiagnostics.WorstStudentPenalty(childComplexity), true
 
+	case "ExamScheduleMove.ancode":
+		if e.ComplexityRoot.ExamScheduleMove.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleMove.Ancode(childComplexity), true
+	case "ExamScheduleMove.from":
+		if e.ComplexityRoot.ExamScheduleMove.From == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleMove.From(childComplexity), true
+	case "ExamScheduleMove.mainExamer":
+		if e.ComplexityRoot.ExamScheduleMove.MainExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleMove.MainExamer(childComplexity), true
+	case "ExamScheduleMove.module":
+		if e.ComplexityRoot.ExamScheduleMove.Module == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleMove.Module(childComplexity), true
+	case "ExamScheduleMove.to":
+		if e.ComplexityRoot.ExamScheduleMove.To == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleMove.To(childComplexity), true
+
 	case "ExamScheduleReport.conflicts":
 		if e.ComplexityRoot.ExamScheduleReport.Conflicts == nil {
 			break
@@ -4542,6 +4584,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamScheduleReport.Iterations(childComplexity), true
+	case "ExamScheduleReport.moves":
+		if e.ComplexityRoot.ExamScheduleReport.Moves == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamScheduleReport.Moves(childComplexity), true
 	case "ExamScheduleReport.placed":
 		if e.ComplexityRoot.ExamScheduleReport.Placed == nil {
 			break
@@ -9949,6 +9997,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.PermanentNonInvigilators(childComplexity), true
+	case "Query.planEntries":
+		if e.ComplexityRoot.Query.PlanEntries == nil {
+			break
+		}
+
+		args, err := ec.field_Query_planEntries_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PlanEntries(childComplexity, args["ancodes"].([]int)), true
 	case "Query.planer":
 		if e.ComplexityRoot.Query.Planer == nil {
 			break
@@ -14638,6 +14697,12 @@ type ExamScheduleReport {
   conflicts: [ExamScheduleConflict!]!
   "conflicts that were in the saved plan but are gone in the generated one (diffStatus \"resolved\")."
   resolvedConflicts: [ExamScheduleConflict!]!
+  """
+  exams whose time in this run differs from the saved plan (also on a dry run, so the
+  consequences of a change can be seen before anything is written), ordered by the
+  new time. Exams with a fixed time never show up here.
+  """
+  moves: [ExamScheduleMove!]!
   "EXaHM/SEB exams (ancodes) that carry an NTA. Their NTA time extension is not gated against the Anny booking window (the NTA student is seated in a separate NTA room booked later at room planning) — this is the reminder to book that room."
   exahmNtaAncodes: [Int!]!
   "why each unplaced exam could not be scheduled (empty when everything was placed)."
@@ -14720,6 +14785,18 @@ type ExamRoomsPhaseExam {
   rbauSeats: Int!
   "how many of its T-building seats come from the reserve (already contained in rooms)."
   reserveSeats: Int!
+}
+
+"An exam whose time in a generation run differs from the saved plan."
+type ExamScheduleMove {
+  ancode: Int!
+  "module and main examer of the exam, for display (empty when unknown)."
+  module: String!
+  mainExamer: String!
+  "time in the saved plan; null when the exam had none yet."
+  from: Time
+  "time in this run; null when the run left the exam unplaced."
+  to: Time
 }
 
 "UnplacedExamReason is the reason a single exam ended up unplaced in a generation run."
@@ -15730,6 +15807,12 @@ extend type Mutation {
   preExamsAt(starttime: Time!): [PreExam!]
 
   examsAt(starttime: Time!): [PlannedExam!]
+  """
+  The plan entries of the given exams, for showing their times next to them. Exams
+  without a time are left out. For an exam planned by another faculty the entry holds
+  the time entered for it (external = true).
+  """
+  planEntries(ancodes: [Int!]!): [PlanEntry!]!
   examsWithoutSlot: [PlannedExam!]!
 
   """
@@ -18676,6 +18759,22 @@ func (ec *executionContext) childFields_ExamScheduleDiagnostics(ctx context.Cont
 	return nil, fmt.Errorf("no field named %q was found under type ExamScheduleDiagnostics", field.Name)
 }
 
+func (ec *executionContext) childFields_ExamScheduleMove(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "ancode":
+		return ec.fieldContext_ExamScheduleMove_ancode(ctx, field)
+	case "module":
+		return ec.fieldContext_ExamScheduleMove_module(ctx, field)
+	case "mainExamer":
+		return ec.fieldContext_ExamScheduleMove_mainExamer(ctx, field)
+	case "from":
+		return ec.fieldContext_ExamScheduleMove_from(ctx, field)
+	case "to":
+		return ec.fieldContext_ExamScheduleMove_to(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamScheduleMove", field.Name)
+}
+
 func (ec *executionContext) childFields_ExamScheduleReport(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "units":
@@ -18708,6 +18807,8 @@ func (ec *executionContext) childFields_ExamScheduleReport(ctx context.Context, 
 		return ec.fieldContext_ExamScheduleReport_conflicts(ctx, field)
 	case "resolvedConflicts":
 		return ec.fieldContext_ExamScheduleReport_resolvedConflicts(ctx, field)
+	case "moves":
+		return ec.fieldContext_ExamScheduleReport_moves(ctx, field)
 	case "exahmNtaAncodes":
 		return ec.fieldContext_ExamScheduleReport_exahmNtaAncodes(ctx, field)
 	case "unplacedReasons":
@@ -24419,6 +24520,20 @@ func (ec *executionContext) field_Query_openTodoCountsByLink_args(ctx context.Co
 		return nil, err
 	}
 	args["kind"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_planEntries_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancodes",
+		func(ctx context.Context, v any) ([]int, error) {
+			return ec.unmarshalNInt2ᚕintᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancodes"] = arg0
 	return args, nil
 }
 
@@ -32844,6 +32959,121 @@ func (ec *executionContext) fieldContext_ExamScheduleDiagnostics_maxExamsAt(_ co
 	return graphql.NewScalarFieldContext("ExamScheduleDiagnostics", field, false, false, "Int")
 }
 
+func (ec *executionContext) _ExamScheduleMove_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleMove) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleMove_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleMove_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamScheduleMove", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamScheduleMove_module(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleMove) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleMove_module(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Module, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleMove_module(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamScheduleMove", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamScheduleMove_mainExamer(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleMove) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleMove_mainExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MainExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleMove_mainExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamScheduleMove", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamScheduleMove_from(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleMove) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleMove_from(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.From, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleMove_from(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamScheduleMove", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamScheduleMove_to(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleMove) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleMove_to(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.To, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleMove_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamScheduleMove", field, false, false, "Time")
+}
+
 func (ec *executionContext) _ExamScheduleReport_units(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleReport) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -33220,6 +33450,38 @@ func (ec *executionContext) fieldContext_ExamScheduleReport_resolvedConflicts(_ 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_ExamScheduleConflict(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExamScheduleReport_moves(ctx context.Context, field graphql.CollectedField, obj *model.ExamScheduleReport) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamScheduleReport_moves(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Moves, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ExamScheduleMove) graphql.Marshaler {
+			return ec.marshalNExamScheduleMove2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleMoveᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamScheduleReport_moves(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExamScheduleReport",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamScheduleMove(ctx, field)
 		},
 	}
 	return fc, nil
@@ -55248,6 +55510,50 @@ func (ec *executionContext) fieldContext_Query_examsAt(ctx context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_planEntries(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_planEntries(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PlanEntries(ctx, fc.Args["ancodes"].([]int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.PlanEntry) graphql.Marshaler {
+			return ec.marshalNPlanEntry2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐPlanEntryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_planEntries(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PlanEntry(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_planEntries_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_examsWithoutSlot(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -74691,6 +74997,59 @@ func (ec *executionContext) _ExamScheduleDiagnostics(ctx context.Context, sel as
 	return out
 }
 
+var examScheduleMoveImplementors = []string{"ExamScheduleMove"}
+
+func (ec *executionContext) _ExamScheduleMove(ctx context.Context, sel ast.SelectionSet, obj *model.ExamScheduleMove) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examScheduleMoveImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamScheduleMove")
+		case "ancode":
+			out.Values[i] = ec._ExamScheduleMove_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "module":
+			out.Values[i] = ec._ExamScheduleMove_module(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "mainExamer":
+			out.Values[i] = ec._ExamScheduleMove_mainExamer(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "from":
+			out.Values[i] = ec._ExamScheduleMove_from(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "to":
+			out.Values[i] = ec._ExamScheduleMove_to(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var examScheduleReportImplementors = []string{"ExamScheduleReport"}
 
 func (ec *executionContext) _ExamScheduleReport(ctx context.Context, sel ast.SelectionSet, obj *model.ExamScheduleReport) graphql.Marshaler {
@@ -74774,6 +75133,11 @@ func (ec *executionContext) _ExamScheduleReport(ctx context.Context, sel ast.Sel
 			}
 		case "resolvedConflicts":
 			out.Values[i] = ec._ExamScheduleReport_resolvedConflicts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "moves":
+			out.Values[i] = ec._ExamScheduleReport_moves(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -81621,6 +81985,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_examsAt(ctx, field)
 				})
+		case "planEntries":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_planEntries(ctx, field)
+				})
 		case "examsWithoutSlot":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -87097,6 +87467,30 @@ func (ec *executionContext) marshalNExamScheduleDiagnostics2ᚖgithubᚗcomᚋob
 	return ec._ExamScheduleDiagnostics(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNExamScheduleMove2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleMoveᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ExamScheduleMove) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNExamScheduleMove2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleMove(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNExamScheduleMove2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleMove(ctx context.Context, sel ast.SelectionSet, v *model.ExamScheduleMove) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExamScheduleMove!")
+		return graphql.Null
+	}
+	return ec._ExamScheduleMove(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNExamScheduleReport2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamScheduleReport(ctx context.Context, sel ast.SelectionSet, v *model.ExamScheduleReport) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "ExamScheduleReport!")
@@ -88236,6 +88630,22 @@ func (ec *executionContext) marshalNPermanentNonInvigilator2ᚖgithubᚗcomᚋob
 		return graphql.Null
 	}
 	return ec._PermanentNonInvigilator(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPlanEntry2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐPlanEntryᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PlanEntry) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPlanEntry2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐPlanEntry(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNPlanEntry2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐPlanEntry(ctx context.Context, sel ast.SelectionSet, v *model.PlanEntry) graphql.Marshaler {

@@ -25,6 +25,30 @@ func (p *Plexams) PlanEntries(ctx context.Context) ([]*model.PlanEntry, error) {
 	return p.dbClient.PlanEntries(ctx)
 }
 
+// PlanEntriesFor returns the plan entries of the given exams in the order asked for;
+// exams without a time are left out. One read of the plan, however many are asked for.
+func (p *Plexams) PlanEntriesFor(ctx context.Context, ancodes []int) ([]*model.PlanEntry, error) {
+	entries, err := p.dbClient.PlanEntries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byAncode := make(map[int]*model.PlanEntry, len(entries))
+	for _, e := range entries {
+		if e != nil && e.Starttime != nil {
+			byAncode[e.Ancode] = e
+		}
+	}
+	out := make([]*model.PlanEntry, 0, len(ancodes))
+	seen := make(map[int]bool, len(ancodes))
+	for _, a := range ancodes {
+		if e, ok := byAncode[a]; ok && !seen[a] {
+			seen[a] = true
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
 func (p *Plexams) PlannedExam(ctx context.Context, ancode int) (*model.PlannedExam, error) {
 	exam, err := p.AssembledExam(ctx, ancode)
 	if err != nil {

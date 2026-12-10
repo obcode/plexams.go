@@ -72,7 +72,9 @@ func (p *Plexams) PrepareStudentRegs() error {
 		for _, studentReg := range studentRegs {
 			primussAncode, zpaAncode := resolveAncodes(program, studentReg.PrimussAncode, primussAncodesToZpaAncodes)
 
-			if !plannedZpaAncodes[program].Contains(zpaAncode) {
+			// A program without any planned exam has no set at all.
+			planned, ok := plannedZpaAncodes[program]
+			if !ok || !planned.Contains(zpaAncode) {
 				continue
 			}
 
@@ -127,16 +129,27 @@ func (p *Plexams) PrepareStudentRegs() error {
 				log.Debug().Err(err).Str("mtknr", mtknr).Msg("cannot get zpa student")
 			}
 
+			// The student's own program and group come from a Primuss registration:
+			// one added by hand (AddStudentReg) carries no program, and taking it
+			// would leave the student without a program and drop their NTA.
+			primary := regs[0].studentReg
+			for _, reg := range regs {
+				if reg.studentReg.Program != "" {
+					primary = reg.studentReg
+					break
+				}
+			}
+
 			nta, ok := ntaMap[mtknr]
 			if ok {
 				// Dropping the NTA here costs the student their Nachteilsausgleich, and a
 				// log line does not reach the planner. ValidateDBNtas reports it -- it
 				// detects the result (a registered student without an NTA), so it stays
 				// correct if this rule changes.
-				if regs[0].studentReg.Program != nta.Program {
+				if primary.Program != nta.Program {
 					log.Warn().Str("mtknr", mtknr).
-						Str("name", regs[0].studentReg.Name).
-						Str("studentRegProgram", regs[0].studentReg.Program).
+						Str("name", primary.Name).
+						Str("studentRegProgram", primary.Program).
 						Str("ntaProgram", nta.Program).
 						Msg("mismatch between studentreg program and nta program => not setting nta")
 					nta = nil
@@ -145,9 +158,9 @@ func (p *Plexams) PrepareStudentRegs() error {
 
 			studentRegsSlice = append(studentRegsSlice, &model.Student{
 				Mtknr:           mtknr,
-				Program:         regs[0].studentReg.Program,
-				Group:           regs[0].studentReg.Group,
-				Name:            regs[0].studentReg.Name,
+				Program:         primary.Program,
+				Group:           primary.Group,
+				Name:            primary.Name,
 				ZpaAncodes:      zpaAncodes,
 				RegsWithProgram: regsWithProgram,
 				Nta:             nta,

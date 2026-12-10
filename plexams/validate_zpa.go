@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/rs/zerolog/log"
@@ -40,10 +41,7 @@ func (p *Plexams) ValidateZPADateTimes(reporter Reporter) (*model.ValidationRepo
 		zpaExam := examsMap[plannedExam.ZpaExam.AnCode]
 		delete(examsMap, plannedExam.ZpaExam.AnCode)
 
-		shouldHaveNoTimeAndDate := false
-		if plannedExam.Constraints != nil && plannedExam.Constraints.NotPlannedByMe {
-			shouldHaveNoTimeAndDate = true
-		}
+		shouldHaveNoTimeAndDate := notPublishedToZPA(plannedExam)
 
 		if zpaExam == nil {
 			log.Error().Int("ancode", plannedExam.ZpaExam.AnCode).Str("examer", plannedExam.ZpaExam.MainExamer).
@@ -104,7 +102,7 @@ func (p *Plexams) ValidateZPARooms(reporter Reporter) (*model.ValidationReport, 
 
 	// check if plexams data is on zpa
 	for _, plannedExam := range plannedExams {
-		if plannedExam.Constraints != nil && plannedExam.Constraints.NotPlannedByMe {
+		if notPublishedToZPA(plannedExam) {
 			continue
 		}
 		v.step("checking exam %d. %s (%s)",
@@ -169,7 +167,7 @@ func (p *Plexams) ValidateZPAInvigilators(reporter Reporter) (*model.ValidationR
 
 	// check if plexams data is on zpa
 	for _, plannedExam := range plannedExams {
-		if plannedExam.Constraints != nil && plannedExam.Constraints.NotPlannedByMe {
+		if notPublishedToZPA(plannedExam) {
 			continue
 		}
 
@@ -177,8 +175,9 @@ func (p *Plexams) ValidateZPAInvigilators(reporter Reporter) (*model.ValidationR
 			plannedExam.Ancode, plannedExam.ZpaExam.Module, plannedExam.ZpaExam.MainExamer)
 
 		roomsForAncode := plannedExam.PlannedRooms
-		// The invigilator lookup is keyed by the exam's absolute start time.
-		if plannedExam.PlanEntry.Starttime == nil {
+		// The invigilator lookup is keyed by the exam's absolute start time; an exam
+		// without one is not uploaded and has no invigilation.
+		if plannedExam.PlanEntry == nil || plannedExam.PlanEntry.Starttime == nil {
 			continue
 		}
 		examStartTime := *plannedExam.PlanEntry.Starttime
@@ -198,17 +197,17 @@ func (p *Plexams) ValidateZPAInvigilators(reporter Reporter) (*model.ValidationR
 			for _, zpaExam := range plannedExamsFromZPA {
 				if room.Ancode == zpaExam.Ancode &&
 					roomNameOK(room.RoomName, zpaExam.RoomName) {
-					if zpaExam.ReserveSupervisor != shorterName(reserveInvigilator.Shortname) {
+					if zpaExam.ReserveSupervisor != invigilatorShortName(reserveInvigilator) {
 						v.errorf(ref{Ancode: ptr(zpaExam.Ancode), Room: ptr(room.RoomName), Starttime: plannedExam.PlanEntry.Starttime}.hint("Unter „ZPA-Import & Veröffentlichung“ den aktuellen Stand erneut ins ZPA übertragen und danach noch einmal prüfen."),
 							"%d. %s (%s), %s %s: Im ZPA steht als Reserveaufsicht %s, in Plexams ist %s eingeteilt.",
 							zpaExam.Ancode, zpaExam.Module, zpaExam.MainExamer, zpaExam.Date, zpaExam.Starttime,
-							zpaExam.ReserveSupervisor, shorterName(reserveInvigilator.Shortname))
+							zpaExam.ReserveSupervisor, nobodyIfEmpty(invigilatorShortName(reserveInvigilator)))
 					}
-					if zpaExam.Supervisor != shorterName(invigilator.Shortname) {
+					if zpaExam.Supervisor != invigilatorShortName(invigilator) {
 						v.errorf(ref{Ancode: ptr(zpaExam.Ancode), Room: ptr(room.RoomName), Starttime: plannedExam.PlanEntry.Starttime}.hint("Unter „ZPA-Import & Veröffentlichung“ den aktuellen Stand erneut ins ZPA übertragen und danach noch einmal prüfen."),
 							"%d. %s (%s), %s %s: Im ZPA steht als Aufsicht %s, in Plexams ist %s eingeteilt.",
 							zpaExam.Ancode, zpaExam.Module, zpaExam.MainExamer, zpaExam.Date, zpaExam.Starttime,
-							zpaExam.Supervisor, shorterName(invigilator.Shortname))
+							zpaExam.Supervisor, nobodyIfEmpty(invigilatorShortName(invigilator)))
 					}
 					found = true
 				}
@@ -226,6 +225,29 @@ func (p *Plexams) ValidateZPAInvigilators(reporter Reporter) (*model.ValidationR
 	// TODO: check if zpa data is in plexams
 
 	return v.finish(), nil
+}
+
+// notPublishedToZPA reports whether UploadPlan leaves the exam out: planned by
+// another faculty, or marked "do not publish". The ZPA then has neither a date nor
+// rooms nor invigilators for it from us, and must not be expected to.
+func notPublishedToZPA(exam *model.PlannedExam) bool {
+	return exam.Constraints != nil && (exam.Constraints.NotPlannedByMe || exam.Constraints.DoNotPublish)
+}
+
+// invigilatorShortName is the name the ZPA shows for an invigilator; "" when none
+// is planned (GetInvigilatorAt returns nil then).
+func invigilatorShortName(t *model.Teacher) string {
+	if t == nil {
+		return ""
+	}
+	return shorterName(t.Shortname)
+}
+
+func nobodyIfEmpty(name string) string {
+	if name == "" {
+		return "niemand"
+	}
+	return name
 }
 
 func roomNameOK(roomPlexams, roomZPA string) bool {
@@ -246,5 +268,7 @@ func shorterName(name string) string {
 		return lastname
 	}
 
-	return fmt.Sprintf("%s, %s.", lastname, string(firstname[0]))
+	// the initial is the first letter, not the first byte ("Ümit" -> "Ü")
+	initial, _ := utf8.DecodeRuneInString(firstname)
+	return fmt.Sprintf("%s, %c.", lastname, initial)
 }

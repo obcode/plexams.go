@@ -439,6 +439,21 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 		return nil, err
 	}
 
+	// all planned rooms of all exams by room name + start, for the NTA room-alone check.
+	allPlannedRooms, err := p.dbClient.PlannedRooms(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get planned rooms")
+		return nil, err
+	}
+	roomsAt := make(map[string][]*model.PlannedRoom)
+	for _, pr := range allPlannedRooms {
+		if pr.Starttime == nil {
+			continue
+		}
+		key := pr.RoomName + "@" + startKey(*pr.Starttime)
+		roomsAt[key] = append(roomsAt[key], pr)
+	}
+
 	for _, exam := range exams {
 		if exam.PlanEntry == nil {
 			continue
@@ -539,9 +554,23 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 							break
 						}
 					}
-					// No room-alone was planned for this NTA (e.g. its exclusive room could not be
-					// placed and the student is in the unplaced list, reported separately). Nothing
-					// to check here — skip instead of dereferencing a nil room.
+					// No room-alone was planned for this NTA: the NTA may still sit in an
+					// ordinary room of the exam (pre-planned by hand, or entitled to an own
+					// room only after the rooms were generated) -- check that room.
+					ownRoom := roomForNta != nil
+					if !ownRoom {
+					SEATED:
+						for _, room := range exam.PlannedRooms {
+							for _, mtknr := range room.StudentsInRoom {
+								if mtknr == nta.Mtknr {
+									roomForNta = room
+									break SEATED
+								}
+							}
+						}
+					}
+					// Not seated at all (e.g. in the unplaced list, or a missing seat):
+					// reported separately, nothing to check here.
 					if roomForNta == nil {
 						continue
 					}
@@ -549,14 +578,20 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 					// (e.g. R1.011) because no booked T-building NTA room (T3.021) was available in
 					// the slot. A whole R-building room is then tied up for one student — booking
 					// T3.021 for the slot frees it.
-					if ri := roomInfos[roomForNta.RoomName]; ri != nil && ri.Exahm && ri.RequestWith == model.RoomRequestTypeNone {
+					if ri := roomInfos[roomForNta.RoomName]; ownRoom && ri != nil && ri.Exahm && ri.RequestWith == model.RoomRequestTypeNone {
 						r := ref{Ancode: ptr(exam.Ancode), Room: ptr(roomForNta.RoomName), StudentMtknr: ptr(nta.Mtknr), Starttime: exam.PlanEntry.Starttime}
 						v.infof(r.hint("Wenn möglich T3.021 für diese Zeit in Anny buchen, unter „Anny-Buchungen“ neu abrufen und die Räume neu generieren."),
 							"%s (NTA) sitzt bei %s am %s allein im EXaHM-Raum %s im R-Bau, weil zu dieser Zeit kein gebuchter T-Bau-Raum für NTA (T3.021) frei war. Damit ist ein ganzer Raum für eine Person belegt.",
 							nta.Name, name, examStart, roomForNta.RoomName)
 					}
+					// everyone in this room at this time, from all exams -- another exam
+					// sharing the room breaks "alone" just as well as this exam's students.
+					var inRoom []*model.PlannedRoom
+					if exam.PlanEntry.Starttime != nil {
+						inRoom = roomsAt[roomForNta.RoomName+"@"+startKey(*exam.PlanEntry.Starttime)]
+					}
 				OUTER:
-					for _, room := range exam.PlannedRooms {
+					for _, room := range inRoom {
 						if room.RoomName == roomForNta.RoomName {
 							for _, mtknr := range room.StudentsInRoom {
 								if mtknr != nta.Mtknr {
@@ -659,8 +694,11 @@ func (p *Plexams) ValidateRoomsTimeDistance(reporter Reporter) (*model.Validatio
 			uses = append(uses, use{s, e, preExtraByStart[name][s], postExtraByStart[name][s]})
 		}
 		sort.Slice(uses, func(i, j int) bool { return uses[i].start.Before(uses[j].start) })
+		// prev is the use that keeps the room busy longest so far, not merely the one
+		// before: a long exam can overlap several later ones.
+		prev := uses[0]
 		for i := 1; i < len(uses); i++ {
-			prev, cur := uses[i-1], uses[i]
+			cur := uses[i]
 			// required gap = ordinary turnaround + the previous exam's extra teardown +
 			// this exam's extra setup (both 0 for exams on the default 15-min buffer, so
 			// default plans are unaffected).
@@ -670,6 +708,9 @@ func (p *Plexams) ValidateRoomsTimeDistance(reporter Reporter) (*model.Validatio
 					"Zu wenig Zeit in Raum %s: die vorige Prüfung endet am %s, die nächste beginnt um %s. Dazwischen liegen %g Minuten, nötig sind %g.",
 					name, slotLabelDE(prev.end), cur.start.Format("15:04"),
 					cur.start.Sub(prev.end).Minutes(), required.Minutes())
+			}
+			if cur.end.Add(cur.postExtra).After(prev.end.Add(prev.postExtra)) {
+				prev = cur
 			}
 		}
 	}

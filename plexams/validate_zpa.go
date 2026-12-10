@@ -101,7 +101,7 @@ func (p *Plexams) ValidateZPARooms(reporter Reporter) (*model.ValidationReport, 
 
 	// check if plexams data is on zpa
 	for _, plannedExam := range plannedExams {
-		if plannedExam.Constraints != nil && plannedExam.Constraints.NotPlannedByMe {
+		if notPublishedToZPA(plannedExam) {
 			continue
 		}
 		v.step("checking exam %d. %s (%s)",

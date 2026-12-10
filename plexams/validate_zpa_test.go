@@ -170,3 +170,61 @@ func TestValidateZPADateTimesDoNotPublish(t *testing.T) {
 	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
 	expectFindings(t, report, err)
 }
+
+// seedZPARoomsFixture: 100 planned Monday 08:30 in R1.001 (two students) with an
+// online room, 9001 an external exam with a room of ours, 103 marked "do not
+// publish" with a room.
+func seedZPARoomsFixture(t *testing.T) *vfix {
+	t.Helper()
+	f := newWinterVFix(t)
+	e100, e103 := zpaExam(100, "Analysis", "IF"), zpaExam(103, "Intern", "IF")
+	f.zpa([]*model.ZPAExam{e100, e103})
+	f.external(9001, "Fremd")
+	dnp := &model.Constraints{Ancode: 103, DoNotPublish: true}
+	f.constraints(103, dnp)
+	ext, err := f.pg.ExternalExam(f.ctx, 9001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.assembledWith(asm(e100, nil), asm(e103, dnp), asm(ext, &model.Constraints{NotPlannedByMe: true}))
+	start := f.at(2027, 1, 25, 8, 30)
+	f.plan(100, start, false)
+	f.plan(103, start, false)
+	f.plan(9001, start, false)
+	f.room("R1.001", false)
+	f.room("R1.002", false)
+	f.room("ONLINE_1", false)
+	f.plannedRooms(
+		f.seat(100, "R1.001", "00000001", "00000002"),
+		f.seat(100, "ONLINE_1", "00000003"),
+		f.seat(103, "R1.002", "00000004"),
+		f.seat(9001, "R1.002", "00000005"),
+	)
+	return f
+}
+
+func zpaPlanned(ancode int, room string, number int) *zpa.PlannedExam {
+	return &zpa.PlannedExam{Ancode: ancode, Module: "Analysis", MainExamer: "Prüfer, Test", Number: number,
+		Date: "2027-01-25", Starttime: "08:30:00", RoomName: room, Duration: 90}
+}
+
+func TestValidateZPARoomsClean(t *testing.T) {
+	f := seedZPARoomsFixture(t)
+	f.fakeZPA(nil, []*zpa.PlannedExam{zpaPlanned(100, "R1.001", 2), zpaPlanned(100, "ONLINE", 1)})
+
+	report, err := f.p.ValidateZPARooms(newDiscardReporter())
+	expectFindings(t, report, err)
+}
+
+func TestValidateZPARoomsMissing(t *testing.T) {
+	f := seedZPARoomsFixture(t)
+	wrongDuration := zpaPlanned(100, "ONLINE", 1)
+	wrongDuration.Duration = 60
+	f.fakeZPA(nil, []*zpa.PlannedExam{zpaPlanned(100, "R1.001", 1), wrongDuration})
+
+	report, err := f.p.ValidateZPARooms(newDiscardReporter())
+	expectFindings(t, report, err,
+		errAt(100, "Raum R1.001 für 100."),
+		errAt(100, "Raum ONLINE_1 für 100."),
+	)
+}

@@ -53,3 +53,15 @@ new `excludeDays` has no effect — even with keepAssigned the exam stays on the
 — until the exams are re-assembled (`generateAssembledExams`; the GUI shows the "Aufbereitete
 Prüfungen sind veraltet" banner). After re-assembling, a keepAssigned dry run moved exactly the
 affected exam plus four neighbours.
+
+**Update 2026-12-10 — anchors for other faculties' off-grid exams.** 42 of 44 foreign exams
+of 2026-WS sat at off-grid times (10:15, 10:30, 13:30 …). They were only a hard overlap
+obstacle (placedFixed domain), never a unit, so same-day / directly-consecutive costs with
+them were 0 — the GS case: Lineare Algebra next to Physik, Machine Learning 1 next to
+Geoinformatik 1, 17/12 students. Now `buildExamPlanProblem` (phase B only) gives each such
+start time an **anchor slot** (`examplan.Slot.Anchor`): only fixed units sit there,
+`allows` refuses it for movable units, it has no load/holes/grid position; `consecutive`
+treats it as sitting between the grid positions around it (`anchorGap`). Conflict lists
+(`ExamScheduleConflicts` and the run's report) include off-grid exams too. Expect the
+"same day" count to jump (~11 → ~50 on the 07.12. state): the pairs were always there, now
+they are counted; a keepAssigned run moved 52 exams on that copy.

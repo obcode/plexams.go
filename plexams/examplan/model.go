@@ -143,6 +143,9 @@ func (st *State) initCost() {
 	st.tbauFillTotal = 0
 	st.overflowTotal = 0
 	for s := range p.Slots {
+		if p.isAnchor(s) {
+			continue // no planning slot: no load, no T-building
+		}
 		st.slotLoadTotal += p.loadPenalty(st.slotSeats[s])
 		st.tbauFillTotal += p.tbauPenalty(s, st.slotExahm[s], st.slotSeb[s])
 		st.overflowTotal += p.overflowPenalty(s, st.slotExahm[s], st.slotSeb[s])
@@ -730,6 +733,9 @@ func slotLoadCost(st *State) (float64, []optimize.Violation) {
 	p := st.P
 	var total float64
 	for s := range p.Slots {
+		if p.isAnchor(s) {
+			continue
+		}
 		total += p.loadPenalty(st.slotSeats[s])
 	}
 	return total, nil
@@ -776,6 +782,9 @@ func tbauFillCost(st *State) (float64, []optimize.Violation) {
 	p := st.P
 	var total float64
 	for s := range p.Slots {
+		if p.isAnchor(s) {
+			continue
+		}
 		total += p.tbauPenalty(s, st.slotExahm[s], st.slotSeb[s])
 	}
 	return total, nil
@@ -788,6 +797,9 @@ func overflowCost(st *State) (float64, []optimize.Violation) {
 	var total float64
 	var vs []optimize.Violation
 	for s := range p.Slots {
+		if p.isAnchor(s) {
+			continue
+		}
 		c := p.overflowPenalty(s, st.slotExahm[s], st.slotSeb[s])
 		if c > 0 {
 			total += c

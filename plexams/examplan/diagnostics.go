@@ -39,7 +39,7 @@ func (p *Problem) bucket(a, b int) int {
 		return 0 // same slot
 	}
 	if p.dayOfSlot[a] == p.dayOfSlot[b] {
-		if abs(p.slotDayPos[a]-p.slotDayPos[b]) == 1 {
+		if p.consecutive(a, b) {
 			return 1 // adjacent
 		}
 		return 2 // same day
@@ -117,6 +117,9 @@ func (st *State) Diagnostics() Diagnostics {
 		}
 	}
 	for s := range p.Slots {
+		if p.isAnchor(s) {
+			continue // carries only another faculty's exam; not one of our start times
+		}
 		if st.slotOwn[s] > 0 { // slots with at least one of OUR exams (foreign-only slots don't count)
 			d.SlotsUsed++
 		}

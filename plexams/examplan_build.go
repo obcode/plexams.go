@@ -268,6 +268,22 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		exahm, seb bool
 	}
 	rec := make(map[int]*exRec, len(assembled))
+	// anchorIdx: off-grid start time of another faculty's exam → its anchor slot index.
+	// Such an exam cannot sit on a grid slot, but its conflicts must still count for
+	// same-day and directly-consecutive placements (phase B only), so it gets a slot of
+	// its own that no movable exam may take (examplan.Slot.Anchor).
+	anchorIdx := make(map[time.Time]int)
+	anchorOf := func(start time.Time) int {
+		for t, idx := range anchorIdx {
+			if t.Equal(start) {
+				return idx
+			}
+		}
+		idx := len(slots)
+		slots = append(slots, examplan.Slot{SlotRef: examplan.SlotRef{Start: start}, Anchor: true})
+		anchorIdx[start] = idx
+		return idx
+	}
 	noRegsSkipped := make([]int, 0)
 	var offGridFixed []offGridFixedExam
 	for _, e := range assembled {
@@ -301,6 +317,12 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 				continue // fixed but no time known → not schedulable, no obstacle
 			}
 			idx, ok := slotIndexAt(slotStarts, *pe.Starttime)
+			if !ok && foreign && !roomPhase {
+				// another faculty's exam at an off-grid time: an anchor, not an EXaHM/SEB
+				// exam of ours (it is no T-building load of ours either way)
+				rec[e.Ancode] = &exRec{e: e, fixedSlot: anchorOf(*pe.Starttime), foreign: true}
+				continue
+			}
 			if !ok {
 				// Not on the grid, so it cannot be a unit -- but an EXaHM/SEB exam of ours
 				// still sits in the T-building rooms then. Take its seats out of every
@@ -410,7 +432,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 				// sameSlot with a FIXED exam pins this group to that exam's slot (the
 				// movable-only union-find above cannot merge across fixed exams).
 				for _, other := range c.SameSlot {
-					if ro, ok := rec[other]; ok && ro.fixedSlot >= 0 {
+					if ro, ok := rec[other]; ok && ro.fixedSlot >= 0 && !slots[ro.fixedSlot].Anchor {
 						if pinnedSlot >= 0 && pinnedSlot != ro.fixedSlot {
 							log.Warn().Int("ancode", a).Msg("sameSlot with fixed exams in different slots — cannot satisfy both")
 						}
@@ -1133,10 +1155,13 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		if st.SlotOf[i] < 0 {
 			continue
 		}
-		if ms := slotModel[prob.Slots[st.SlotOf[i]].Start]; ms != nil {
-			for _, a := range prob.Units[i].Ancodes {
-				slotByAncode[a] = ms
-			}
+		start := prob.Slots[st.SlotOf[i]].Start
+		ms := slotModel[start]
+		if ms == nil { // an anchor: another faculty's exam at an off-grid time
+			ms = &model.Slot{Starttime: start}
+		}
+		for _, a := range prob.Units[i].Ancodes {
+			slotByAncode[a] = ms
 		}
 	}
 	// which exams this run moves compared to the saved plan (read before any write below)

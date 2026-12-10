@@ -44,6 +44,12 @@ type Slot struct {
 	// of the R-building altogether. 0 = the reserve is never touched. Shared pool only;
 	// see SebRbau.
 	BorrowSeats int
+	// Anchor marks a start time that exists only to carry a fixed exam of another faculty
+	// at an off-grid time (e.g. 10:30 or 13:30). Only fixed units sit there; a movable unit
+	// never may (see allows). It is not a planning slot: no seat load, no holes, no
+	// position in its day. What it adds is distance: the conflicts of its exam count for
+	// same-day and directly-consecutive placements like those of any other exam.
+	Anchor bool
 }
 
 // Unit is one schedulable item. A "same slot" group is pre-merged into a single Unit
@@ -448,6 +454,10 @@ type Problem struct {
 	days       [][]int
 	dayOfSlot  []int
 	slotDayPos []int
+	// anchorGap is, for an anchor slot, the number of grid slots of its day that start
+	// before it: the anchor sits in the gap between grid positions anchorGap-1 and
+	// anchorGap. Unused (0) for grid slots.
+	anchorGap []int
 }
 
 type attractRef struct {
@@ -481,12 +491,15 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 		}
 	}
 
-	if len(p.Slots) > 0 {
+	if n := p.gridSlotCount(); n > 0 {
 		totalSeats := 0
 		for i := range p.Units {
+			if p.Units[i].Fixed && p.isAnchor(p.Units[i].FixedSlot) {
+				continue // sits on an anchor, outside the slot load
+			}
 			totalSeats += p.Units[i].Seats
 		}
-		p.targetLoad = float64(totalSeats) / float64(len(p.Slots))
+		p.targetLoad = float64(totalSeats) / float64(n)
 	}
 
 	// units that must not share a slot: every counted student pair (canShareSlot pairs
@@ -525,6 +538,9 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 	byDay := make(map[int][]int)
 	dayKeys := make([]int, 0)
 	for i := range p.Slots {
+		if p.Slots[i].Anchor {
+			continue // anchors are placed into their day below, without a position
+		}
 		d := dayKey(p.Slots[i].Start)
 		if _, ok := byDay[d]; !ok {
 			dayKeys = append(dayKeys, d)
@@ -543,6 +559,38 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 			p.slotDayPos[s] = pos
 		}
 		p.days = append(p.days, slots)
+	}
+	// anchors: same day as the grid slots of their date (a date without grid slots gets
+	// its own day number beyond p.days, shared by the anchors of that date), and the gap
+	// between grid positions they fall into.
+	p.anchorGap = make([]int, len(p.Slots))
+	dayIdx := make(map[int]int, len(dayKeys))
+	for di, d := range dayKeys {
+		dayIdx[d] = di
+	}
+	extraDays := make(map[int]int)
+	for i := range p.Slots {
+		if !p.Slots[i].Anchor {
+			continue
+		}
+		d := dayKey(p.Slots[i].Start)
+		di, ok := dayIdx[d]
+		if !ok {
+			if di, ok = extraDays[d]; !ok {
+				di = len(p.days) + len(extraDays)
+				extraDays[d] = di
+			}
+			p.dayOfSlot[i] = di
+			continue
+		}
+		p.dayOfSlot[i] = di
+		gap := 0
+		for _, g := range p.days[di] {
+			if p.Slots[g].Start.Before(p.Slots[i].Start) {
+				gap++
+			}
+		}
+		p.anchorGap[i] = gap
 	}
 
 	// deterministic (sorted) view of hardConf: iterating a Go map has random order, so
@@ -658,8 +706,12 @@ func addConf(m []map[int]bool, a, b int) {
 	m[a][b] = true
 }
 
-// allows reports whether slot index s is in unit u's domain.
+// allows reports whether slot index s is in unit u's domain. An anchor slot is only
+// ever the fixed slot of the exam it was made for, never a candidate for a movable unit.
 func (p *Problem) allows(u, s int) bool {
+	if p.isAnchor(s) && !p.Units[u].Fixed {
+		return false
+	}
 	set := p.Units[u].allowedSet
 	return set == nil || set[s]
 }
@@ -677,7 +729,7 @@ func (p *Problem) closeness(a, b int) float64 {
 			return p.W.SameDay + (p.W.Adjacent-p.W.SameDay)*math.Exp(-gapMin/p.W.ClosenessFalloffMin)
 		}
 		// tiered (grid-equivalent): directly-consecutive vs elsewhere-same-day.
-		if abs(p.slotDayPos[a]-p.slotDayPos[b]) == 1 {
+		if p.consecutive(a, b) {
 			return p.W.Adjacent
 		}
 		return p.W.SameDay
@@ -697,13 +749,53 @@ func (p *Problem) farness(a, b int) float64 {
 		return 0
 	}
 	if p.dayOfSlot[a] == p.dayOfSlot[b] {
-		if p.W.ClosenessFalloffMin > 0 {
-			// continuous: distance grows with the real time gap (hours).
+		if p.W.ClosenessFalloffMin > 0 || p.isAnchor(a) || p.isAnchor(b) {
+			// continuous: distance grows with the real time gap (hours). An anchor has no
+			// position in its day, so it always uses the time gap.
 			return math.Abs(p.Slots[a].Start.Sub(p.Slots[b].Start).Hours())
 		}
 		return float64(abs(p.slotDayPos[a] - p.slotDayPos[b]))
 	}
 	return float64(calDays(p.Slots[a].Start, p.Slots[b].Start) + 5) // different day: at least beyond any intra-day distance
+}
+
+// isAnchor reports whether slot index s is an anchor (see Slot.Anchor).
+func (p *Problem) isAnchor(s int) bool {
+	return s >= 0 && s < len(p.Slots) && p.Slots[s].Anchor
+}
+
+// gridSlotCount is the number of real planning slots (anchors excluded).
+func (p *Problem) gridSlotCount() int {
+	n := 0
+	for i := range p.Slots {
+		if !p.Slots[i].Anchor {
+			n++
+		}
+	}
+	return n
+}
+
+// consecutive reports whether two different slots of the same day follow each other
+// directly, i.e. no grid slot of that day lies between them. For two grid slots that is
+// "positions differ by 1"; an anchor sits in the gap anchorGap, between the grid
+// positions anchorGap-1 and anchorGap, so it is consecutive to exactly those two.
+func (p *Problem) consecutive(a, b int) bool {
+	if p.dayOfSlot[a] != p.dayOfSlot[b] {
+		return false
+	}
+	aa, ba := p.isAnchor(a), p.isAnchor(b)
+	switch {
+	case !aa && !ba:
+		return abs(p.slotDayPos[a]-p.slotDayPos[b]) == 1
+	case aa && ba:
+		return p.anchorGap[a] == p.anchorGap[b]
+	case aa:
+		g, q := p.anchorGap[a], p.slotDayPos[b]
+		return q == g-1 || q == g
+	default:
+		g, q := p.anchorGap[b], p.slotDayPos[a]
+		return q == g-1 || q == g
+	}
 }
 
 // slotDayRef returns a human-readable reference for slot index s as a derived

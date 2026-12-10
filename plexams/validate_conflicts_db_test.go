@@ -1,7 +1,9 @@
 package plexams
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/obcode/plexams.go/graph/model"
 )
@@ -259,17 +261,57 @@ func TestValidateConflictsAllowedPairs(t *testing.T) {
 	})
 }
 
-// CURRENT BEHAVIOUR, questionable: a repeat exam (IsRepeaterExam) is graded like any
-// other exam -- the generator down-weights repeat conflicts, the validator does not.
+// Conflicts of repeaters are graded lower, as the generator accepts them automatically:
+// "too close" becomes info, unless someone vetoed it; an overlap stays an error, because
+// nobody can write two exams at once. Repeat means: the exam is a repeat exam, or the
+// student is in a higher semester than the exam's groups.
 func TestValidateConflictsRepeatExam(t *testing.T) {
-	f := newValFixture(t)
-	f.exam(100, 90).IsRepeaterExam = true
-	f.exam(101, 90)
-	f.commit()
-	f.place(100, bt(2027, 1, 26, 10, 30))
-	f.place(101, bt(2027, 1, 26, 12, 30))
-	f.students(student("00000001", 100, 101))
-	wantLevels(t, runConflicts(t, f, false, 0), 0, 1, 0)
+	type stud struct {
+		mtknr, group string
+	}
+	run := func(name string, repeater bool, groups []string, second time.Time, studs []stud, veto string, errs, warns, infos int, text string) {
+		t.Run(name, func(t *testing.T) {
+			f := newValFixture(t)
+			e := f.exam(100, 90)
+			e.IsRepeaterExam = repeater
+			if groups != nil {
+				e.Groups = groups
+			}
+			f.exam(101, 90)
+			f.commit()
+			f.place(100, bt(2027, 1, 26, 10, 30))
+			f.place(101, second)
+			all := make([]*model.Student, 0, len(studs))
+			for _, s := range studs {
+				st := student(s.mtknr, 100, 101)
+				st.Group = s.group
+				all = append(all, st)
+			}
+			f.students(all...)
+			if veto != "" {
+				if _, err := f.p.SetStudentConflictDecision(f.ctx, 100, 101, veto, model.ConflictDecisionVeto); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := runConflicts(t, f, false, 0)
+			wantLevels(t, r, errs, warns, infos)
+			if text != "" {
+				if len(r.Findings) == 0 || !strings.Contains(r.Findings[0].Message, text) {
+					t.Errorf("want a finding containing %q:%s", text, dumpFindings(r))
+				}
+			}
+		})
+	}
+	tooClose := bt(2027, 1, 26, 12, 30)
+	overlap := bt(2027, 1, 26, 11, 0)
+	one := []stud{{"00000001", "IF1A"}}
+	run("repeat exam, too close -> info", true, nil, tooClose, one, "", 0, 0, 1, "nur bei Wiederholung: 1 Studierende")
+	run("repeat exam, overlap stays an error", true, nil, overlap, one, "", 1, 0, 0, "")
+	run("repeat exam, vetoed -> warning again", true, nil, tooClose, one, "00000001", 0, 1, 0, "")
+	run("higher semester than the exam -> info", false, []string{"IF1A"}, tooClose, []stud{{"00000001", "IF3A"}}, "", 0, 0, 1, "Wiederholungsprüfung")
+	run("same semester -> warning", false, []string{"IF1A"}, tooClose, one, "", 0, 1, 0, "")
+	run("repeater and regular student -> warning, repeater counted apart", false, []string{"IF1A"}, tooClose,
+		[]stud{{"00000001", "IF1A"}, {"00000002", "IF3A"}}, "", 0, 1, 0, "Weitere 1 schreiben eine davon als Wiederholungsprüfung")
 }
 
 // A conflict with an exam planned by another faculty (not planned by me) is ours to

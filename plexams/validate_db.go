@@ -160,10 +160,9 @@ func (p *Plexams) ValidateDBPlanEntries(reporter Reporter) (*model.ValidationRep
 }
 
 // ValidateDBConstraints checks the constraints collection for dangling references and
-// for the one plan-vs-constraint invariant not covered by ValidateConstraints: a
-// FixedDay constraint must match the day the exam is actually planned on (the FIXME in
-// ValidateConstraints). SameSlot / FixedTime / ExcludeDays / PossibleDays are validated
-// by ValidateConstraints and deliberately not repeated here.
+// for an exam with a fixed day that has no time yet. Whether the planned time meets the
+// constraints (fixed day and time, excluded / possible days, sameSlot) is validated by
+// ValidateConstraints and deliberately not repeated here.
 func (p *Plexams) ValidateDBConstraints(reporter Reporter) (*model.ValidationReport, error) {
 	ctx := context.Background()
 	v := newValidation(reporter, "db-constraints", "prüfe die gespeicherten Vorgaben")
@@ -196,16 +195,12 @@ func (p *Plexams) ValidateDBConstraints(reporter Reporter) (*model.ValidationRep
 				"Für Ancode %d sind Vorgaben gespeichert, aber es gibt dazu keine Prüfung mehr.", c.Ancode)
 		}
 
+		// A fixed day that does not match the planned day is reported by
+		// ValidateConstraints; here only the missing time.
 		if c.FixedDay != nil {
-			pe, ok := planEntryMap[c.Ancode]
-			switch {
-			case !ok || pe.Starttime == nil:
+			if pe, ok := planEntryMap[c.Ancode]; !ok || pe.Starttime == nil {
 				v.warnf(ref{Ancode: ptr(c.Ancode)}.hint("Die Prüfung im Prüfungsplan an diesem Tag einplanen oder den Terminplan generieren."),
-					"Die Prüfung mit Ancode %d ist per Vorgabe auf den %s festgelegt, hat aber noch keinen Termin.", c.Ancode, c.FixedDay.Format("02.01.2006"))
-			case !sameDate(*pe.Starttime, *c.FixedDay):
-				v.errorf(ref{Ancode: ptr(c.Ancode), Starttime: pe.Starttime}.hint("Die Prüfung auf den festgelegten Tag verschieben, oder die Vorgabe ändern, wenn der neue Tag gewollt ist."),
-					"Die Prüfung mit Ancode %d ist per Vorgabe auf den %s festgelegt, liegt aber am %s.",
-					c.Ancode, c.FixedDay.Format("02.01.2006"), pe.Starttime.Format("02.01.2006"))
+					"Die Prüfung mit Ancode %d ist per Vorgabe auf den %s festgelegt, hat aber noch keinen Termin.", c.Ancode, c.FixedDay.In(time.Local).Format("02.01.2006"))
 			}
 		}
 	}

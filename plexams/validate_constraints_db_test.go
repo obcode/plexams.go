@@ -156,16 +156,31 @@ func TestValidateConstraintsFixedTime(t *testing.T) {
 	}
 }
 
-// CURRENT BEHAVIOUR, questionable: a fixed day (without a fixed time) is not validated
-// at all ("FIXME: FixedDay not validated yet") -- an exam on another day is not
-// reported.
-func TestValidateConstraintsFixedDayIsNotValidated(t *testing.T) {
-	f := newValFixture(t)
-	f.exam(100, 90)
-	f.commit()
-	f.constrain(100, &model.Constraints{FixedDay: ptrTime(bt(2027, 2, 2, 12, 0))})
-	f.place(100, bt(2027, 2, 9, 10, 30))
-	wantLevels(t, runConstraints(t, f), 0, 0, 0)
+// A fixed day is met by any time on that date, however the day is stored.
+func TestValidateConstraintsFixedDay(t *testing.T) {
+	run := func(name string, fixedDay, planned time.Time, wantErrors int) {
+		t.Run(name, func(t *testing.T) {
+			f := newValFixture(t)
+			f.exam(100, 90)
+			f.commit()
+			f.constrain(100, &model.Constraints{FixedDay: ptrTime(fixedDay)})
+			f.place(100, planned)
+			r := runConstraints(t, f)
+			wantLevels(t, r, wantErrors, 0, 0)
+			if wantErrors > 0 {
+				wantFinding(t, r, model.ValidationLevelError, "per Vorgabe auf Di 02.02. festgelegt")
+			}
+		})
+	}
+	planned := bt(2027, 2, 2, 10, 30)
+	run("stored at noon", bt(2027, 2, 2, 12, 0), planned, 0)
+	run("stored at local midnight", bt(2027, 2, 2, 0, 0), planned, 0)
+	run("stored at midnight UTC", time.Date(2027, 2, 2, 0, 0, 0, 0, time.UTC), planned, 0)
+	run("stored as local midnight in UTC", time.Date(2027, 2, 1, 23, 0, 0, 0, time.UTC), planned, 0)
+	run("late in the evening", bt(2027, 2, 2, 12, 0), bt(2027, 2, 2, 18, 0), 0)
+	run("another week", bt(2027, 2, 2, 12, 0), bt(2027, 2, 9, 10, 30), 1)
+	run("the day before", bt(2027, 2, 2, 12, 0), bt(2027, 2, 1, 15, 0), 1)
+	run("the day after", bt(2027, 2, 2, 12, 0), bt(2027, 2, 3, 8, 30), 1)
 }
 
 func TestValidateConstraintsSameSlot(t *testing.T) {
@@ -318,30 +333,72 @@ func TestValidateConstraintsExahmAnnyBooking(t *testing.T) {
 		book(bt(2027, 1, 27, 10, 0), bt(2027, 1, 27, 12, 30)) // the next day
 		r := runConstraints(t, f)
 		wantLevels(t, r, 1, 0, 0)
-		wantFinding(t, r, model.ValidationLevelError, "kein passender Raum gebucht")
+		wantFinding(t, r, model.ValidationLevelError, "in Anny ist das nicht abgedeckt")
 	})
-	// CURRENT BEHAVIOUR, questionable: the check assumes every EXaHM/SEB exam lasts 90
-	// minutes (anny.RoomBookedDuringExamTime), whatever its real duration. A 120-minute
-	// exam whose booking ends after 90 minutes is not reported...
-	t.Run("booking ends before a long exam does", func(t *testing.T) {
-		f := newValFixture(t)
-		book := annyFixture(t, f)
-		f.exam(100, 120)
-		f.commit()
-		f.constrain(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true}})
-		f.place(100, bt(2027, 1, 26, 10, 30))
-		book(bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 0)) // exam runs until 12:30
-		wantLevels(t, runConstraints(t, f), 0, 0, 0)
-	})
-	// ... and a 60-minute exam whose booking covers exactly its 60 minutes is reported.
-	t.Run("short exam in a short booking", func(t *testing.T) {
-		f := newValFixture(t)
-		book := annyFixture(t, f)
-		f.exam(100, 60)
-		f.commit()
-		f.constrain(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true}})
-		f.place(100, bt(2027, 1, 26, 10, 30))
-		book(bt(2027, 1, 26, 10, 30), bt(2027, 1, 26, 11, 30)) // exactly the exam
-		wantLevels(t, runConstraints(t, f), 1, 0, 0)
-	})
+	// The booking must cover Vorlauf + the exam's real duration + Nachlauf (30/30 by
+	// default, the exam's own values when set) -- not a fixed 90 minutes.
+	window := func(name string, duration int, rc *model.RoomConstraints, from, until time.Time, wantErrors int, wantText string) {
+		t.Run(name, func(t *testing.T) {
+			f := newValFixture(t)
+			book := annyFixture(t, f)
+			f.exam(100, duration)
+			f.commit()
+			f.constrain(100, &model.Constraints{RoomConstraints: rc})
+			f.place(100, bt(2027, 1, 26, 10, 30))
+			book(from, until)
+			r := runConstraints(t, f)
+			wantLevels(t, r, wantErrors, 0, 0)
+			if wantText != "" {
+				wantFinding(t, r, model.ValidationLevelError, wantText)
+			}
+		})
+	}
+	exahm := &model.RoomConstraints{Exahm: true}
+	window("90 min, booking exactly Vorlauf to Nachlauf", 90, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 30), 0, "")
+	window("90 min, booking ends one minute early", 90, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 29), 1, "von 10:00 bis 12:30")
+	window("90 min, booking starts one minute late", 90, exahm, bt(2027, 1, 26, 10, 1), bt(2027, 1, 26, 12, 30), 1, "30 Minuten Vorlauf")
+	window("120 min, booking long enough for 90 only", 120, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 30), 1, "von 10:00 bis 13:00")
+	window("120 min, booking covers it", 120, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 13, 0), 0, "")
+	window("60 min, booking covers it", 60, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 0), 0, "")
+	window("60 min, booking covers only the exam", 60, exahm, bt(2027, 1, 26, 10, 30), bt(2027, 1, 26, 11, 30), 1, "")
+	pre60 := 60
+	window("own Vorlauf of 60 min, booking from 10:00", 90, &model.RoomConstraints{Seb: true, PreExamMinutes: &pre60},
+		bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 30), 1, "von 09:30 bis 12:30")
+	window("own Vorlauf of 60 min, booking from 09:30", 90, &model.RoomConstraints{Seb: true, PreExamMinutes: &pre60},
+		bt(2027, 1, 26, 9, 30), bt(2027, 1, 26, 12, 30), 0, "")
+}
+
+// The longest NTA extension of an EXaHM/SEB exam has to fit into the Nachlauf with
+// ntaNachlaufSlack (5 min) to spare; otherwise the planner must act (own room, longer
+// booking or Nachlauf).
+func TestValidateConstraintsExahmNtaFitsIntoNachlauf(t *testing.T) {
+	run := func(name string, percent int, post *int, until time.Time, wantText string) {
+		t.Run(name, func(t *testing.T) {
+			f := newValFixture(t)
+			book := annyFixture(t, f)
+			f.exam(100, 90)
+			if percent > 0 {
+				f.nta(100, "00000001", percent)
+			}
+			f.commit()
+			f.constrain(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true, PostExamMinutes: post}})
+			f.place(100, bt(2027, 1, 26, 10, 30))
+			book(bt(2027, 1, 26, 10, 0), until)
+			r := runConstraints(t, f)
+			if wantText == "" {
+				wantLevels(t, r, 0, 0, 0)
+				return
+			}
+			wantLevels(t, r, 1, 0, 0)
+			wantFinding(t, r, model.ValidationLevelError, wantText)
+		})
+	}
+	until := bt(2027, 1, 26, 12, 30) // exactly Vorlauf + 90 + 30 Nachlauf
+	run("no NTA", 0, nil, until, "")
+	run("+25 % = 22 min, 8 min to spare", 25, nil, until, "")
+	run("+28 % = 25 min, exactly 5 min to spare", 28, nil, until, "")
+	run("+29 % = 26 min, only 4 min to spare", 29, nil, until, "dauert 26 Minuten, der Nachlauf nur 30")
+	run("+50 % = 45 min", 50, nil, until, "dauert 45 Minuten")
+	post60 := 60
+	run("+50 % with a Nachlauf of 60 min", 50, &post60, bt(2027, 1, 26, 13, 0), "")
 }

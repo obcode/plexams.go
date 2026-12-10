@@ -3,8 +3,6 @@ package anny
 import (
 	"testing"
 	"time"
-
-	"github.com/obcode/plexams.go/graph/model"
 )
 
 func at(h, m int) time.Time { return time.Date(2026, 1, 20, h, m, 0, 0, time.Local) }
@@ -86,33 +84,6 @@ func TestMergeRoomBookings(t *testing.T) {
 			t.Errorf("got %d entries, want 1 (normalized same room, unsorted input)", len(got))
 		}
 	})
-}
-
-func TestRoomBookedDuringExamTime(t *testing.T) {
-	slot := &model.Slot{Starttime: at(8, 0)} // exam window 08:00–09:30(+90=09:30)
-	cases := []struct {
-		name  string
-		books []RoomBooking
-		want  bool
-	}{
-		{"nil slot", nil, false},
-		{"covers exactly (inclusive bounds)", []RoomBooking{{From: at(8, 0), Until: at(9, 30)}}, true},
-		{"covers with margin", []RoomBooking{{From: at(7, 0), Until: at(11, 0)}}, true},
-		{"starts too late", []RoomBooking{{From: at(8, 1), Until: at(11, 0)}}, false},
-		{"ends too early", []RoomBooking{{From: at(7, 0), Until: at(9, 29)}}, false},
-		{"one of many covers", []RoomBooking{{From: at(8, 1), Until: at(9, 0)}, {From: at(7, 0), Until: at(10, 0)}}, true},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			s := slot
-			if c.name == "nil slot" {
-				s = nil
-			}
-			if got := RoomBookedDuringExamTime(c.books, s); got != c.want {
-				t.Errorf("RoomBookedDuringExamTime = %v, want %v", got, c.want)
-			}
-		})
-	}
 }
 
 func TestCovers(t *testing.T) {

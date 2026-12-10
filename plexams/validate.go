@@ -11,8 +11,8 @@ import (
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/logrusorgru/aurora"
 	"github.com/obcode/plexams.go/graph/model"
-	"github.com/obcode/plexams.go/plexams/anny"
 	"github.com/obcode/plexams.go/plexams/conflictcalc"
+	"github.com/obcode/plexams.go/plexams/repeatcalc"
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/viper"
 )
@@ -44,6 +44,10 @@ type problemWithStudents struct {
 	problem  string
 	students []string // affected students that are a real problem
 	accepted []string // affected students whose conflict the user has accepted (→ info)
+	// repeaters are affected students who write one of the two exams as a repeat exam and
+	// whose conflict nobody vetoed. Like the generator, which accepts them automatically,
+	// the validation grades them lower (→ info) -- except an overlap, which nobody can write.
+	repeaters []string
 }
 
 // Conflict severity by time proximity of two of a student's exams. An overlap (their
@@ -172,14 +176,18 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 	// downgraded to info. Sources: the GUI/DB per-student decisions (acceptStudentConflict)
 	// and, for backwards compatibility, the legacy knownConflicts in the semester YAML.
 	accepted := set.NewSet[studentPair]()
+	vetoed := set.NewSet[studentPair]()
 
 	v.step("lese die akzeptierten Konflikte")
 	if decisions, err := p.dbClient.StudentConflictDecisions(ctx); err != nil {
 		log.Error().Err(err).Msg("cannot get student conflict decisions")
 	} else {
 		for _, d := range decisions {
-			if d.Decision == model.ConflictDecisionAccept {
+			switch d.Decision {
+			case model.ConflictDecisionAccept:
 				accepted.Add(acceptedKey(d.Mtknr, d.Ancode1, d.Ancode2))
+			case model.ConflictDecisionVeto:
+				vetoed.Add(acceptedKey(d.Mtknr, d.Ancode1, d.Ancode2))
 			}
 		}
 	}
@@ -215,10 +223,22 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 		locByAncode[a] = locationOf(c)
 	}
 
+	// repeatTolerated: the student writes one of the two exams as a repeat exam (the same
+	// rule the generator uses to accept such conflicts automatically), and nobody vetoed it.
+	info := p.examInfoMap(ctx)
+	repeatTolerated := func(student *model.Student, a, b int) bool {
+		if vetoed.Contains(acceptedKey(student.Mtknr, a, b)) {
+			return false
+		}
+		sem := repeatcalc.SemesterOf(student.Group)
+		return repeatcalc.RepeatForStudent(sem, info[a].repeater, info[a].minSem) ||
+			repeatcalc.RepeatForStudent(sem, info[b].repeater, info[b].minSem)
+	}
+
 	v.step("prüfe je Studierende:n die Abstände der Prüfungen")
 	for _, student := range students {
 		p.validateStudentReg(student, planAncodeEntries, foreignAncodes, onlyPlannedByMe,
-			accepted, ancode, durByAncode, locByAncode, &validationMessages)
+			accepted, repeatTolerated, ancode, durByAncode, locByAncode, &validationMessages)
 	}
 
 	conflictingAncodesSlice, normalizedValidationMessages := p.sortConflictingAncodes(validationMessages)
@@ -280,7 +300,7 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 	graded := make([]gradedConflict, 0, len(conflictingAncodesSlice))
 	for _, ca := range conflictingAncodesSlice {
 		problem := normalizedValidationMessages[ca]
-		real, acc := len(problem.students), len(problem.accepted)
+		real, acc, rep := len(problem.students), len(problem.accepted), len(problem.repeaters)
 		reason, isAllowed := allowedReason(ca)
 		g := gradedConflict{
 			ca:       ca,
@@ -291,14 +311,24 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 		switch {
 		case isAllowed:
 			g.message = fmt.Sprintf("Erlaubt (%s): %s. Betroffen: %d Studierende.",
-				reason, names, real+acc)
-		case real == 0: // all affected students explicitly accepted
+				reason, names, real+acc+rep)
+		case real == 0 && rep == 0: // all affected students explicitly accepted
 			g.message = fmt.Sprintf("Akzeptiert: %s. Alle %d Betroffenen sind akzeptiert.",
 				names, acc)
+		case real == 0: // only repeaters (and accepted students) are affected
+			suffix := ""
+			if acc > 0 {
+				suffix = fmt.Sprintf(" Weitere %d sind akzeptiert.", acc)
+			}
+			g.message = fmt.Sprintf("%s, nur bei Wiederholung: %d Studierende schreiben %s, eine davon als Wiederholungsprüfung. Wie beim Generieren automatisch akzeptiert; unter „Terminplan generieren“ per Veto aufhebbar.%s",
+				conflictText(problem.problem, p.semesterConfig.NotTooCloseMinutes), rep, names, suffix)
 		default:
 			suffix := ""
 			if acc > 0 {
 				suffix = fmt.Sprintf(" Weitere %d sind akzeptiert.", acc)
+			}
+			if rep > 0 {
+				suffix += fmt.Sprintf(" Weitere %d schreiben eine davon als Wiederholungsprüfung.", rep)
 			}
 			g.message = fmt.Sprintf("%s: %d Studierende schreiben %s.%s",
 				conflictText(problem.problem, p.semesterConfig.NotTooCloseMinutes), real, names, suffix)
@@ -431,7 +461,8 @@ func (plexams *Plexams) sortConflictingAncodes(validationMessages map[conflictin
 }
 
 func (plexams *Plexams) validateStudentReg(student *model.Student, planAncodeEntries []*model.PlanEntry,
-	foreignAncodes set.Set[int], onlyPlannedByMe bool, accepted set.Set[studentPair], ancode int,
+	foreignAncodes set.Set[int], onlyPlannedByMe bool, accepted set.Set[studentPair],
+	repeatTolerated func(student *model.Student, a, b int) bool, ancode int,
 	durByAncode map[int]examDurations, locByAncode map[int]string, validationMessages *map[conflictingAncodes]*problemWithStudents) {
 	log.Debug().Str("name", student.Name).Str("mtknr", student.Mtknr).Msg("checking regs for student")
 
@@ -525,6 +556,8 @@ func (plexams *Plexams) validateStudentReg(student *model.Student, planAncodeEnt
 				studentLine := fmt.Sprintf("%s (%s %s)", student.Name, student.Program, student.Group)
 				if isAccepted {
 					validationMessageForProblem.accepted = append(validationMessageForProblem.accepted, studentLine)
+				} else if problem != conflictOverlap && repeatTolerated(student, p[i].Ancode, p[j].Ancode) {
+					validationMessageForProblem.repeaters = append(validationMessageForProblem.repeaters, studentLine)
 				} else {
 					validationMessageForProblem.students = append(validationMessageForProblem.students, studentLine)
 				}
@@ -574,6 +607,7 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 	}
 
 	examNames := p.newExamNamer(ctx, nil)
+	durByAncode := p.examDurationsByAncode(ctx)
 	if err := p.validateFollowers(ctx, v, constraintsMap, examNames); err != nil {
 		return nil, err
 	}
@@ -614,8 +648,11 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 			}
 		}
 
-		if constraint.FixedDay != nil {
-			log.Debug().Int("ancode", constraint.Ancode).Msg("FIXME: FixedDay not validated yet")
+		if constraint.FixedDay != nil && !sameDate(constraint.FixedDay.In(time.Local), slot.Starttime.In(time.Local)) {
+			fixedDay := constraint.FixedDay.In(time.Local)
+			v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Im Prüfungsplan die Prüfung auf den festgelegten Tag legen, oder die Vorgabe ändern, wenn der neue Tag gewollt ist."),
+				"%s ist per Vorgabe auf %s %s festgelegt, liegt aber am %s.",
+				examNames.name(constraint.Ancode), weekdaysDE[int(fixedDay.Weekday())], fixedDay.Format("02.01."), slotLabelDE(slot.Starttime))
 		}
 
 		if constraint.FixedTime != nil {
@@ -653,10 +690,26 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 		}
 
 		if constraint.RoomConstraints != nil && (constraint.RoomConstraints.Exahm || constraint.RoomConstraints.Seb) {
-			if !anny.RoomBookedDuringExamTime(annyRoomBookings, slot) {
-				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Die Prüfung im Prüfungsplan in eine Zeit legen, für die ein Raum im T-Bau gebucht ist, oder für diese Zeit einen Raum in Anny buchen und die Buchungen neu laden."),
-					"%s ist eine Rechnerprüfung (EXaHM/SEB) und liegt am %s, aber zu dieser Zeit ist in Anny kein passender Raum gebucht.",
-					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime))
+			dur := durByAncode[constraint.Ancode]
+			longest := dur.base
+			for _, ext := range dur.byStudent {
+				longest = max(longest, ext)
+			}
+			pre, post := exahmRoomBuffers(constraint)
+			check := checkExahmBooking(annyRoomBookings, slot.Starttime,
+				time.Duration(dur.base)*time.Minute, time.Duration(longest)*time.Minute, pre, post)
+			if !check.covered {
+				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Die Prüfung im Prüfungsplan in eine Zeit legen, für die ein Raum im T-Bau gebucht ist, oder in Anny einen Raum für die ganze Zeit buchen und die Buchungen neu laden."),
+					"%s ist eine Rechnerprüfung (EXaHM/SEB) am %s. Dafür muss ein Raum im T-Bau von %s bis %s gebucht sein (%d Minuten Vorlauf, %d Minuten Prüfung, %d Minuten Nachlauf), in Anny ist das nicht abgedeckt.",
+					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime),
+					check.windowFrom.Format("15:04"), check.windowUntil.Format("15:04"),
+					int(pre.Minutes()), dur.base, int(post.Minutes()))
+			}
+			if !check.ntaFits {
+				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Für die Studierenden mit Nachteilsausgleich einen eigenen Raum buchen, die Buchung verlängern oder bei der Prüfung einen längeren Nachlauf eintragen."),
+					"%s am %s: Die längste Zeitverlängerung (Nachteilsausgleich) dauert %d Minuten, der Nachlauf nur %d Minuten. Sie muss mit mindestens %d Minuten Luft in den Nachlauf passen.",
+					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime),
+					int(check.ntaExtra.Minutes()), int(post.Minutes()), int(ntaNachlaufSlack.Minutes()))
 			}
 		}
 

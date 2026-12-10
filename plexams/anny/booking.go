@@ -4,8 +4,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/obcode/plexams.go/graph/model"
 )
 
 // RoomBooking is one or more rooms booked in Anny for a time window, with the approval
@@ -83,23 +81,6 @@ func MergeRoomBookings(entries []RoomBooking) []RoomBooking {
 	}
 
 	return merged
-}
-
-// RoomBookedDuringExamTime reports whether any booking fully covers the exam window of the
-// slot — from the slot start to 90 minutes later, with the boundaries inclusive (a booking
-// starting/ending exactly at an exam boundary counts).
-func RoomBookedDuringExamTime(bookings []RoomBooking, slot *model.Slot) bool {
-	if slot == nil {
-		return false
-	}
-	examStart := slot.Starttime
-	examEnd := slot.Starttime.Add(90 * time.Minute)
-	for _, booking := range bookings {
-		if !booking.From.After(examStart) && !booking.Until.Before(examEnd) {
-			return true
-		}
-	}
-	return false
 }
 
 // Covers reports whether a booking spanning [from, until] fully covers the window

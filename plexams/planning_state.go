@@ -169,13 +169,24 @@ func (p *Plexams) otherFacultyExams(ctx context.Context) (needed []int, missing 
 	for _, ex := range externalExams {
 		neededSet[ex.AnCode] = true
 	}
-	// … and our own exams marked as planned by another faculty.
+	// … and our own exams marked as planned by another faculty -- as long as they are
+	// still to be planned at all. An exam taken out of the plan ("nicht planen", e.g. no
+	// registrations) keeps its constraint, but needs no Termin any more; the page
+	// "Prüfungen anderer FKs" does not list it either.
+	toPlan, err := p.dbClient.GetZPAExamsToPlan(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	isToPlan := make(map[int]bool, len(toPlan))
+	for _, e := range toPlan {
+		isToPlan[e.AnCode] = true
+	}
 	constraints, err := p.dbClient.GetConstraints(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, c := range constraints {
-		if c.NotPlannedByMe {
+		if c.NotPlannedByMe && isToPlan[c.Ancode] {
 			neededSet[c.Ancode] = true
 		}
 	}

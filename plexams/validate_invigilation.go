@@ -73,9 +73,9 @@ func (p *Plexams) ValidateInvigilatorRequirements(reporter Reporter) (*model.Val
 					exam.PlanEntry.Starttime.Equal(*invigilation.Starttime) {
 					when := slotLabelDE(*invigilation.Starttime)
 					if invigilation.IsReserve {
-						v.errorf(ref{Ancode: ptr(exam.Constraints.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
+						v.errorf(ref{Ancode: ptr(exam.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
 							"%s ist am %s als Reserveaufsicht eingeteilt, hat zur selben Zeit aber die eigene Prüfung %s.",
-							invigilator.Teacher.Fullname, when, exams.name(exam.Constraints.Ancode))
+							invigilator.Teacher.Fullname, when, exams.name(exam.Ancode))
 					}
 
 					roomsForExam, err := p.dbClient.PlannedRoomsForAncode(ctx, exam.Ancode)
@@ -90,10 +90,10 @@ func (p *Plexams) ValidateInvigilatorRequirements(reporter Reporter) (*model.Val
 						if rooms.Cardinality() > 1 {
 							roomNames := rooms.ToSlice()
 							sort.Strings(roomNames)
-							v.errorf(ref{Ancode: ptr(exam.Constraints.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
+							v.errorf(ref{Ancode: ptr(exam.Ancode), InvigilatorID: ptr(invigilator.Teacher.ID), Starttime: invigilation.Starttime}.hint(hintReassign),
 								"%s ist am %s als Aufsicht eingeteilt, während die eigene Prüfung %s in mehreren Räumen läuft (%s). "+
 									"Während einer eigenen Prüfung in mehreren Räumen übernimmt die prüfende Person keine Aufsicht.",
-								invigilator.Teacher.Fullname, when, exams.name(exam.Constraints.Ancode), strings.Join(roomNames, ", "))
+								invigilator.Teacher.Fullname, when, exams.name(exam.Ancode), strings.Join(roomNames, ", "))
 						}
 					}
 

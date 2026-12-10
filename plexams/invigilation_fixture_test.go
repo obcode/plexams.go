@@ -104,6 +104,19 @@ func (f *invigFixture) teacher(id int, name string) {
 	}
 }
 
+// examer adds a teacher who examines but does no invigilation (a lecturer), so
+// their exams create work without them taking part in it.
+func (f *invigFixture) examer(id int, name string) {
+	f.t.Helper()
+	f.teachers = append(f.teachers, &model.Teacher{
+		ID: id, Shortname: fmt.Sprintf("L%d", id), Fullname: name,
+		Email: fmt.Sprintf("l%d@example.invalid", id), IsLBA: true, IsActive: true, FK: "FK07",
+	})
+	if err := f.pg.CacheTeachers(f.teachers, "test"); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func (f *invigFixture) room(name string) {
 	f.t.Helper()
 	if f.rooms[name] {

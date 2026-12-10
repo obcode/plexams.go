@@ -163,3 +163,21 @@ func TestValidateDBReferencesDuplicateWithDifferentPrimussAncode(t *testing.T) {
 	report, err := f.p.ValidateDBReferences(newDiscardReporter())
 	expectFindings(t, report, err, warnAt(110, "Studiengang IB, Prüfung 210: Matrikelnummer 00000001 ist 2-mal"))
 }
+
+// Registrations of a program whose Primuss exam list was never imported.
+//
+// CURRENT BEHAVIOUR, questionable: GetPrograms only knows programs that have Primuss
+// exams, so neither these duplicate registrations nor the missing counts are
+// reported -- and PrepareStudentRegs drops the registrations just as silently.
+// Whether a registration list without its exam list deserves a finding is a
+// product decision (the import may make it impossible in practice).
+func TestValidateDBReferencesRegistrationsWithoutExamList(t *testing.T) {
+	f := seedReferencesFixture(t)
+	row := db.PrimussStudentRegRow{Mtknr: "00000003", PrimussAncode: 300, StudentProgram: "IB", Raw: map[string]any{}}
+	if _, err := f.pg.ReplacePrimussStudentRegs(f.ctx, "IB", []db.PrimussStudentRegRow{row, row}); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := f.p.ValidateDBReferences(newDiscardReporter())
+	expectFindings(t, report, err)
+}

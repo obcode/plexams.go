@@ -187,3 +187,29 @@ func TestValidateDBPlanEntriesAcrossDSTSwitch(t *testing.T) {
 		}
 	}
 }
+
+// An exam of ours on a day the semester config forbids (a day made forbidden after
+// planning, or a time fixed by hand).
+//
+// CURRENT BEHAVIOUR, questionable: no validator reports it. The forbidden day's
+// slots are still valid start times for ValidateDBPlanEntries; only the generator
+// (plan.go) avoids them. Whether it should be an error or a warning here is a
+// product decision.
+func TestValidateDBPlanEntriesOnForbiddenDay(t *testing.T) {
+	f := newWinterVFix(t)
+	f.p.deriveSemesterConfig(&model.SemesterConfigInput{
+		From:          f.at(2027, 1, 25, 0, 0),
+		Until:         f.at(2027, 2, 5, 0, 0),
+		StartTimes:    fixtureStartTimes,
+		ForbiddenDays: []time.Time{f.at(2027, 1, 28, 12, 0)},
+	})
+	f.zpa([]*model.ZPAExam{zpaExam(100, "A", "IF")})
+	f.assembled(100)
+	f.plan(100, f.at(2027, 1, 28, 8, 30), false)
+
+	if len(f.p.semesterConfig.ForbiddenSlots) != len(fixtureStartTimes) {
+		t.Fatalf("forbidden slots = %d, want one day", len(f.p.semesterConfig.ForbiddenSlots))
+	}
+	report, err := f.p.ValidateDBPlanEntries(newDiscardReporter())
+	expectFindings(t, report, err)
+}

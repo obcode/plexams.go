@@ -23,14 +23,21 @@ func (q *Queries) ClearAllPhaseFixed(ctx context.Context, semesterID string) err
 const deleteGeneratedPlanEntries = `-- name: DeleteGeneratedPlanEntries :execrows
 delete from plan_entry
 where semester_id = $1 and not external and not locked and not phase_fixed
+  and not (ancode = any($2::int[]))
 `
+
+type DeleteGeneratedPlanEntriesParams struct {
+	SemesterID string
+	Keep       []int
+}
 
 // Everything the generator produced, which is everything that is neither an
 // external entry, nor manually locked, nor frozen by phase A. Mongo spelled the
 // three exclusions as `$ne: true`, which also matched documents where the field
 // was absent; the columns are NOT NULL here, so plain negation is the same set.
-func (q *Queries) DeleteGeneratedPlanEntries(ctx context.Context, semesterID string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteGeneratedPlanEntries, semesterID)
+// @keep: exams held by a pinned study program, which stay like locked ones.
+func (q *Queries) DeleteGeneratedPlanEntries(ctx context.Context, arg DeleteGeneratedPlanEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGeneratedPlanEntries, arg.SemesterID, arg.Keep)
 	if err != nil {
 		return 0, err
 	}

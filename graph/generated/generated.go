@@ -1032,6 +1032,7 @@ type ComplexityRoot struct {
 		SetPreplanExamFixed           func(childComplexity int, id int, fixed bool) int
 		SetPreplanExamNotSameSlot     func(childComplexity int, id int, otherID int, conflict bool) int
 		SetPreplanExamTime            func(childComplexity int, id int, starttime *time.Time) int
+		SetProgramPinned              func(childComplexity int, program string, pinned bool) int
 		SetRoomActive                 func(childComplexity int, name string, active bool) int
 		SetRoomRequestActive          func(childComplexity int, room string, starttime time.Time, active bool) int
 		SetRoomRequestApproved        func(childComplexity int, room string, starttime time.Time, approved bool) int
@@ -1486,6 +1487,14 @@ type ComplexityRoot struct {
 		StudentRegsCount func(childComplexity int) int
 	}
 
+	ProgramPin struct {
+		Ancodes      func(childComplexity int) int
+		JointFaculty func(childComplexity int) int
+		Pinned       func(childComplexity int) int
+		Program      func(childComplexity int) int
+		WithTime     func(childComplexity int) int
+	}
+
 	ProgramSpread struct {
 		AvgExamsPerStudent    func(childComplexity int) int
 		AvgMinFreeDays        func(childComplexity int) int
@@ -1600,6 +1609,7 @@ type ComplexityRoot struct {
 		PrimussExam                   func(childComplexity int, program string, ancode int) int
 		PrimussExams                  func(childComplexity int) int
 		PrimussExamsForAnCode         func(childComplexity int, ancode int) int
+		ProgramPins                   func(childComplexity int) int
 		RejectedLogins                func(childComplexity int) int
 		RenderEmailTemplatePreview    func(childComplexity int, name string, markdown string) int
 		RoomPlanConstraints           func(childComplexity int) int
@@ -2369,6 +2379,7 @@ type MutationResolver interface {
 	ResetPrimussData(ctx context.Context) ([]string, error)
 	AddStudentReg(ctx context.Context, program string, ancode int, mtknr string) (bool, error)
 	RemoveStudentReg(ctx context.Context, program string, ancode int, mtknr string) (int, error)
+	SetProgramPinned(ctx context.Context, program string, pinned bool) ([]*model.ProgramPin, error)
 	PrePlanRoom(ctx context.Context, ancode int, roomName string, reserve bool, mtknr *string, seats *int) (bool, error)
 	RemovePrePlannedRoom(ctx context.Context, ancode int, roomName string, mtknr *string) (bool, error)
 	BlockRoomAt(ctx context.Context, room string, starttime time.Time, reason *string) (*model.BlockedRoom, error)
@@ -2516,6 +2527,7 @@ type QueryResolver interface {
 	PrimussExam(ctx context.Context, program string, ancode int) (*model.PrimussExam, error)
 	PrimussExamsForAnCode(ctx context.Context, ancode int) ([]*model.PrimussExam, error)
 	StudentRegsForProgram(ctx context.Context, program string) ([]*model.StudentReg, error)
+	ProgramPins(ctx context.Context) ([]*model.ProgramPin, error)
 	Rooms(ctx context.Context) ([]*model.Room, error)
 	PrePlannedRooms(ctx context.Context) ([]*model.PrePlannedRoom, error)
 	RoomsAt(ctx context.Context, starttime time.Time) (*model.RoomsForSlot, error)
@@ -7397,6 +7409,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetPreplanExamTime(childComplexity, args["id"].(int), args["starttime"].(*time.Time)), true
+	case "Mutation.setProgramPinned":
+		if e.ComplexityRoot.Mutation.SetProgramPinned == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setProgramPinned_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetProgramPinned(childComplexity, args["program"].(string), args["pinned"].(bool)), true
 	case "Mutation.setRoomActive":
 		if e.ComplexityRoot.Mutation.SetRoomActive == nil {
 			break
@@ -9370,6 +9393,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PrimussExamWithCount.StudentRegsCount(childComplexity), true
 
+	case "ProgramPin.ancodes":
+		if e.ComplexityRoot.ProgramPin.Ancodes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProgramPin.Ancodes(childComplexity), true
+	case "ProgramPin.jointFaculty":
+		if e.ComplexityRoot.ProgramPin.JointFaculty == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProgramPin.JointFaculty(childComplexity), true
+	case "ProgramPin.pinned":
+		if e.ComplexityRoot.ProgramPin.Pinned == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProgramPin.Pinned(childComplexity), true
+	case "ProgramPin.program":
+		if e.ComplexityRoot.ProgramPin.Program == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProgramPin.Program(childComplexity), true
+	case "ProgramPin.withTime":
+		if e.ComplexityRoot.ProgramPin.WithTime == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ProgramPin.WithTime(childComplexity), true
+
 	case "ProgramSpread.avgExamsPerStudent":
 		if e.ComplexityRoot.ProgramSpread.AvgExamsPerStudent == nil {
 			break
@@ -10202,6 +10256,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.PrimussExamsForAnCode(childComplexity, args["ancode"].(int)), true
+	case "Query.programPins":
+		if e.ComplexityRoot.Query.ProgramPins == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.ProgramPins(childComplexity), true
 	case "Query.rejectedLogins":
 		if e.ComplexityRoot.Query.RejectedLogins == nil {
 			break
@@ -16465,6 +16525,37 @@ type ConflictsPerProgramAncode {
   conflicts: Conflicts
 }
 `, BuiltIn: false},
+	{Name: "../program_pin.graphqls", Input: `extend type Query {
+  """
+  The joint study programs (MUC.DAI, MUC.HEALTH ...) with the exams of ours their
+  students write, and whether the program is held for "Terminplan generieren".
+  """
+  programPins: [ProgramPin!]!
+}
+
+extend type Mutation {
+  """
+  Hold or release a joint study program. While held, "Terminplan generieren" (also
+  with "nur verbessern") and resetting the generated plan leave every exam of ours that
+  students of the program write where it is -- once its time is agreed with the other
+  faculties' planners. Releasing never touches an exam locked by hand. Refused for a
+  program that is not a joint one. Returns all programs.
+  """
+  setProgramPinned(program: String!, pinned: Boolean!): [ProgramPin!]!
+}
+
+"A joint study program and the exams of ours its students write."
+type ProgramPin {
+  program: String!
+  "the joint faculty, e.g. MUC.DAI."
+  jointFaculty: String
+  pinned: Boolean!
+  "our exams (not those of other faculties) with students of this program, sorted."
+  ancodes: [Int!]!
+  "how many of them have a time -- only those can be held."
+  withTime: Int!
+}
+`, BuiltIn: false},
 	{Name: "../room.graphqls", Input: `extend type Query {
   rooms: [Room!]!
   prePlannedRooms: [PrePlannedRoom!]!
@@ -20437,6 +20528,22 @@ func (ec *executionContext) childFields_PrimussExamWithCount(ctx context.Context
 	return nil, fmt.Errorf("no field named %q was found under type PrimussExamWithCount", field.Name)
 }
 
+func (ec *executionContext) childFields_ProgramPin(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "program":
+		return ec.fieldContext_ProgramPin_program(ctx, field)
+	case "jointFaculty":
+		return ec.fieldContext_ProgramPin_jointFaculty(ctx, field)
+	case "pinned":
+		return ec.fieldContext_ProgramPin_pinned(ctx, field)
+	case "ancodes":
+		return ec.fieldContext_ProgramPin_ancodes(ctx, field)
+	case "withTime":
+		return ec.fieldContext_ProgramPin_withTime(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ProgramPin", field.Name)
+}
+
 func (ec *executionContext) childFields_ProgramSpread(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "program":
@@ -23564,6 +23671,28 @@ func (ec *executionContext) field_Mutation_setPreplanExamTime_args(ctx context.C
 		return nil, err
 	}
 	args["starttime"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setProgramPinned_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "program",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["program"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "pinned",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["pinned"] = arg1
 	return args, nil
 }
 
@@ -44075,6 +44204,50 @@ func (ec *executionContext) fieldContext_Mutation_removeStudentReg(ctx context.C
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_setProgramPinned(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setProgramPinned(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetProgramPinned(ctx, fc.Args["program"].(string), fc.Args["pinned"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ProgramPin) graphql.Marshaler {
+			return ec.marshalNProgramPin2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramPinᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setProgramPinned(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProgramPin(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setProgramPinned_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_prePlanRoom(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -52409,6 +52582,121 @@ func (ec *executionContext) fieldContext_PrimussExamWithCount_plannedZPA(_ conte
 	return graphql.NewScalarFieldContext("PrimussExamWithCount", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _ProgramPin_program(ctx context.Context, field graphql.CollectedField, obj *model.ProgramPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProgramPin_program(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Program, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProgramPin_program(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProgramPin", field, false, false, "String")
+}
+
+func (ec *executionContext) _ProgramPin_jointFaculty(ctx context.Context, field graphql.CollectedField, obj *model.ProgramPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProgramPin_jointFaculty(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.JointFaculty, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ProgramPin_jointFaculty(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProgramPin", field, false, false, "String")
+}
+
+func (ec *executionContext) _ProgramPin_pinned(ctx context.Context, field graphql.CollectedField, obj *model.ProgramPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProgramPin_pinned(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Pinned, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProgramPin_pinned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProgramPin", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ProgramPin_ancodes(ctx context.Context, field graphql.CollectedField, obj *model.ProgramPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProgramPin_ancodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancodes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProgramPin_ancodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProgramPin", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ProgramPin_withTime(ctx context.Context, field graphql.CollectedField, obj *model.ProgramPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ProgramPin_withTime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WithTime, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ProgramPin_withTime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ProgramPin", field, false, false, "Int")
+}
+
 func (ec *executionContext) _ProgramSpread_program(ctx context.Context, field graphql.CollectedField, obj *model.ProgramSpread) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -56254,6 +56542,38 @@ func (ec *executionContext) fieldContext_Query_studentRegsForProgram(ctx context
 	if fc.Args, err = ec.field_Query_studentRegsForProgram_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_programPins(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_programPins(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().ProgramPins(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ProgramPin) graphql.Marshaler {
+			return ec.marshalNProgramPin2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramPinᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_programPins(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ProgramPin(ctx, field)
+		},
 	}
 	return fc, nil
 }
@@ -78334,6 +78654,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "setProgramPinned":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setProgramPinned(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "prePlanRoom":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_prePlanRoom(ctx, field)
@@ -81400,6 +81727,59 @@ func (ec *executionContext) _PrimussExamWithCount(ctx context.Context, sel ast.S
 	return out
 }
 
+var programPinImplementors = []string{"ProgramPin"}
+
+func (ec *executionContext) _ProgramPin(ctx context.Context, sel ast.SelectionSet, obj *model.ProgramPin) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, programPinImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ProgramPin")
+		case "program":
+			out.Values[i] = ec._ProgramPin_program(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "jointFaculty":
+			out.Values[i] = ec._ProgramPin_jointFaculty(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "pinned":
+			out.Values[i] = ec._ProgramPin_pinned(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ancodes":
+			out.Values[i] = ec._ProgramPin_ancodes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "withTime":
+			out.Values[i] = ec._ProgramPin_withTime(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var programSpreadImplementors = []string{"ProgramSpread"}
 
 func (ec *executionContext) _ProgramSpread(ctx context.Context, sel ast.SelectionSet, obj *model.ProgramSpread) graphql.Marshaler {
@@ -82104,6 +82484,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_studentRegsForProgram(ctx, field)
+				})
+		case "programPins":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_programPins(ctx, field)
 				})
 		case "rooms":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -89245,6 +89631,30 @@ func (ec *executionContext) marshalNPrimussExamWithCount2ᚖgithubᚗcomᚋobcod
 		return graphql.Null
 	}
 	return ec._PrimussExamWithCount(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNProgramPin2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramPinᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProgramPin) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNProgramPin2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramPin(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNProgramPin2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramPin(ctx context.Context, sel ast.SelectionSet, v *model.ProgramPin) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ProgramPin!")
+		return graphql.Null
+	}
+	return ec._ProgramPin(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNProgramSpread2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐProgramSpreadᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProgramSpread) graphql.Marshaler {

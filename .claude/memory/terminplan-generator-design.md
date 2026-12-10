@@ -65,3 +65,15 @@ treats it as sitting between the grid positions around it (`anchorGap`). Conflic
 (`ExamScheduleConflicts` and the run's report) include off-grid exams too. Expect the
 "same day" count to jump (~11 → ~50 on the 07.12. state): the pairs were always there, now
 they are counted; a keepAssigned run moved 52 exams on that copy.
+
+**Update 2026-12-10 — hold a joint program ("Studiengang festhalten").** Table
+`program_pin` (migration 00022), API `programPins` / `setProgramPinned(program, pinned)`
+(joint programs only, else INVALID_INPUT). While a program is held, every exam of ours
+that its students write (`ownExamsByProgram`: by `Student.Program`, foreign/external
+exams excluded) and that has a time is **fixed** in `buildExamPlanProblem` (both phases,
+also in the placedFixed overlap domain) and kept by `ResetExamSchedule`
+(`DeleteGeneratedPlanEntries` got a `keep` list). Separate from the per-exam lock on
+purpose: releasing never unlocks a hand lock, and exams with new registrations of the
+program are held automatically. A mixed exam (GS + IF students) is held as a whole, and
+a sameSlot partner follows via the existing pinning to a fixed partner. Michael's wish,
+Oliver's go 2026-12-10.

@@ -52,5 +52,7 @@ where semester_id = $1 and not locked;
 -- three exclusions as `$ne: true`, which also matched documents where the field
 -- was absent; the columns are NOT NULL here, so plain negation is the same set.
 -- name: DeleteGeneratedPlanEntries :execrows
+-- @keep: exams held by a pinned study program, which stay like locked ones.
 delete from plan_entry
-where semester_id = $1 and not external and not locked and not phase_fixed;
+where semester_id = $1 and not external and not locked and not phase_fixed
+  and not (ancode = any(@keep::int[]));

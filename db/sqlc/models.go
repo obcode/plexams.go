@@ -619,6 +619,12 @@ type ProgramGrant struct {
 	CreatedAt  time.Time
 }
 
+type ProgramPin struct {
+	SemesterID string
+	Program    string
+	PinnedAt   time.Time
+}
+
 type Room struct {
 	Name             string
 	Seats            int

@@ -131,7 +131,7 @@ func TestResetKeepsWhatWasNotGenerated(t *testing.T) {
 		}
 	}
 
-	n, err := pg.ResetGeneratedPlanEntries(ctx)
+	n, err := pg.ResetGeneratedPlanEntries(ctx, nil)
 	if err != nil {
 		t.Fatalf("ResetGeneratedPlanEntries: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestResettingThePlanTakesTheRoomsWithIt(t *testing.T) {
 		t.Fatalf("ReplacePlannedRooms: %v", err)
 	}
 
-	if _, err := pg.ResetGeneratedPlanEntries(ctx); err != nil {
+	if _, err := pg.ResetGeneratedPlanEntries(ctx, nil); err != nil {
 		t.Fatalf("ResetGeneratedPlanEntries: %v", err)
 	}
 

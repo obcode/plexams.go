@@ -1720,6 +1720,18 @@ type PrimussExamWithCount struct {
 	PlannedZpa bool `json:"plannedZPA"`
 }
 
+// A joint study program and the exams of ours its students write.
+type ProgramPin struct {
+	Program string `json:"program"`
+	// the joint faculty, e.g. MUC.DAI.
+	JointFaculty *string `json:"jointFaculty,omitempty"`
+	Pinned       bool    `json:"pinned"`
+	// our exams (not those of other faculties) with students of this program, sorted.
+	Ancodes []int `json:"ancodes"`
+	// how many of them have a time -- only those can be held.
+	WithTime int `json:"withTime"`
+}
+
 type ProgramSpread struct {
 	Program               string  `json:"program"`
 	StudentCount          int     `json:"studentCount"`

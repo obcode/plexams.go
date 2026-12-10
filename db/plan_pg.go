@@ -263,13 +263,17 @@ func (db *PG) ClearAllPhaseFixed(ctx context.Context) error {
 
 // ResetGeneratedPlanEntries removes the generated plan entries: everything that
 // is neither manually locked, nor an external / not-planned-by-me entry, nor
-// frozen by the EXaHM/SEB room phase. Returns the number of entries removed.
+// frozen by the EXaHM/SEB room phase, nor one of keep (exams of a held study
+// program). Returns the number of entries removed.
 //
 // The rooms of a removed entry go with it (planned_room cascades on
 // plan_entry). Under Mongo they stayed behind pointing at an exam that was no
 // longer planned -- one of the two things validate_db.go:253 looked for.
-func (db *PG) ResetGeneratedPlanEntries(ctx context.Context) (int, error) {
-	n, err := db.q(ctx).DeleteGeneratedPlanEntries(ctx, db.semesterID)
+func (db *PG) ResetGeneratedPlanEntries(ctx context.Context, keep []int) (int, error) {
+	if keep == nil {
+		keep = []int{}
+	}
+	n, err := db.q(ctx).DeleteGeneratedPlanEntries(ctx, sqlc.DeleteGeneratedPlanEntriesParams{SemesterID: db.semesterID, Keep: keep})
 	if err != nil {
 		log.Error().Err(err).Msg("cannot reset generated plan entries")
 		return 0, err

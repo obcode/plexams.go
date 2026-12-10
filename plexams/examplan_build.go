@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/obcode/plexams.go/graph/model"
@@ -98,6 +99,10 @@ const (
 // examPlanBuildInfo carries diagnostics from problem construction that the caller surfaces in
 // the run report; they are not inputs to the solver and so are kept off the examplan.Problem.
 type examPlanBuildInfo struct {
+	// pinnedKept: exams kept at their time because students of a held (pinned) joint
+	// program write them; pinnedPrograms: those programs, sorted.
+	pinnedKept     []int
+	pinnedPrograms []string
 	// exahmNtaAncodes: EXaHM/SEB exams with an NTA (reminder to book an NTA room).
 	exahmNtaAncodes []int
 	// unplaceableReason maps an ancode that can NEVER be placed (its allowed set is the
@@ -238,6 +243,11 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	for _, e := range assembled {
 		durByAncode[e.Ancode] = e.MaxDuration
 	}
+	// Exams of held (pinned) joint programs keep their time like a locked exam.
+	pinnedPrograms, err := p.pinnedExamPrograms(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	placedFixed := make(map[int]placedExamInfo)
 	for _, pe := range planEntries {
 		if pe.Starttime == nil {
@@ -245,7 +255,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		}
 		c := constraints[pe.Ancode]
 		foreign := (c != nil && c.NotPlannedByMe) || pe.External || pe.Ancode >= externalAncodeBase
-		fixed := foreign || pe.Locked
+		fixed := foreign || pe.Locked || len(pinnedPrograms[pe.Ancode]) > 0
 		if !roomPhase && pe.PhaseFixed {
 			fixed = true
 		}
@@ -268,6 +278,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		exahm, seb bool
 	}
 	rec := make(map[int]*exRec, len(assembled))
+	pinnedKept := make([]int, 0) // exams kept because a held program's students write them
 	// anchorIdx: off-grid start time of another faculty's exam → its anchor slot index.
 	// Such an exam cannot sit on a grid slot, but its conflicts must still count for
 	// same-day and directly-consecutive placements (phase B only), so it gets a slot of
@@ -311,6 +322,10 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		fixed := foreign || (pe != nil && pe.Locked)
 		if !roomPhase && pe != nil && pe.PhaseFixed {
 			fixed = true
+		}
+		if len(pinnedPrograms[e.Ancode]) > 0 && pe != nil && pe.Starttime != nil {
+			fixed = true
+			pinnedKept = append(pinnedKept, e.Ancode)
 		}
 		if fixed {
 			if pe == nil || pe.Starttime == nil {
@@ -925,8 +940,8 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	}
 
 	info := &examPlanBuildInfo{exahmNtaAncodes: exahmWithNTA, unplaceableReason: unplaceableReason, noRegsSkipped: noRegsSkipped,
-		jointSlotsIgnored: jointSlotsIgnored,
-		reductionPct:      reductionPct, slotRooms: slotRooms, overrun: overrun, exams: make(map[int]roomsPhaseExamInfo), exahmIntervals: exahmIntervals}
+		jointSlotsIgnored: jointSlotsIgnored, pinnedKept: pinnedKept, pinnedPrograms: heldProgramsOf(pinnedPrograms),
+		reductionPct: reductionPct, slotRooms: slotRooms, overrun: overrun, exams: make(map[int]roomsPhaseExamInfo), exahmIntervals: exahmIntervals}
 	for a, r := range rec {
 		if r.exahm || r.seb {
 			ei := roomsPhaseExamInfo{seats: r.e.StudentRegsCount, exahm: r.exahm, fixed: r.fixedSlot >= 0}
@@ -1048,6 +1063,10 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		}
 		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) ohne Anmeldungen werden nicht eingeplant (Vorgabe „trotz 0 Anmeldungen planen“ oder „gleicher Termin und Raum wie“ setzen, falls sie doch stattfinden): %s%s",
 			len(buildInfo.noRegsSkipped), p.newExamNamer(ctx, nil).list(shown), more))
+	}
+	if len(buildInfo.pinnedKept) > 0 {
+		reporter.Println(fmt.Sprintf("%d Prüfung(en) bleiben, wo sie sind, weil diese Studiengänge festgehalten sind: %s (unter „Prüfungen anderer FKs“ lösen): %s",
+			len(buildInfo.pinnedKept), strings.Join(buildInfo.pinnedPrograms, ", "), p.newExamNamer(ctx, nil).list(buildInfo.pinnedKept)))
 	}
 	if len(buildInfo.jointSlotsIgnored) > 0 {
 		reporter.Println(fmt.Sprintf("Hinweis: %d Prüfung(en) mit Studierenden gemeinsamer Studiengänge werden frei geplant, nicht nur in den reservierten Zeiten (Vorgabe „reservierte Zeiten ignorieren“). Die Konflikte dieser Studierenden zählen weiterhin: %s",
@@ -1394,7 +1413,15 @@ func (p *Plexams) ResetExamSchedule(ctx context.Context) (int, error) {
 	if err := p.generationAllowed(ctx, model.PlanningGateExams); err != nil {
 		return 0, err
 	}
-	n, err := p.dbClient.ResetGeneratedPlanEntries(ctx)
+	held, err := p.pinnedExamPrograms(ctx)
+	if err != nil {
+		return 0, err
+	}
+	keep := make([]int, 0, len(held))
+	for a := range held {
+		keep = append(keep, a)
+	}
+	n, err := p.dbClient.ResetGeneratedPlanEntries(ctx, keep)
 	if err != nil {
 		return 0, err
 	}
@@ -1556,4 +1583,20 @@ func restrictToJointSlots(
 	sort.Ints(noSlot)
 	sort.Ints(ignored)
 	return noSlot, ignored
+}
+
+// heldProgramsOf lists the distinct programs of an ancode -> programs map, sorted.
+func heldProgramsOf(byAncode map[int][]string) []string {
+	set := make(map[string]bool)
+	for _, progs := range byAncode {
+		for _, prog := range progs {
+			set[prog] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for prog := range set {
+		out = append(out, prog)
+	}
+	sort.Strings(out)
+	return out
 }

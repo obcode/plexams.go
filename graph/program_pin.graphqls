@@ -1,0 +1,30 @@
+extend type Query {
+  """
+  The joint study programs (MUC.DAI, MUC.HEALTH ...) with the exams of ours their
+  students write, and whether the program is held for "Terminplan generieren".
+  """
+  programPins: [ProgramPin!]!
+}
+
+extend type Mutation {
+  """
+  Hold or release a joint study program. While held, "Terminplan generieren" (also
+  with "nur verbessern") and resetting the generated plan leave every exam of ours that
+  students of the program write where it is -- once its time is agreed with the other
+  faculties' planners. Releasing never touches an exam locked by hand. Refused for a
+  program that is not a joint one. Returns all programs.
+  """
+  setProgramPinned(program: String!, pinned: Boolean!): [ProgramPin!]!
+}
+
+"A joint study program and the exams of ours its students write."
+type ProgramPin {
+  program: String!
+  "the joint faculty, e.g. MUC.DAI."
+  jointFaculty: String
+  pinned: Boolean!
+  "our exams (not those of other faculties) with students of this program, sorted."
+  ancodes: [Int!]!
+  "how many of them have a time -- only those can be held."
+  withTime: Int!
+}

@@ -694,8 +694,11 @@ func (p *Plexams) ValidateRoomsTimeDistance(reporter Reporter) (*model.Validatio
 			uses = append(uses, use{s, e, preExtraByStart[name][s], postExtraByStart[name][s]})
 		}
 		sort.Slice(uses, func(i, j int) bool { return uses[i].start.Before(uses[j].start) })
+		// prev is the use that keeps the room busy longest so far, not merely the one
+		// before: a long exam can overlap several later ones.
+		prev := uses[0]
 		for i := 1; i < len(uses); i++ {
-			prev, cur := uses[i-1], uses[i]
+			cur := uses[i]
 			// required gap = ordinary turnaround + the previous exam's extra teardown +
 			// this exam's extra setup (both 0 for exams on the default 15-min buffer, so
 			// default plans are unaffected).
@@ -705,6 +708,9 @@ func (p *Plexams) ValidateRoomsTimeDistance(reporter Reporter) (*model.Validatio
 					"Zu wenig Zeit in Raum %s: die vorige Prüfung endet am %s, die nächste beginnt um %s. Dazwischen liegen %g Minuten, nötig sind %g.",
 					name, slotLabelDE(prev.end), cur.start.Format("15:04"),
 					cur.start.Sub(prev.end).Minutes(), required.Minutes())
+			}
+			if cur.end.Add(cur.postExtra).After(prev.end.Add(prev.postExtra)) {
+				prev = cur
 			}
 		}
 	}

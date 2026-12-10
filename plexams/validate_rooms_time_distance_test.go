@@ -144,6 +144,22 @@ func TestRoomsTimeDistanceExtraBuffers(t *testing.T) {
 	}
 }
 
+// A long exam overlapping two later ones: every later use that collides with it is
+// reported, not only the directly following one.
+func TestRoomsTimeDistanceLongExamOverlapsSeveral(t *testing.T) {
+	useBerlin(t)
+	f := newRoomFixture(t, gridSlots()...)
+	f.room("R1.001", 30)
+	f.exam(100, tp(lt(time.January, 25, 8, 30)), 300, mtknrs(1, 10)...) // until 13:30
+	f.exam(101, tp(lt(time.January, 25, 10, 30)), 60, mtknrs(101, 10)...)
+	f.exam(102, tp(lt(time.January, 25, 12, 30)), 60, mtknrs(201, 10)...)
+	f.plan(pr(100, "R1.001", 300, mtknrs(1, 10)...), pr(101, "R1.001", 60, mtknrs(101, 10)...), pr(102, "R1.001", 60, mtknrs(201, 10)...))
+	r := run(t, f.p.ValidateRoomsTimeDistance)
+	wantCounts(t, r, 2, 0)
+	wantN(t, r, 1, model.ValidationLevelError, "die nächste beginnt um 10:30")
+	wantN(t, r, 1, model.ValidationLevelError, "die nächste beginnt um 12:30")
+}
+
 // Durations are absolute: the night of the switch to summer time changes nothing.
 func TestRoomsTimeDistanceAcrossDSTSwitch(t *testing.T) {
 	useBerlin(t)

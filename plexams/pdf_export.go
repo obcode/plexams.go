@@ -116,6 +116,10 @@ func (p *Plexams) HTTPDownloadPDF(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Das PDF ließ sich nicht erzeugen. Bitte noch einmal versuchen; Details stehen im Server-Log.", http.StatusInternalServerError)
 		return
 	}
+	// Downloading all cover pages is the "check them before sending" step.
+	if kind == "cover-pages" && callerMayWrite(r.Context()) {
+		p.markCondition(r.Context(), condCoverPagesChecked)
+	}
 	contentType := export.contentType
 	if contentType == "" {
 		contentType = "application/pdf"

@@ -138,7 +138,7 @@ Die Meilensteine im Detail (🔒 = Publish-Gate, das den Bereich danach sperrt):
 | **0 · Vorbereitung** | Prüfungen aus ZPA importiert · EXaHM/SEB-Vorplanung mit ZPA-Prüfungen verknüpft · Prüfungen gemeinsamer Studiengänge importiert & verknüpft · ZPA-Prüfungen für die Planung ausgewählt · Prüfungsplanungs-Info an Prüfende · Primuss-Anmeldedaten importiert · ZPA ↔ Primuss verknüpft · Constraints eingepflegt · Aufbereitete Prüfungen erstellt · Anmeldungen erstellt · Anmeldungen ins ZPA hochgeladen · Primuss-Daten an alle verschickt · Info an NTAs mit eigenem Raum |
 | **1 · Terminplanung** | Alle Prüfungen anderer FKs terminiert · EXaHM/SEB in T-Bau geplant · EXaHM/SEB fixiert · Terminplan generiert · 🔒 Entwurf verschickt · 🔒 Terminplan veröffentlicht |
 | **2 · Raumplanung** | Raum-Anfragen ans Gebäudemanagement · Räume zugeordnet · Raumbelegung ans Sekretariat · 🔒 Raumplan veröffentlicht · EXaHM/SEB-Raumübersicht ans KDP |
-| **3 · Aufsichtenplanung** | Aufsichts-Anforderungsabfrage verschickt · Anforderungen importiert · Aufsichten eingeteilt · 🔒 Aufsichtenplan veröffentlicht · Info ans Sekretariat · Info an NTAs zu ihren Räumen · Wiederholungsprüfungen ans LBA-Büro · Deckblätter an alle (letzter Schritt) |
+| **3 · Aufsichtenplanung** | Aufsichts-Anforderungsabfrage verschickt · Anforderungen importiert · Aufsichten eingeteilt · 🔒 Aufsichtenplan veröffentlicht · Info ans Sekretariat · Info an NTAs zu ihren Räumen · Wiederholungsprüfungen ans LBA-Büro · Deckblätter erzeugt & geprüft · Deckblätter an alle (letzter Schritt) |
 
 Auf der Startseite des GUI wird dieses Netz zum **Cockpit**: Phasen-Karten mit
 Fortschritts-Ringen (füllen sich, werden grün mit ✓) und einem Gesamtzähler wie

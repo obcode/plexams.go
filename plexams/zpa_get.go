@@ -25,6 +25,12 @@ func (p *Plexams) GetTeacherIdByRegex(ctx context.Context, name string) (int, er
 // needs a writing role. Without a principal (internal callers such as the nightly
 // sync) the refresh stays allowed.
 func mayRefreshFromZPA(ctx context.Context) bool {
+	return callerMayWrite(ctx)
+}
+
+// callerMayWrite reports whether the caller has a writing role (PLANER or ADMIN).
+// Internal callers without a principal count as writers.
+func callerMayWrite(ctx context.Context) bool {
 	user := principal.UserFromContext(ctx)
 	return user == nil || user.Role == model.RolePlaner || user.Role == model.RoleAdmin
 }

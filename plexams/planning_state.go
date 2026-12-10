@@ -54,6 +54,7 @@ const (
 	condNTAPlannedSent            = "ntaPlannedSent"
 	condInvigSecretariatSent      = "invigSecretariatSent"
 	condLbaRepeatersSent          = "lbaRepeatersSent"
+	condCoverPagesChecked         = "coverPagesChecked"
 	condCoverPagesSent            = "coverPagesSent"
 )
 
@@ -101,6 +102,7 @@ var planningConditionDefs = []planstate.CondDef{
 	{Key: condInvigSecretariatSent, Title: "Info 'Aufsichten veröffentlicht' ans Sekretariat verschickt", Phase: "phase3"},
 	{Key: condNTAPlannedSent, Title: "Info an NTAs zu ihren Räumen verschickt", Phase: "phase3"},
 	{Key: condLbaRepeatersSent, Title: "Wiederholungsprüfungen der Lehrbeauftragten an die LBA-Beauftragten verschickt", Phase: "phase3"},
+	{Key: condCoverPagesChecked, Title: "Deckblätter erzeugt & geprüft", Phase: "phase3"},
 	{Key: condCoverPagesSent, Title: "Deckblätter an alle verschickt (letzter Schritt)", Phase: "phase3"},
 }
 

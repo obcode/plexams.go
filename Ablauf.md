@@ -111,6 +111,7 @@ invigilators state when they are unavailable.
 | Info 'Aufsichten veröffentlicht' ans Sekretariat verschickt | „E-Mails" → „E-Mails versenden" | Send-once. | auto |
 | Info an NTAs zu ihren Räumen verschickt | „E-Mails" → „E-Mails versenden" | Students with an NTA learn in which room they write which exam. Send-once. | auto |
 | Wiederholungsprüfungen der Lehrbeauftragten an die LBA-Beauftragten verschickt | „E-Mails" → „E-Mails versenden" | Overview of the repeat exams of Lehrbeauftragte with their times and invigilations. Send-once. | auto |
+| Deckblätter erzeugt & geprüft | „E-Mails" → „E-Mail-Anhänge" | plexams generates the cover pages itself from the plan: one page per exam and room (reserve rooms included), one PDF per examiner, with the invigilator, the NTAs in the room and the allowed aids from the ZPA. „⬇ Alle Deckblätter (ZIP)" downloads them; look through them before sending. The aids come with the ZPA exam import (the nightly sync does it; „Aus dem ZPA laden" for the exams on „Vorbereitung" → „ZPA-Import & Veröffentlichung" if an examiner just changed them). Nothing has to be uploaded any more; an uploaded PDF only replaces the generated one of that examiner. | auto (ZIP download) |
 | Deckblätter an alle verschickt (letzter Schritt) | „E-Mails" → „E-Mails versenden" | Every examiner gets the cover pages of their exams. The last step of the planning. Send-once; a single cover page can be resent. | auto |
 
 ---

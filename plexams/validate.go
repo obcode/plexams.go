@@ -620,13 +620,12 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 
 		if constraint.FixedTime != nil {
 			log.Debug().Int("ancode", constraint.Ancode).Msg("checking fixed time")
-			fixed := constraint.FixedTime
-			if fixed.Day() != slot.Starttime.Day() ||
-				fixed.Month() != slot.Starttime.Month() ||
-				fixed.Hour() != slot.Starttime.Hour() ||
-				fixed.Minute() != slot.Starttime.Minute() {
+			// compare the local wall clock, the date including the year
+			fixed := constraint.FixedTime.In(time.Local)
+			start := slot.Starttime.In(time.Local)
+			if !sameDate(fixed, start) || fixed.Hour() != start.Hour() || fixed.Minute() != start.Minute() {
 				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Im Prüfungsplan die Prüfung auf den festen Termin legen."),
-					"%s hat den festen Termin %s, liegt aber am %s.", examNames.name(constraint.Ancode), slotLabelDE(*fixed), slotLabelDE(slot.Starttime))
+					"%s hat den festen Termin %s, liegt aber am %s.", examNames.name(constraint.Ancode), slotLabelDE(fixed), slotLabelDE(slot.Starttime))
 			}
 		}
 

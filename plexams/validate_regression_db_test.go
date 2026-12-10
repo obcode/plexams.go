@@ -55,3 +55,16 @@ func TestValidateConstraintsSameSlotPartnerOffGrid(t *testing.T) {
 	// not "has no time": the partner is planned, one minute off the grid
 	wantFinding(t, r, model.ValidationLevelError, "die andere am Di 26.01. 10:31")
 }
+
+// A fixed time from another year (e.g. carried over from an earlier semester) is not
+// met by an exam on the same day and month this year; the year was not compared.
+func TestValidateConstraintsFixedTimeOtherYear(t *testing.T) {
+	f := newValFixture(t)
+	f.exam(100, 90)
+	f.commit()
+	f.constrain(100, &model.Constraints{FixedTime: ptrTime(bt(2026, 2, 2, 10, 30))})
+	f.place(100, bt(2027, 2, 2, 10, 30))
+	r := runConstraints(t, f)
+	wantLevels(t, r, 1, 0, 0)
+	wantFinding(t, r, model.ValidationLevelError, "festen Termin")
+}

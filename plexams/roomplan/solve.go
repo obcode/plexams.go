@@ -87,8 +87,13 @@ func fillRemaining(st *State) {
 // chooseRoom returns the best feasible room for the still-unplaced seat i, or -1: best-fit —
 // the fullest room that still has space (packs shared rooms tight before opening a new one),
 // then, among equally-full (e.g. still-empty) rooms, the largest; ties broken by room index.
+// An NTA-alone seat takes the room with the lowest room preference cost instead (smallest
+// fitting room, booked T-building before the own fallback).
 func (st *State) chooseRoom(i int) int {
 	p := st.P
+	if p.Seats[i].Kind == NTAAlone {
+		return st.chooseAloneRoom(i)
+	}
 	best, bestScore := -1, [2]int{}
 	for _, r := range st.allowedRooms(i) {
 		if !st.feasible(i, r) {
@@ -97,6 +102,23 @@ func (st *State) chooseRoom(i int) int {
 		score := [2]int{st.cellUsed[r][p.Exams[p.Seats[i].Exam].Slot], p.Rooms[r].Seats}
 		if best < 0 || less2(bestScore, score) {
 			best, bestScore = r, score
+		}
+	}
+	return best
+}
+
+// chooseAloneRoom returns the feasible room with the lowest room preference cost for the
+// NTA-alone seat i (ties: fewer seats, then room index), or -1.
+func (st *State) chooseAloneRoom(i int) int {
+	p := st.P
+	best, bestCost, bestSeats := -1, 0.0, 0
+	for _, r := range st.allowedRooms(i) {
+		if !st.feasible(i, r) {
+			continue
+		}
+		c, seats := p.prefCostOf(i, r), p.Rooms[r].Seats
+		if best < 0 || c < bestCost || (c == bestCost && seats < bestSeats) {
+			best, bestCost, bestSeats = r, c, seats
 		}
 	}
 	return best
@@ -111,7 +133,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			allowedRoomC{}, capacityC{}, ntaAloneC{}, prePlannedC{}, overrunC{}, summerCooldownC{}, exahmWindowC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			placementC{}, bufferC{}, splitC{}, compactionC{}, sebRbauC{}, exahmBookedC{}, heatFloorC{}, churnC{},
+			placementC{}, bufferC{}, splitC{}, compactionC{}, sebRbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
 		},
 	}
 }
@@ -361,6 +383,20 @@ func (exahmBookedC) Cost(st *State) (float64, []optimize.Violation) {
 	var total float64
 	for i := range st.roomOf {
 		total += st.P.ownExahmCostOf(i, st.roomOf[i])
+	}
+	return total, nil
+}
+
+type ntaAloneSmallC struct{}
+
+func (ntaAloneSmallC) Info() optimize.Info {
+	return optimize.Info{Name: "nta-alone-small", Title: "NTA im Einzelraum: kleinster passender Raum", Kind: optimize.KindSoft, Tier: 17,
+		Description: "Wer wegen Nachteilsausgleich allein sitzt, kommt bevorzugt in den kleinsten passenden Raum – bei EXaHM also in den gebuchten Einzelraum T3.021, bevor ein ganzer 30er-Raum für eine Person blockiert wird. Ein gebuchter T-Bau-Raum bleibt dabei vor dem eigenen Ausweichraum R1.011."}
+}
+func (ntaAloneSmallC) Cost(st *State) (float64, []optimize.Violation) {
+	var total float64
+	for i := range st.roomOf {
+		total += st.P.ntaAloneCostOf(i, st.roomOf[i])
 	}
 	return total, nil
 }

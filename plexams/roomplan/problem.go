@@ -105,6 +105,10 @@ type Weights struct {
 	// room instead of a booked one — so an own EXaHM room (e.g. the 1-seat NTA room R1.011)
 	// is used only as a fallback when no booked T-building EXaHM room is available.
 	OwnExahmFallback float64
+	// NtaAloneOversize penalizes, per surplus seat (room seats − 1, capped at
+	// ntaAloneOversizeCap), an NTA who sits alone in a room — so the 1-seat NTA room
+	// (T3.021) is taken before a whole 30-seat room is blocked for one person.
+	NtaAloneOversize float64
 
 	// HeatBaselineHour is the clock hour up to which a slot start is "cool" (lateness 0);
 	// later starts get lateness = start hour − baseline (hours). Only used in summer.
@@ -123,6 +127,7 @@ func DefaultWeights() Weights {
 		Churn:            0,  // off by default; warm-start construction already limits churn
 		SebAvoidExahm:    40, // keep booked EXaHM rooms free for EXaHM: push SEB to R-building
 		OwnExahmFallback: 40, // prefer a booked EXaHM room; own R-building EXaHM room only as fallback
+		NtaAloneOversize: 1,  // NTA alone: smallest fitting room first (capped below OwnExahmFallback)
 		HeatBaselineHour: 10,
 	}
 }
@@ -337,6 +342,26 @@ func (p *Problem) ownExahmCostOf(i, r int) float64 {
 		return p.W.OwnExahmFallback
 	}
 	return 0
+}
+
+// ntaAloneOversizeCap caps the surplus seats counted by ntaAloneCostOf: beyond it a bigger
+// room is no worse, and the capped cost stays below OwnExahmFallback, so a booked T-building
+// room still beats the own R-building fallback R1.011 for an EXaHM NTA.
+const ntaAloneOversizeCap = 35
+
+// ntaAloneCostOf is the oversize penalty for placing seat i into room r: for an NTA-alone
+// seat W.NtaAloneOversize per seat the room has beyond the one it needs (capped).
+func (p *Problem) ntaAloneCostOf(i, r int) float64 {
+	if r < 0 || p.W.NtaAloneOversize == 0 || p.Seats[i].Kind != NTAAlone {
+		return 0
+	}
+	return p.W.NtaAloneOversize * float64(min(max(p.Rooms[r].Seats-1, 0), ntaAloneOversizeCap))
+}
+
+// prefCostOf sums the per-seat room preferences (SEB-avoid-EXaHM, own-EXaHM fallback,
+// NTA-alone oversize) — the incremental prefTotal of the state.
+func (p *Problem) prefCostOf(i, r int) float64 {
+	return p.sebAvoidCostOf(i, r) + p.ownExahmCostOf(i, r) + p.ntaAloneCostOf(i, r)
 }
 
 // FloorFromName extracts the R-building floor from a room name of the form "Rx.abc"

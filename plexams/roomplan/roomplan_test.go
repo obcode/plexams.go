@@ -352,11 +352,63 @@ func TestRoomPreferences(t *testing.T) {
 	}
 }
 
+// An EXaHM NTA who sits alone goes into the booked 1-seat room (T3.021), not into an empty
+// booked 30-seat room, and not into the own fallback R1.011 — in the construction (no SA
+// iterations) as well as after solving. Without a booked 1-seat room, an empty booked
+// T-room still beats the own fallback.
+func TestNtaAlonePrefersSmallestRoom(t *testing.T) {
+	build := func(withT3021 bool) *Problem {
+		rooms := []Room{
+			{Name: "T3.023", Seats: 30, Exahm: true, Seb: true},    // 0: booked, otherwise empty
+			{Name: "R1.011", Seats: 1, OwnRoom: true, Exahm: true}, // 1: own fallback
+			{Name: "T3.015", Seats: 30, Exahm: true, Seb: true},    // 2: booked, holds the exam
+		}
+		alone := []int{0, 1, 2}
+		if withT3021 {
+			rooms = append(rooms, Room{Name: "T3.021", Seats: 1, Exahm: true, Seb: true}) // 3
+			alone = append(alone, 3)
+		}
+		exams := []Exam{{Ancode: 390, Slot: 0, Exahm: true, NormalCount: 20, AllowedNormal: []int{2}, AllowedAlone: alone}}
+		var seats []Seat
+		for k := 0; k < 20; k++ {
+			seats = append(seats, Seat{Exam: 0, Mtknr: mtk(0, k), Kind: Normal})
+		}
+		seats = append(seats, Seat{Exam: 0, Mtknr: "NTA", Kind: NTAAlone})
+		return NewProblem([]Slot{{Start: at(6, 9)}}, rooms, exams, seats, DefaultWeights())
+	}
+	aloneRoom := func(st *State) string {
+		for _, a := range st.Assignments() {
+			if a.Alone {
+				return a.Room
+			}
+		}
+		return ""
+	}
+
+	for _, tc := range []struct {
+		withT3021 bool
+		want      string
+	}{{true, "T3.021"}, {false, "T3.023"}} {
+		for _, iters := range []int{0, 20000} {
+			opts := optimize.DefaultOptions()
+			opts.Iterations = iters
+			opts.Seed = 3
+			st, _ := Solve(build(tc.withT3021), opts, false)
+			if got := aloneRoom(st); got != tc.want {
+				t.Errorf("T3.021 booked=%v, %d iterations: NTA alone in %q, want %q", tc.withT3021, iters, got, tc.want)
+			}
+			if got, want := st.Cost(), recomputeSoftCost(st.P, st); math.Abs(got-want) > 1e-6 {
+				t.Fatalf("incremental cost %.4f != recompute %.4f", got, want)
+			}
+		}
+	}
+}
+
 func TestRegistryDescribeCoversAll(t *testing.T) {
 	p := buildScenario(true)
 	infos := p.Registry().Describe()
-	if len(infos) != 15 { // 7 hard + 8 soft
-		t.Fatalf("expected 15 constraints, got %d", len(infos))
+	if len(infos) != 16 { // 7 hard + 9 soft
+		t.Fatalf("expected 16 constraints, got %d", len(infos))
 	}
 	seen := map[string]bool{}
 	for _, in := range infos {

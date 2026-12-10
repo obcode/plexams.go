@@ -33,7 +33,7 @@ type State struct {
 	splitTotal   float64
 	compactTotal float64
 	churnTotal   float64
-	prefTotal    float64 // SEB-avoid-EXaHM + own-EXaHM-fallback room preferences
+	prefTotal    float64 // SEB-avoid-EXaHM + own-EXaHM-fallback + NTA-alone-oversize room preferences
 	nUnplaced    int
 }
 
@@ -85,7 +85,7 @@ func (st *State) rebuild() {
 		r := st.roomOf[i]
 		st.heatTotal += p.heatCostOf(i, r)
 		st.churnTotal += st.churnCostOf(i, r)
-		st.prefTotal += p.sebAvoidCostOf(i, r) + p.ownExahmCostOf(i, r)
+		st.prefTotal += p.prefCostOf(i, r)
 	}
 	st.splitTotal = 0
 	for e := range p.Exams {
@@ -254,7 +254,7 @@ func (st *State) moveSeat(i, newRoom int) func() {
 	beforeExtra := extraRooms(st.examRooms[e])
 	deltaHeat := p.heatCostOf(i, newRoom) - p.heatCostOf(i, old)
 	deltaChurn := st.churnCostOf(i, newRoom) - st.churnCostOf(i, old)
-	deltaPref := (p.sebAvoidCostOf(i, newRoom) + p.ownExahmCostOf(i, newRoom)) - (p.sebAvoidCostOf(i, old) + p.ownExahmCostOf(i, old))
+	deltaPref := p.prefCostOf(i, newRoom) - p.prefCostOf(i, old)
 
 	if old >= 0 {
 		st.structuralRemove(i, old)

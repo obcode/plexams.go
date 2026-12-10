@@ -283,3 +283,19 @@ func TestRoomsPerSlotAcrossDSTSwitch(t *testing.T) {
 	f.plan(pr(100, "R0.101", 90, mtknrs(1, 60)...), pr(101, "R0.101", 90, mtknrs(101, 60)...), pr(102, "R1.001", 90, mtknrs(201, 30)...))
 	wantClean(t, run(t, f.p.ValidateRoomsPerSlot))
 }
+
+// A room request whose start time is not on the slot grid (an exam moved to an
+// off-grid time, or a grid changed after the request was made) must not break
+// the validation of every other room.
+func TestRoomsPerSlotOffGridRoomRequestDoesNotBreakValidation(t *testing.T) {
+	useBerlin(t)
+	f := newRoomFixture(t, gridSlots()...)
+	f.room("R0.101", 80, viaManagement)
+	f.room("R1.001", 30)
+	start := lt(time.January, 25, 10, 30)
+	f.exam(100, &start, 90, mtknrs(1, 20)...)
+	f.plan(pr(100, "R1.001", 90, mtknrs(1, 20)...))
+	offGrid := lt(time.January, 25, 11, 0)
+	f.request("R0.101", offGrid, offGrid.Add(-15*time.Minute), offGrid.Add(105*time.Minute), true, true)
+	wantClean(t, run(t, f.p.ValidateRoomsPerSlot))
+}

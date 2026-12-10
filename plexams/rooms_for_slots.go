@@ -68,7 +68,12 @@ func (p *Plexams) computeRoomsForSlots(ctx context.Context, reporter Reporter) (
 		restrictedSlots, ok := roomsWithRestrictedSlots[room.Name]
 		if ok {
 			for slot := range restrictedSlots.Iter() {
-				slotsWithRoomNames[slot].Add(room.Name)
+				// a request may name a start time that is not (or no longer) a slot of
+				// the grid, e.g. after the grid changed; it makes the room available
+				// nowhere instead of dereferencing a missing set.
+				if roomNames, ok := slotsWithRoomNames[slot]; ok {
+					roomNames.Add(room.Name)
+				}
 			}
 		} else {
 			// A room that needs a request (Gebäudemanagement) or is booked via Anny

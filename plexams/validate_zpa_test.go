@@ -154,3 +154,19 @@ func TestValidateZPAShorterName(t *testing.T) {
 		t.Error("roomNameOK")
 	}
 }
+
+// An exam marked "do not publish" is never uploaded (UploadPlan skips it), so the
+// ZPA has no date for it. That is what was asked for, not a difference.
+func TestValidateZPADateTimesDoNotPublish(t *testing.T) {
+	f := newWinterVFix(t)
+	e100 := zpaExam(100, "Analysis", "IF")
+	f.zpa([]*model.ZPAExam{e100})
+	c := &model.Constraints{Ancode: 100, DoNotPublish: true}
+	f.constraints(100, c)
+	f.assembledWith(asm(e100, c))
+	f.plan(100, f.at(2027, 1, 25, 8, 30), false)
+	f.fakeZPA([]*model.ZPAExam{zpaDated(100, "Analysis", "-", "-")}, nil)
+
+	report, err := f.p.ValidateZPADateTimes(newDiscardReporter())
+	expectFindings(t, report, err)
+}

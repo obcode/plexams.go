@@ -40,10 +40,7 @@ func (p *Plexams) ValidateZPADateTimes(reporter Reporter) (*model.ValidationRepo
 		zpaExam := examsMap[plannedExam.ZpaExam.AnCode]
 		delete(examsMap, plannedExam.ZpaExam.AnCode)
 
-		shouldHaveNoTimeAndDate := false
-		if plannedExam.Constraints != nil && plannedExam.Constraints.NotPlannedByMe {
-			shouldHaveNoTimeAndDate = true
-		}
+		shouldHaveNoTimeAndDate := notPublishedToZPA(plannedExam)
 
 		if zpaExam == nil {
 			log.Error().Int("ancode", plannedExam.ZpaExam.AnCode).Str("examer", plannedExam.ZpaExam.MainExamer).
@@ -226,6 +223,13 @@ func (p *Plexams) ValidateZPAInvigilators(reporter Reporter) (*model.ValidationR
 	// TODO: check if zpa data is in plexams
 
 	return v.finish(), nil
+}
+
+// notPublishedToZPA reports whether UploadPlan leaves the exam out: planned by
+// another faculty, or marked "do not publish". The ZPA then has neither a date nor
+// rooms nor invigilators for it from us, and must not be expected to.
+func notPublishedToZPA(exam *model.PlannedExam) bool {
+	return exam.Constraints != nil && (exam.Constraints.NotPlannedByMe || exam.Constraints.DoNotPublish)
 }
 
 func roomNameOK(roomPlexams, roomZPA string) bool {

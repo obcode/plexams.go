@@ -32,7 +32,7 @@ func testRoom(name string) *model.Room {
 		HmebSeats:        intptr(12),
 		Deactivated:      false,
 		Hitzewert:        intptr(3),
-		AnnyResourceID:   strptr("109361"),
+		AnnyResourceID:   strptr("anny-" + name), // unique per room, like the real ids
 	}
 }
 

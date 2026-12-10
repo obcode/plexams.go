@@ -98,3 +98,68 @@ func TestValidateDBReferencesDuplicateRegistration(t *testing.T) {
 	report, err := f.p.ValidateDBReferences(newDiscardReporter())
 	expectFindings(t, report, err, warnAt(100, "Studiengang IF, Prüfung 100: Matrikelnummer 00000001 ist 2-mal"))
 }
+
+// The finding names the Primuss exam (program and Primuss ancode) in its text, but
+// its ancode -- what the GUI links to -- must be the exam's internal ancode. For a
+// joint-program exam the two differ: DE/12 is exam 9002, and an FK07 exam 12 may
+// well exist.
+func TestValidateDBReferencesDuplicateRegistrationOfJointExam(t *testing.T) {
+	f := seedReferencesFixture(t,
+		reg{"IF", 100, "00000001", "IF"},
+		reg{"DE", 12, "00000002", "DE"},
+		reg{"DE", 12, "00000002", "DE"},
+	)
+
+	report, err := f.p.ValidateDBReferences(newDiscardReporter())
+	expectFindings(t, report, err, warnAt(9002, "Studiengang DE, Prüfung 12: Matrikelnummer 00000002 ist 2-mal"))
+}
+
+// Stored registrations disagreeing with the Primuss count, and an exam for which
+// Primuss delivered no count at all.
+func TestValidateDBReferencesCountMismatch(t *testing.T) {
+	f := seedReferencesFixture(t)
+	if _, err := f.pg.ReplacePrimussCounts(f.ctx, "IF", []db.PrimussCountRow{
+		{Ancode: 100, Total: 3, Raw: map[string]any{}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pg.ReplacePrimussCounts(f.ctx, "DE", []db.PrimussCountRow{
+		{Ancode: 12, Total: 2, Raw: map[string]any{}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := f.p.ValidateDBReferences(newDiscardReporter())
+	expectFindings(t, report, err,
+		warnAt(100, "Studiengang IF, Prüfung 100: 1 Anmeldungen sind gespeichert, Primuss nennt 3"),
+		warnAt(101, "Studiengang IF, Prüfung 101: 1 Anmeldungen sind gespeichert, aber Primuss hat für diese Prüfung keine Anmeldezahl"),
+		warnAt(9002, "Studiengang DE, Prüfung 12: 1 Anmeldungen sind gespeichert, Primuss nennt 2"),
+	)
+}
+
+// A Primuss exam no planned exam is connected to: its registration findings carry
+// no ancode rather than a wrong one.
+func TestValidateDBReferencesDuplicateOfUnconnectedExam(t *testing.T) {
+	f := seedReferencesFixture(t,
+		reg{"IF", 100, "00000001", "IF"},
+		reg{"IF", 102, "00000002", "IF"},
+		reg{"IF", 102, "00000002", "IF"},
+	)
+
+	report, err := f.p.ValidateDBReferences(newDiscardReporter())
+	expectFindings(t, report, err, warnAt(0, "Studiengang IF, Prüfung 102: Matrikelnummer 00000002 ist 2-mal"))
+}
+
+// An FK07 exam whose Primuss ancode differs from its ZPA ancode: IB/210 is exam 110.
+func TestValidateDBReferencesDuplicateWithDifferentPrimussAncode(t *testing.T) {
+	f := newWinterVFix(t)
+	ib := zpaExam(110, "Recht", "IB")
+	ib.PrimussAncodes = []model.ZPAPrimussAncodes{{Program: "IB", Ancode: 210}}
+	f.zpa([]*model.ZPAExam{ib})
+	f.primussExams("IB", 210)
+	f.primussRegs(reg{"IB", 210, "00000001", "IB"}, reg{"IB", 210, "00000001", "IB"})
+	f.prepare()
+
+	report, err := f.p.ValidateDBReferences(newDiscardReporter())
+	expectFindings(t, report, err, warnAt(110, "Studiengang IB, Prüfung 210: Matrikelnummer 00000001 ist 2-mal"))
+}

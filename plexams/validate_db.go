@@ -38,6 +38,64 @@ func (p *Plexams) knownAncodes(ctx context.Context) (map[int]bool, error) {
 	return known, nil
 }
 
+// knownAncodeForPrimuss maps a Primuss exam (program, Primuss ancode) to the internal
+// ancode of the known exam it belongs to. The Primuss ancode is program-scoped and
+// is NOT an internal ancode: for a joint-program exam they always differ, and an
+// unrelated FK07 exam may carry the same number. A Primuss exam no known exam (or
+// more than one) claims is left out.
+func (p *Plexams) knownAncodeForPrimuss(ctx context.Context) (map[primussKey]int, error) {
+	toPlan, err := p.dbClient.GetZPAExamsToPlan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	external, err := p.dbClient.ExternalExams(ctx)
+	if err != nil {
+		return nil, err
+	}
+	added, err := p.dbClient.GetAddedAncodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	owners := make(map[primussKey]map[int]bool)
+	claim := func(ancode int, primuss []model.ZPAPrimussAncodes) {
+		for _, pa := range primuss {
+			if pa.Ancode <= 0 {
+				continue // -1: group without an ancode, 0: mapping switched off
+			}
+			key := primussKey{pa.Program, pa.Ancode}
+			if owners[key] == nil {
+				owners[key] = make(map[int]bool)
+			}
+			owners[key][ancode] = true
+		}
+	}
+	for _, exam := range toPlan {
+		claim(exam.AnCode, exam.PrimussAncodes) // includes the added mappings
+	}
+	for _, exam := range external {
+		// a manual mapping replaces the imported one of its program
+		perProgram := make(map[string]model.ZPAPrimussAncodes)
+		for _, pa := range append(append([]model.ZPAPrimussAncodes{}, exam.PrimussAncodes...), added[exam.AnCode]...) {
+			perProgram[pa.Program] = pa
+		}
+		for _, pa := range perProgram {
+			claim(exam.AnCode, []model.ZPAPrimussAncodes{pa})
+		}
+	}
+
+	result := make(map[primussKey]int, len(owners))
+	for key, ancodes := range owners {
+		if len(ancodes) != 1 {
+			continue
+		}
+		for ancode := range ancodes {
+			result[key] = ancode
+		}
+	}
+	return result, nil
+}
+
 // startKey is the canonical map key for an absolute start time, robust against
 // time.Time's monotonic-clock / location comparison pitfalls. Two placements share a
 // start iff their startKeys are equal.
@@ -521,6 +579,19 @@ func (p *Plexams) ValidateDBReferences(reporter Reporter) (*model.ValidationRepo
 		log.Error().Err(err).Msg("cannot get programs")
 		return nil, err
 	}
+	// The findings below name a Primuss exam (program, Primuss ancode); the ancode a
+	// finding links to must be the internal one.
+	internalAncode, err := p.knownAncodeForPrimuss(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot map primuss ancodes to exams")
+		return nil, err
+	}
+	examRef := func(program string, primussAncode int) ref {
+		if ancode, ok := internalAncode[primussKey{program, primussAncode}]; ok {
+			return ref{Ancode: ptr(ancode)}
+		}
+		return ref{}
+	}
 	for _, program := range programs {
 		// The database does not constrain this: the Primuss source data contains a real
 		// duplicate, so a unique index would reject the import. Reporting it here is
@@ -531,7 +602,7 @@ func (p *Plexams) ValidateDBReferences(reporter Reporter) (*model.ValidationRepo
 			return nil, err
 		}
 		for _, d := range duplicates {
-			v.warnf(ref{Ancode: ptr(d.Ancode)}.hint("Im Prüfungsamt nachfragen, wenn die Teilnehmerzahl dadurch nicht stimmt; für die Planung zählt die Person einmal."),
+			v.warnf(examRef(d.Program, d.Ancode).hint("Im Prüfungsamt nachfragen, wenn die Teilnehmerzahl dadurch nicht stimmt; für die Planung zählt die Person einmal."),
 				"Studiengang %s, Prüfung %d: Matrikelnummer %s ist %d-mal zur selben Prüfung angemeldet. So steht es in den Primuss-Daten.",
 				d.Program, d.Ancode, d.Mtknr, d.Count)
 		}
@@ -545,12 +616,12 @@ func (p *Plexams) ValidateDBReferences(reporter Reporter) (*model.ValidationRepo
 			// Report text is rendered in the GUI, so it is German like the rest of the
 			// planner-facing output.
 			if m.Recorded == db.NoCountDocument {
-				v.warnf(ref{Ancode: ptr(m.Ancode)}.hint("Unter „Prüfungslisten aus Primuss“ prüfen, ob die Sammelliste vollständig importiert wurde."),
+				v.warnf(examRef(m.Program, m.Ancode).hint("Unter „Prüfungslisten aus Primuss“ prüfen, ob die Sammelliste vollständig importiert wurde."),
 					"Studiengang %s, Prüfung %d: %d Anmeldungen sind gespeichert, aber Primuss hat für diese Prüfung keine Anmeldezahl geliefert.",
 					m.Program, m.Ancode, m.Stored)
 				continue
 			}
-			v.warnf(ref{Ancode: ptr(m.Ancode)}.hint("Wenn die Abweichung so gewollt ist, nichts tun; sonst die Sammelliste neu importieren."),
+			v.warnf(examRef(m.Program, m.Ancode).hint("Wenn die Abweichung so gewollt ist, nichts tun; sonst die Sammelliste neu importieren."),
 				"Studiengang %s, Prüfung %d: %d Anmeldungen sind gespeichert, Primuss nennt %d. Das passiert, wenn einzelne Anmeldungen von Hand ergänzt oder entfernt wurden.",
 				m.Program, m.Ancode, m.Stored, m.Recorded)
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/rs/zerolog/log"
@@ -267,5 +268,7 @@ func shorterName(name string) string {
 		return lastname
 	}
 
-	return fmt.Sprintf("%s, %s.", lastname, string(firstname[0]))
+	// the initial is the first letter, not the first byte ("Ümit" -> "Ü")
+	initial, _ := utf8.DecodeRuneInString(firstname)
+	return fmt.Sprintf("%s, %c.", lastname, initial)
 }

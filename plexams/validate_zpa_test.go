@@ -145,6 +145,7 @@ func TestValidateZPAShorterName(t *testing.T) {
 		"Muster":       "Muster",
 		"":             "",
 		"A, B, C":      "A, B, C",
+		"Öz, Ümit":     "Öz, Ü.", // the initial is a letter, not its first byte
 	} {
 		if got := shorterName(in); got != want {
 			t.Errorf("shorterName(%q) = %q, want %q", in, got, want)

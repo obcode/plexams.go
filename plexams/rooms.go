@@ -162,6 +162,7 @@ func roomInputToRoom(input model.RoomInput) *model.Room {
 		SebSeats:         input.SebSeats,
 		HmebSeats:        input.HmebSeats,
 		Hitzewert:        input.Hitzewert,
+		AnnyResourceID:   normalizeAnnyResourceID(input.AnnyResourceID),
 	}
 }
 
@@ -358,4 +359,17 @@ func (p *Plexams) RoomByName(ctx context.Context, roomName string) (*model.Room,
 	}
 	normalizeRoomRequestWith(room)
 	return room, nil
+}
+
+// normalizeAnnyResourceID trims the Anny resource id from the room form; an empty
+// value means "unknown" and is stored as NULL (the column is unique when set).
+func normalizeAnnyResourceID(id *string) *string {
+	if id == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*id)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
 }

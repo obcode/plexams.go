@@ -1772,6 +1772,8 @@ type Room struct {
 	Deactivated     bool `json:"deactivated"`
 	// Optional summer heat override (higher = hotter). Null = derive from the R-building floor in the name. Only used for own (non-booked) rooms.
 	Hitzewert *int `json:"hitzewert,omitempty"`
+	// Id of the Anny resource this room is booked as (from the booking group identifier, e.g. 109361). Bookings of that resource are mapped to this room. Null = unknown; the room name is then only taken from the booking note.
+	AnnyResourceID *string `json:"annyResourceId,omitempty"`
 }
 
 type RoomAndExam struct {
@@ -1822,6 +1824,8 @@ type RoomInput struct {
 	HmebSeats       *int `json:"hmebSeats,omitempty"`
 	// Optional summer heat override (higher = hotter). Null = derive from the R-building floor in the name. Only used for own (non-booked) rooms.
 	Hitzewert *int `json:"hitzewert,omitempty"`
+	// Id of the Anny resource this room is booked as (from the booking group identifier, e.g. 109361). Bookings of that resource are mapped to this room. Null = unknown; the room name is then only taken from the booking note.
+	AnnyResourceID *string `json:"annyResourceId,omitempty"`
 }
 
 // Structured outcome of a solver-based room-generation run (assignRoomsForExams), delivered once on the final RESULT line (also for dryRun).

@@ -33,6 +33,7 @@ func roomFromRow(row sqlc.Room) *model.Room {
 		HmebSeats:        row.HmebSeats,
 		Deactivated:      row.Deactivated,
 		Hitzewert:        row.Hitzewert,
+		AnnyResourceID:   row.AnnyResourceID,
 	}
 }
 
@@ -87,6 +88,7 @@ func (db *PG) AddRoom(ctx context.Context, room *model.Room) (*model.Room, error
 		HmebSeats:        room.HmebSeats,
 		Deactivated:      room.Deactivated,
 		Hitzewert:        room.Hitzewert,
+		AnnyResourceID:   room.AnnyResourceID,
 	})
 	if err != nil {
 		log.Error().Err(err).Str("room", room.Name).Msg("cannot insert room")
@@ -113,6 +115,7 @@ func (db *PG) ReplaceRoom(ctx context.Context, room *model.Room) (*model.Room, e
 		HmebSeats:        room.HmebSeats,
 		Deactivated:      room.Deactivated,
 		Hitzewert:        room.Hitzewert,
+		AnnyResourceID:   room.AnnyResourceID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("cannot find room %s", room.Name)

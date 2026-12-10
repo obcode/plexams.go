@@ -16,9 +16,10 @@ select * from room order by name collate "C";
 -- name: InsertRoom :one
 insert into room (
     name, seats, handicap, lab, places_with_socket, request_with,
-    request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert
+    request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert,
+    anny_resource_id
 ) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
 )
 returning *;
 
@@ -37,7 +38,8 @@ update room set
     seb_seats          = $10,
     hmeb_seats         = $11,
     deactivated        = $12,
-    hitzewert          = $13
+    hitzewert          = $13,
+    anny_resource_id   = $14
 where name = $1
 returning *;
 

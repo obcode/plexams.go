@@ -165,31 +165,19 @@ func (s *Service) Fetch(ctx context.Context, reporter Reporter, window DiffWindo
 		nextURL = page.Links.Next
 	}
 
-	resourceIDToRoom := make(map[string]string)
-	for _, b := range allBookings {
-		if b.ResourceID == "" || b.Room == "" {
-			continue
-		}
-		resourceIDToRoom[b.ResourceID] = b.Room
+	if s.db == nil {
+		return fmt.Errorf("no database configured for saving anny bookings")
 	}
-
-	bookings := make([]booking, 0, len(allBookings))
-	for _, b := range allBookings {
-		if b.Room == "" {
-			if inferredRoom, ok := resourceIDToRoom[b.ResourceID]; ok {
-				b.Room = inferredRoom
-			}
-		}
-		bookings = append(bookings, b)
+	rooms, err := s.db.Rooms(ctx)
+	if err != nil {
+		return fmt.Errorf("Die Räume konnten nicht gelesen werden: %w", err)
 	}
+	bookings, unmapped := assignRooms(allBookings, roomsByResourceID(rooms))
+	reportUnmappedResources(unmapped, reporter)
 
 	sort.Slice(bookings, func(i, j int) bool {
 		return bookings[i].StartDate.Before(bookings[j].StartDate)
 	})
-
-	if s.db == nil {
-		return fmt.Errorf("no database configured for saving anny bookings")
-	}
 
 	dbBookings := make([]*model.AnnyBooking, 0, len(bookings))
 	for _, b := range bookings {
@@ -323,6 +311,65 @@ func (s *Service) logSync(ctx context.Context, entry *model.SyncLogEntry) {
 	entry.Time = time.Now()
 	if err := s.db.AddSyncLogEntry(ctx, entry); err != nil {
 		log.Error().Err(err).Str("operation", entry.Operation).Msg("cannot write sync-log entry")
+	}
+}
+
+// roomsByResourceID maps the Anny resource ids stored on the rooms (master data) to the
+// room names.
+func roomsByResourceID(rooms []*model.Room) map[string]string {
+	byID := make(map[string]string)
+	for _, r := range rooms {
+		if r == nil || r.AnnyResourceID == nil || *r.AnnyResourceID == "" {
+			continue
+		}
+		byID[*r.AnnyResourceID] = r.Name
+	}
+	return byID
+}
+
+// assignRooms sets each booking's room. The resource id configured on a room wins;
+// the room name in the note ("Ressource: T 3.015") — which only bookings migrated from
+// anny.co carry — is the fallback, and a resource whose name appeared in one note is
+// carried over to its other bookings. Returns the bookings and, per resource id that
+// still has no room, how many bookings it has.
+func assignRooms(bookings []booking, byResourceID map[string]string) ([]booking, map[string]int) {
+	fromNotes := make(map[string]string)
+	for _, b := range bookings {
+		if b.ResourceID != "" && b.Room != "" {
+			fromNotes[b.ResourceID] = b.Room
+		}
+	}
+
+	out := make([]booking, 0, len(bookings))
+	unmapped := make(map[string]int)
+	for _, b := range bookings {
+		if room, ok := byResourceID[b.ResourceID]; ok && b.ResourceID != "" {
+			b.Room = room
+		} else if b.Room == "" {
+			if room, ok := fromNotes[b.ResourceID]; ok {
+				b.Room = room
+			}
+		}
+		if b.Room == "" && b.ResourceID != "" {
+			unmapped[b.ResourceID]++
+		}
+		out = append(out, b)
+	}
+	return out, unmapped
+}
+
+// reportUnmappedResources tells the planner which Anny resources could not be mapped to
+// a room: their bookings are stored but ignored by the room planning.
+func reportUnmappedResources(unmapped map[string]int, reporter Reporter) {
+	ids := make([]string, 0, len(unmapped))
+	for id := range unmapped {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		reporter.Println(fmt.Sprintf(
+			"Hinweis: Die Anny-Ressource %s (%d Buchungen) ist keinem Raum zugeordnet. Ihre Buchungen werden bei der Raumplanung nicht berücksichtigt. Unter „Räume“ beim passenden Raum die Anny-Ressourcen-ID %s eintragen und die Anny-Buchungen neu abrufen.",
+			id, unmapped[id], id))
 	}
 }
 

@@ -78,7 +78,7 @@ func (q *Queries) DeletePrePlannedRoom(ctx context.Context, arg DeletePrePlanned
 }
 
 const getRoom = `-- name: GetRoom :one
-select name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert from room where name = $1
+select name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert, anny_resource_id from room where name = $1
 `
 
 func (q *Queries) GetRoom(ctx context.Context, name string) (Room, error) {
@@ -99,6 +99,7 @@ func (q *Queries) GetRoom(ctx context.Context, name string) (Room, error) {
 		&i.HmebSeats,
 		&i.Deactivated,
 		&i.Hitzewert,
+		&i.AnnyResourceID,
 	)
 	return i, err
 }
@@ -187,11 +188,12 @@ func (q *Queries) InsertPlannedRoomStudent(ctx context.Context, arg InsertPlanne
 const insertRoom = `-- name: InsertRoom :one
 insert into room (
     name, seats, handicap, lab, places_with_socket, request_with,
-    request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert
+    request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert,
+    anny_resource_id
 ) values (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
 )
-returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert
+returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert, anny_resource_id
 `
 
 type InsertRoomParams struct {
@@ -208,6 +210,7 @@ type InsertRoomParams struct {
 	HmebSeats        *int
 	Deactivated      bool
 	Hitzewert        *int
+	AnnyResourceID   *string
 }
 
 // needs_request is a generated column (request_with <> 'NONE') and must not be
@@ -228,6 +231,7 @@ func (q *Queries) InsertRoom(ctx context.Context, arg InsertRoomParams) (Room, e
 		arg.HmebSeats,
 		arg.Deactivated,
 		arg.Hitzewert,
+		arg.AnnyResourceID,
 	)
 	var i Room
 	err := row.Scan(
@@ -245,6 +249,7 @@ func (q *Queries) InsertRoom(ctx context.Context, arg InsertRoomParams) (Room, e
 		&i.HmebSeats,
 		&i.Deactivated,
 		&i.Hitzewert,
+		&i.AnnyResourceID,
 	)
 	return i, err
 }
@@ -587,7 +592,7 @@ func (q *Queries) ListPrePlannedRoomsForExam(ctx context.Context, arg ListPrePla
 }
 
 const listRooms = `-- name: ListRooms :many
-select name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert from room order by name collate "C"
+select name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert, anny_resource_id from room order by name collate "C"
 `
 
 // Room names are identifiers (R1.006, R3.013, T3.017), not prose. Ordering them
@@ -617,6 +622,7 @@ func (q *Queries) ListRooms(ctx context.Context) ([]Room, error) {
 			&i.HmebSeats,
 			&i.Deactivated,
 			&i.Hitzewert,
+			&i.AnnyResourceID,
 		); err != nil {
 			return nil, err
 		}
@@ -641,9 +647,10 @@ update room set
     seb_seats          = $10,
     hmeb_seats         = $11,
     deactivated        = $12,
-    hitzewert          = $13
+    hitzewert          = $13,
+    anny_resource_id   = $14
 where name = $1
-returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert
+returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert, anny_resource_id
 `
 
 type ReplaceRoomParams struct {
@@ -660,6 +667,7 @@ type ReplaceRoomParams struct {
 	HmebSeats        *int
 	Deactivated      bool
 	Hitzewert        *int
+	AnnyResourceID   *string
 }
 
 // ReplaceRoom mirrors the Mongo ReplaceOne: a full overwrite of the row, no
@@ -679,6 +687,7 @@ func (q *Queries) ReplaceRoom(ctx context.Context, arg ReplaceRoomParams) (Room,
 		arg.HmebSeats,
 		arg.Deactivated,
 		arg.Hitzewert,
+		arg.AnnyResourceID,
 	)
 	var i Room
 	err := row.Scan(
@@ -696,6 +705,7 @@ func (q *Queries) ReplaceRoom(ctx context.Context, arg ReplaceRoomParams) (Room,
 		&i.HmebSeats,
 		&i.Deactivated,
 		&i.Hitzewert,
+		&i.AnnyResourceID,
 	)
 	return i, err
 }
@@ -712,7 +722,7 @@ func (q *Queries) RoomExists(ctx context.Context, name string) (bool, error) {
 }
 
 const setRoomDeactivated = `-- name: SetRoomDeactivated :one
-update room set deactivated = $2 where name = $1 returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert
+update room set deactivated = $2 where name = $1 returning name, seats, handicap, lab, places_with_socket, request_with, needs_request, request_priority, exahm, seb, seb_seats, hmeb_seats, deactivated, hitzewert, anny_resource_id
 `
 
 type SetRoomDeactivatedParams struct {
@@ -738,6 +748,7 @@ func (q *Queries) SetRoomDeactivated(ctx context.Context, arg SetRoomDeactivated
 		&i.HmebSeats,
 		&i.Deactivated,
 		&i.Hitzewert,
+		&i.AnnyResourceID,
 	)
 	return i, err
 }

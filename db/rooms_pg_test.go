@@ -32,6 +32,7 @@ func testRoom(name string) *model.Room {
 		HmebSeats:        intptr(12),
 		Deactivated:      false,
 		Hitzewert:        intptr(3),
+		AnnyResourceID:   strptr("109361"),
 	}
 }
 
@@ -66,6 +67,10 @@ func assertRoomEqual(t *testing.T, want, got *model.Room) {
 	}
 	if got.RequestWith != want.RequestWith {
 		t.Errorf("RequestWith = %q, want %q", got.RequestWith, want.RequestWith)
+	}
+	if (want.AnnyResourceID == nil) != (got.AnnyResourceID == nil) ||
+		(want.AnnyResourceID != nil && *want.AnnyResourceID != *got.AnnyResourceID) {
+		t.Errorf("AnnyResourceID = %v, want %v", got.AnnyResourceID, want.AnnyResourceID)
 	}
 	if got.RequestPriority != want.RequestPriority {
 		t.Errorf("RequestPriority = %d, want %d", got.RequestPriority, want.RequestPriority)

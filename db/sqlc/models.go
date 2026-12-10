@@ -634,6 +634,7 @@ type Room struct {
 	HmebSeats        *int
 	Deactivated      bool
 	Hitzewert        *int
+	AnnyResourceID   *string
 }
 
 type RoomRequest struct {

@@ -1670,6 +1670,7 @@ type ComplexityRoot struct {
 	}
 
 	Room struct {
+		AnnyResourceID   func(childComplexity int) int
 		Deactivated      func(childComplexity int) int
 		Exahm            func(childComplexity int) int
 		Handicap         func(childComplexity int) int
@@ -10600,6 +10601,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RoleCounts.Viewer(childComplexity), true
 
+	case "Room.annyResourceId":
+		if e.ComplexityRoot.Room.AnnyResourceID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Room.AnnyResourceID(childComplexity), true
 	case "Room.deactivated":
 		if e.ComplexityRoot.Room.Deactivated == nil {
 			break
@@ -16457,6 +16464,8 @@ input RoomInput {
   hmebSeats: Int
   "Optional summer heat override (higher = hotter). Null = derive from the R-building floor in the name. Only used for own (non-booked) rooms."
   hitzewert: Int
+  "Id of the Anny resource this room is booked as (from the booking group identifier, e.g. 109361). Bookings of that resource are mapped to this room. Null = unknown; the room name is then only taken from the booking note."
+  annyResourceId: String
 }
 
 """
@@ -16488,6 +16497,8 @@ type Room {
   deactivated: Boolean!
   "Optional summer heat override (higher = hotter). Null = derive from the R-building floor in the name. Only used for own (non-booked) rooms."
   hitzewert: Int
+  "Id of the Anny resource this room is booked as (from the booking group identifier, e.g. 109361). Bookings of that resource are mapped to this room. Null = unknown; the room name is then only taken from the booking note."
+  annyResourceId: String
 }
 
 "Structured outcome of a solver-based room-generation run (assignRoomsForExams), delivered once on the final RESULT line (also for dryRun)."
@@ -20443,6 +20454,8 @@ func (ec *executionContext) childFields_Room(ctx context.Context, field graphql.
 		return ec.fieldContext_Room_deactivated(ctx, field)
 	case "hitzewert":
 		return ec.fieldContext_Room_hitzewert(ctx, field)
+	case "annyResourceId":
+		return ec.fieldContext_Room_annyResourceId(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Room", field.Name)
 }
@@ -58340,6 +58353,29 @@ func (ec *executionContext) fieldContext_Room_hitzewert(_ context.Context, field
 	return graphql.NewScalarFieldContext("Room", field, false, false, "Int")
 }
 
+func (ec *executionContext) _Room_annyResourceId(ctx context.Context, field graphql.CollectedField, obj *model.Room) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Room_annyResourceId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AnnyResourceID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Room_annyResourceId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Room", field, false, false, "String")
+}
+
 func (ec *executionContext) _RoomAndExam_room(ctx context.Context, field graphql.CollectedField, obj *model.RoomAndExam) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71087,7 +71123,7 @@ func (ec *executionContext) unmarshalInputRoomInput(ctx context.Context, obj any
 		asMap["requestPriority"] = 0
 	}
 
-	fieldsInOrder := [...]string{"name", "seats", "handicap", "lab", "placesWithSocket", "requestWith", "requestPriority", "exahm", "seb", "sebSeats", "hmebSeats", "hitzewert"}
+	fieldsInOrder := [...]string{"name", "seats", "handicap", "lab", "placesWithSocket", "requestWith", "requestPriority", "exahm", "seb", "sebSeats", "hmebSeats", "hitzewert", "annyResourceId"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -71178,6 +71214,13 @@ func (ec *executionContext) unmarshalInputRoomInput(ctx context.Context, obj any
 				return it, err
 			}
 			it.Hitzewert = data
+		case "annyResourceId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("annyResourceId"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AnnyResourceID = data
 		}
 	}
 	return it, nil
@@ -82289,6 +82332,11 @@ func (ec *executionContext) _Room(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "hitzewert":
 			out.Values[i] = ec._Room_hitzewert(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "annyResourceId":
+			out.Values[i] = ec._Room_annyResourceId(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

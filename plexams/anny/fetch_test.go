@@ -110,3 +110,44 @@ func TestDiffBookingsNoChanges(t *testing.T) {
 		t.Errorf("expected no changes, got %+v", diff.entry)
 	}
 }
+
+func TestAssignRooms(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	rooms := []*model.Room{
+		{Name: "T3.021", AnnyResourceID: strp("109361")},
+		{Name: "T3.015", AnnyResourceID: strp("107641")},
+		{Name: "R1.011"},
+	}
+	in := []booking{
+		{Number: "A", ResourceID: "109361"},                 // only known via the room master data
+		{Number: "B", ResourceID: "107641", Room: "T3.015"}, // note and master data agree
+		{Number: "C", ResourceID: "109370", Room: "T3.023"}, // note only
+		{Number: "D", ResourceID: "109370"},                 // carried over from C's note
+		{Number: "E", ResourceID: "999999"},                 // unknown
+		{Number: "F", ResourceID: "999999"},
+		{Number: "G"}, // no resource at all
+	}
+
+	got, unmapped := assignRooms(in, roomsByResourceID(rooms))
+
+	want := map[string]string{"A": "T3.021", "B": "T3.015", "C": "T3.023", "D": "T3.023", "E": "", "F": "", "G": ""}
+	for _, b := range got {
+		if b.Room != want[b.Number] {
+			t.Errorf("booking %s: room %q, want %q", b.Number, b.Room, want[b.Number])
+		}
+	}
+	if len(unmapped) != 1 || unmapped["999999"] != 2 {
+		t.Errorf("unmapped = %v, want map[999999:2]", unmapped)
+	}
+}
+
+func TestAssignRoomsMasterDataWinsOverNote(t *testing.T) {
+	id := "109361"
+	got, _ := assignRooms(
+		[]booking{{Number: "A", ResourceID: id, Room: "T3.099"}},
+		roomsByResourceID([]*model.Room{{Name: "T3.021", AnnyResourceID: &id}}),
+	)
+	if got[0].Room != "T3.021" {
+		t.Errorf("room %q, want T3.021", got[0].Room)
+	}
+}

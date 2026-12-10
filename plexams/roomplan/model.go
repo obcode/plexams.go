@@ -352,20 +352,35 @@ func (st *State) bufferPenaltyOf(e int) float64 {
 	return p.W.Buffer * float64(need-free)
 }
 
-// Propose applies a random hard-feasible move (relocate a seat 80%, swap two seats 20%)
-// and returns its undo, or nil to skip this step.
+// Propose applies a random hard-feasible move and returns its undo, or nil to skip this
+// step. Moves: merge all seats of an exam from one room into another (25%), relocate one
+// seat (55%; half of them into a room the exam already uses), swap two seats (20%).
+//
+// Single-seat relocations alone hardly ever pull a scattered exam back together: every
+// step but the last is cost-neutral (the exam keeps the room until its last seat leaves),
+// and a random target out of dozens of allowed rooms rarely is one the exam already uses.
+// The merge move makes "close this room for the exam" a single step with a clear gain.
 func (st *State) Propose(rng *rand.Rand) func() {
 	p := st.P
 	if len(p.movable) == 0 {
 		return nil
 	}
-	if rng.Float64() < 0.8 || len(p.movable) < 2 {
+	roll := rng.Float64()
+	if roll < 0.25 {
+		return st.proposeMerge(rng)
+	}
+	if roll < 0.8 || len(p.movable) < 2 {
 		i := p.movable[rng.Intn(len(p.movable))]
-		allowed := st.allowedRooms(i)
-		if len(allowed) == 0 {
-			return nil
+		var r int
+		if used := st.usedRoomsOf(i); len(used) > 0 && rng.Float64() < 0.5 {
+			r = used[rng.Intn(len(used))]
+		} else {
+			allowed := st.allowedRooms(i)
+			if len(allowed) == 0 {
+				return nil
+			}
+			r = allowed[rng.Intn(len(allowed))]
 		}
-		r := allowed[rng.Intn(len(allowed))]
 		if r == st.roomOf[i] || !st.feasible(i, r) {
 			return nil
 		}
@@ -396,6 +411,69 @@ func (st *State) Propose(rng *rand.Rand) func() {
 		undoJ()
 		undoI()
 	}
+}
+
+// usedRoomsOf returns the rooms (other than its own) in which the exam of the Normal seat i
+// already has seats; nil for an NTA-alone seat.
+func (st *State) usedRoomsOf(i int) []int {
+	p := st.P
+	if p.Seats[i].Kind != Normal {
+		return nil
+	}
+	e := p.Seats[i].Exam
+	var used []int
+	for _, r := range p.Exams[e].AllowedNormal {
+		if r != st.roomOf[i] && st.examRoom[e][r] > 0 {
+			used = append(used, r)
+		}
+	}
+	return used
+}
+
+// proposeMerge moves all movable Normal seats of a random exam out of one of its rooms into
+// another room — one the exam already uses (70%) or any allowed one — all or nothing. An
+// unplaced seat is placed into the target this way as well.
+func (st *State) proposeMerge(rng *rand.Rand) func() {
+	p := st.P
+	i := p.movable[rng.Intn(len(p.movable))]
+	if p.Seats[i].Kind != Normal {
+		return nil
+	}
+	e, from := p.Seats[i].Exam, st.roomOf[i]
+	var to int
+	if used := st.usedRoomsOf(i); len(used) > 0 && rng.Float64() < 0.7 {
+		to = used[rng.Intn(len(used))]
+	} else {
+		allowed := p.Exams[e].AllowedNormal
+		if len(allowed) == 0 {
+			return nil
+		}
+		to = allowed[rng.Intn(len(allowed))]
+	}
+	if to == from {
+		return nil
+	}
+	var undos []func()
+	undoAll := func() {
+		for k := len(undos) - 1; k >= 0; k-- {
+			undos[k]()
+		}
+	}
+	for _, k := range p.seatsOfExam[e] {
+		sk := &p.Seats[k]
+		if sk.Fixed || sk.Kind != Normal || st.roomOf[k] != from {
+			continue
+		}
+		if !st.feasible(k, to) {
+			undoAll()
+			return nil
+		}
+		undos = append(undos, st.moveSeat(k, to))
+	}
+	if len(undos) == 0 {
+		return nil
+	}
+	return undoAll
 }
 
 // allowedRooms returns the room-index list a seat may use (by its kind).

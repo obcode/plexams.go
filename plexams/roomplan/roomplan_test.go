@@ -1,6 +1,7 @@
 package roomplan
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
 	"testing"
@@ -419,5 +420,41 @@ func TestRegistryDescribeCoversAll(t *testing.T) {
 			t.Errorf("duplicate constraint name %q", in.Name)
 		}
 		seen[in.Name] = true
+	}
+}
+
+// Three ordinary exams in one slot (46, 10 and 8 students) and eight own rooms of 20–27
+// seats — the 10:00 slot reported from production, where the solver had spread the exams
+// over 7, 3 and 3 rooms. Each exam must end up in the fewest rooms it needs (46 + buffer
+// → 2 rooms, the small ones → 1 room each).
+func TestSolveKeepsExamsTogether(t *testing.T) {
+	rooms := []Room{
+		{Name: "R0.007", Seats: 24, OwnRoom: true}, {Name: "R0.009", Seats: 25, OwnRoom: true},
+		{Name: "R0.010", Seats: 23, OwnRoom: true}, {Name: "R0.011", Seats: 25, OwnRoom: true},
+		{Name: "R0.012", Seats: 20, OwnRoom: true}, {Name: "R1.007", Seats: 23, OwnRoom: true},
+		{Name: "R1.008", Seats: 26, OwnRoom: true}, {Name: "R2.007", Seats: 27, OwnRoom: true},
+	}
+	all := []int{0, 1, 2, 3, 4, 5, 6, 7}
+	counts := []int{46, 10, 8}
+	var exams []Exam
+	var seats []Seat
+	for e, n := range counts {
+		exams = append(exams, Exam{Ancode: 313 + e, Slot: 0, NormalCount: n, AllowedNormal: all, AllowedAlone: all})
+		for k := 0; k < n; k++ {
+			seats = append(seats, Seat{Exam: e, Mtknr: fmt.Sprintf("%d-%d", e, k), Kind: Normal})
+		}
+	}
+	p := NewProblem([]Slot{{Start: at(6, 10)}}, rooms, exams, seats, DefaultWeights())
+	for _, seed := range []int64{1, 2, 3} {
+		opts := optimize.DefaultOptions()
+		opts.Seed = seed
+		opts.Iterations = 200_000
+		st, _ := Solve(p, opts, false)
+		want := []int{2, 1, 1}
+		for e := range exams {
+			if got := st.examRooms[e]; got != want[e] {
+				t.Errorf("seed %d: exam %d (%d students) in %d rooms, want %d", seed, exams[e].Ancode, counts[e], got, want[e])
+			}
+		}
 	}
 }

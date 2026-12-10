@@ -45,3 +45,14 @@ not yet explicitly marked (free-seat buffer emerges as a partly-filled room). Se
 socket check is stricter than `ValidateRoomsPerExam` (socket-only vs socket||lab); `ValidateRoomsNeedRequest`
 vs `computeRoomsForSlots` reservation mismatch on MANAGEMENT rooms. Also fixed a latent nil-deref in
 `ValidateRoomsPerExam` when a needsRoomAlone NTA is unplaced. GUI-sync pending (see [[gui-and-cli-sync]]).
+
+**Moves fix (2026-12-10):** in production the solver spread small exams over many rooms
+(Michael: 46 students in 7 rooms, 8 in 3). Cause: only single-seat relocations to a RANDOM
+allowed room + swaps. Gathering an exam is a chain of cost-neutral steps (the split penalty
+drops only when the last seat leaves a room) with a ~1/60 chance per step of hitting a room
+the exam already uses, so SA (and `keepAssigned`/StrictImprove even more so) stayed on the
+plateau. `Propose` now has a **merge move** (25%: all movable Normal seats of an exam from
+one room into another, all or nothing; target 70% a room the exam already uses) and biases
+half the single moves to the exam's own rooms. Prod snapshot 2026-12-04: exam-room pairs
+114 → 86, exam-split cost 2760 → ~1900. StartTemp (20 000) was tested at 2000/300/100 —
+no real effect, left as is. Test `TestSolveKeepsExamsTogether` reproduces the 10:00 slot.

@@ -397,3 +397,23 @@ func TestValidateConflictsAcrossDSTSwitch(t *testing.T) {
 		})
 	}
 }
+
+// CURRENT BEHAVIOUR, questionable: the exam durations come from the assembled exams
+// only. An exam of another faculty that has a plan entry but no assembled exam (not
+// connected, e.g. imported only for its time) counts as zero minutes long: our exam
+// 30 minutes after its start is no overlap but only "too close".
+func TestValidateConflictsForeignExamWithoutAssembledExam(t *testing.T) {
+	f := newValFixture(t)
+	f.exam(100, 90)
+	f.commit()
+	if err := f.pg.AddExternalExam(f.ctx, &model.ZPAExam{
+		AnCode: 90001, Module: "Fremdmodul", MainExamer: "FK99", Duration: 90,
+		ExamType: "sp", ExamTypeFull: "schriftliche Prüfung", Groups: []string{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.placeExternal(90001, bt(2027, 1, 26, 10, 0))
+	f.place(100, bt(2027, 1, 26, 10, 30))
+	f.students(student("00000001", 100, 90001))
+	wantLevels(t, runConflicts(t, f, false, 0), 0, 1, 0)
+}

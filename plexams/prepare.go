@@ -72,7 +72,9 @@ func (p *Plexams) PrepareStudentRegs() error {
 		for _, studentReg := range studentRegs {
 			primussAncode, zpaAncode := resolveAncodes(program, studentReg.PrimussAncode, primussAncodesToZpaAncodes)
 
-			if !plannedZpaAncodes[program].Contains(zpaAncode) {
+			// A program without any planned exam has no set at all.
+			planned, ok := plannedZpaAncodes[program]
+			if !ok || !planned.Contains(zpaAncode) {
 				continue
 			}
 

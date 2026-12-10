@@ -72,3 +72,30 @@ func TestValidateStudentRegsDifferentPrimussAncode(t *testing.T) {
 	report, err := f.p.ValidateStudentRegs(newDiscardReporter())
 	expectFindings(t, report, err, infoAt(0, "IB/210: Recht"))
 }
+
+// Registrations for exams we do not plan, and for a Primuss exam no ZPA exam is
+// connected to, do not make it into the prepared registrations -- so they are no
+// second program. (The program with only an exam we do not plan used to crash the
+// preparation.)
+func TestValidateStudentRegsIgnoresExamsNotToPlan(t *testing.T) {
+	f := newWinterVFix(t)
+	f.zpa([]*model.ZPAExam{zpaExam(100, "Analysis", "IF")}, zpaExam(102, "Recht", "IB"))
+	f.primussExams("IF", 100, 105) // 105: no ZPA exam carries it
+	f.primussExams("IB", 102)
+	f.primussRegs(
+		reg{"IF", 100, "00000001", "IF"},
+		reg{"IF", 105, "00000001", "IF"},
+		reg{"IB", 102, "00000001", "IF"},
+	)
+	f.prepare()
+
+	report, err := f.p.ValidateStudentRegs(newDiscardReporter())
+	expectFindings(t, report, err)
+	student, err := f.pg.StudentByMtknr(f.ctx, "00000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(student.ZpaAncodes) != 1 || student.ZpaAncodes[0] != 100 {
+		t.Errorf("prepared ancodes = %v, want [100]", student.ZpaAncodes)
+	}
+}

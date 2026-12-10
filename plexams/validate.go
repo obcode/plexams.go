@@ -534,6 +534,17 @@ func (plexams *Plexams) validateStudentReg(student *model.Student, planAncodeEnt
 	}
 }
 
+// plannedTimeOf is the exam's planned start time as a slot, or nil when it has none.
+// Unlike SlotForAncode it does not require the time to lie on the slot grid: an exam
+// moved by hand to 11:00 is still on its day, and its constraints still apply.
+func (p *Plexams) plannedTimeOf(ctx context.Context, ancode int) (*model.Slot, error) {
+	entry, err := p.dbClient.PlanEntry(ctx, ancode)
+	if err != nil || entry == nil || entry.Starttime == nil {
+		return nil, err
+	}
+	return &model.Slot{Starttime: *entry.Starttime}, nil
+}
+
 func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationReport, error) {
 	ctx := context.Background()
 	v := newValidation(reporter, "constraints", "prüfe die Vorgaben der Prüfungen")
@@ -568,7 +579,7 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 	}
 	for _, constraint := range constraints {
 		v.step("prüfe die Vorgaben von Ancode %d", constraint.Ancode)
-		slot, err := p.SlotForAncode(ctx, constraint.Ancode)
+		slot, err := p.plannedTimeOf(ctx, constraint.Ancode)
 		if err != nil {
 			log.Error().Err(err).Int("ancode", constraint.Ancode).Msg("cannot get slot for ancode")
 		}
@@ -579,7 +590,7 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 
 		for _, otherAncode := range constraint.SameSlot {
 			log.Debug().Int("ancode", constraint.Ancode).Int("other ancode", otherAncode).Msg("checking same slot")
-			otherSlot, err := p.SlotForAncode(ctx, otherAncode)
+			otherSlot, err := p.plannedTimeOf(ctx, otherAncode)
 			if err != nil {
 				log.Error().Err(err).Int("ancode", otherAncode).Msg("cannot get slot for other ancode")
 			}

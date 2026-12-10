@@ -100,6 +100,19 @@ func TestValidateDBRoomsDeactivatedNta(t *testing.T) {
 	expectFindings(t, report, err, warnAt(100, "inzwischen deaktiviert"))
 }
 
+// A room booked for an NTA student who sits elsewhere: the room of their own is
+// wasted and the student is not in it.
+func TestValidateDBRoomsNtaNotInTheirRoom(t *testing.T) {
+	f := seedRoomsFixture(t)
+	nta := "00000003"
+	ntaRoom := f.seat(100, "R1.002", "00000002")
+	ntaRoom.NtaMtknr = &nta
+	f.plannedRooms(f.seat(100, "R1.001", "00000001", "00000003"), ntaRoom)
+
+	report, err := f.p.ValidateDBRooms(newDiscardReporter())
+	expectFindings(t, report, err, warnAt(100, "Matrikelnummer 00000003 eingeplant, die Person sitzt aber nicht in diesem Raum"))
+}
+
 // A student seated for an exam they are not registered for (for instance after a
 // re-import of the registrations), and a student with two seats for one exam.
 func TestValidateDBRoomsSeatedStudents(t *testing.T) {

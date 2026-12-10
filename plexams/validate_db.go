@@ -2,6 +2,7 @@ package plexams
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/obcode/plexams.go/db"
@@ -366,6 +367,10 @@ func (p *Plexams) ValidateDBRooms(reporter Reporter) (*model.ValidationReport, e
 			} else if nta.Deactivated {
 				v.warnf(ref{Ancode: ptr(pr.Ancode), Room: ptr(pr.RoomName), StudentMtknr: pr.NtaMtknr, Starttime: pr.Starttime}.hint("Die aufbereiteten Prüfungen und danach die Räume neu generieren."),
 					"Raum %s (Ancode %d) ist für den Nachteilsausgleich mit Matrikelnummer %s eingeplant, der inzwischen deaktiviert ist.", pr.RoomName, pr.Ancode, *pr.NtaMtknr)
+			}
+			if !slices.Contains(pr.StudentsInRoom, *pr.NtaMtknr) {
+				v.warnf(ref{Ancode: ptr(pr.Ancode), Room: ptr(pr.RoomName), StudentMtknr: pr.NtaMtknr, Starttime: pr.Starttime}.hint("Die Räume neu generieren."),
+					"Raum %s (Ancode %d) ist für den Nachteilsausgleich mit Matrikelnummer %s eingeplant, die Person sitzt aber nicht in diesem Raum.", pr.RoomName, pr.Ancode, *pr.NtaMtknr)
 			}
 		}
 

@@ -226,14 +226,13 @@ func (f *invigFixture) selfInvig(invigilatorID int, room string, start time.Time
 }
 
 // prePlan pins an invigilator to a room (room "" = reserve).
-//
-//nolint:unused // TEMP
 func (f *invigFixture) prePlan(invigilatorID int, room string, start time.Time) {
 	f.t.Helper()
 	pp := &model.PrePlannedInvigilation{Starttime: &start, InvigilatorID: invigilatorID}
 	if room == "" {
 		pp.IsReserve = true
 	} else {
+		f.room(room)
 		pp.RoomName = ptr(room)
 	}
 	if _, err := f.pg.AddPrePlannedInvigilation(f.ctx, pp); err != nil {

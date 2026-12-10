@@ -88,6 +88,16 @@ type ZPAExam {
   exams. Empty for our own FK07 exams — the GUI can treat empty as FK07.
   """
   faculty: String!
+  "Allowed aids (Hilfsmittel) the examer selected in the ZPA."
+  examMeans: [ZPAExamMean!]!
+  "Additional aids as free text entered by the examer (may contain Markdown)."
+  extraExamMeans: String!
+}
+
+type ZPAExamMean {
+  id: Int!
+  shortName: String!
+  name: String!
 }
 
 type ZPAPrimussAncodes {

@@ -1,6 +1,6 @@
 ---
 name: cover-pages
-description: Deckblätter (Niederschrift) are generated in plexams since 2026-12-09 (gofpdf, Liberation Sans, HM logo); exam means (Hilfsmittel) still missing until the ZPA delivers them
+description: Deckblätter (Niederschrift) are generated in plexams since 2026-12-09 (gofpdf, Liberation Sans, HM logo); exam means (Hilfsmittel) from the ZPA since 2026-12-10
 metadata:
   type: project
 ---
@@ -22,8 +22,12 @@ generates them itself:
 - Download `GET /download/pdf/cover-pages` (ZIP, `deckblatt-<examerID>.pdf`) and
   `?examer=<id>`. Mail: upload overrides, else generated, else `coverPages.dir`.
 
-**Open:** "Zugelassene Hilfsmittel" stays empty. The ZPA team was asked (2026-12) to add
-the exam means to `GET /api/exams` (free text, structured if available). Examers may only
-change them at the start of the semester, so the regular ZPA exam import is enough, no
-live fetch. When the field arrives: add it to `model.ZPAExam`, store it in `exam`, set
-`CoverPage.ExamMeans`.
+**Hilfsmittel (since 2026-12-10):** the ZPA delivers them in `GET exams`:
+`exam_means` = list of `{id, short_name, name}` (short_name may be empty, name always
+set; empty list when nothing is entered) and `extra_exam_means` = the examer's free text,
+may contain Markdown. Stored in `exam.exam_means` (jsonb) / `exam.extra_exam_means`
+(migration 00020), exposed in GraphQL `ZPAExam.examMeans/extraExamMeans`, part of the
+import diff ("means"). The cover page shows the names joined with ", " and the free text
+below, Markdown reduced to plain text (`markdownToPlain` in `cover_pages.go`).
+Examers may only change them at the start of the semester, so the regular ZPA exam
+import is enough, no live fetch.

@@ -111,6 +111,7 @@ func (p *Plexams) ImportExamsFromZPA(ctx context.Context, reporter Reporter) (in
 				"duration": fmt.Sprint(e.Duration),
 				"repeater": fmt.Sprint(e.IsRepeaterExam),
 				"groups":   strings.Join(groups, ","),
+				"means":    examMeansText(e),
 			}
 		})
 	rec.Operation = "zpa-import-exams"

@@ -66,7 +66,7 @@ func (q *Queries) DeleteZPAPrimussAncodesForExam(ctx context.Context, arg Delete
 }
 
 const getExam = `-- name: GetExam :one
-select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at from exam
+select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at, exam_means, extra_exam_means from exam
 where semester_id = $1 and ancode = $2 and source = 'zpa' and withdrawn_at is null
 `
 
@@ -98,12 +98,14 @@ func (q *Queries) GetExam(ctx context.Context, arg GetExamParams) (Exam, error) 
 		&i.Groups,
 		&i.Faculty,
 		&i.WithdrawnAt,
+		&i.ExamMeans,
+		&i.ExtraExamMeans,
 	)
 	return i, err
 }
 
 const getExternalExam = `-- name: GetExternalExam :one
-select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at from exam
+select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at, exam_means, extra_exam_means from exam
 where semester_id = $1 and ancode = $2 and source = 'external'
 `
 
@@ -132,6 +134,8 @@ func (q *Queries) GetExternalExam(ctx context.Context, arg GetExternalExamParams
 		&i.Groups,
 		&i.Faculty,
 		&i.WithdrawnAt,
+		&i.ExamMeans,
+		&i.ExtraExamMeans,
 	)
 	return i, err
 }
@@ -231,7 +235,7 @@ func (q *Queries) InsertZPAPrimussAncode(ctx context.Context, arg InsertZPAPrimu
 
 const listExamsBySource = `-- name: ListExamsBySource :many
 
-select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at from exam
+select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at, exam_means, extra_exam_means from exam
 where semester_id = $1 and source = $2 and withdrawn_at is null
 order by ancode
 `
@@ -273,6 +277,8 @@ func (q *Queries) ListExamsBySource(ctx context.Context, arg ListExamsBySourcePa
 			&i.Groups,
 			&i.Faculty,
 			&i.WithdrawnAt,
+			&i.ExamMeans,
+			&i.ExtraExamMeans,
 		); err != nil {
 			return nil, err
 		}
@@ -345,7 +351,7 @@ func (q *Queries) ListExamsToPlanFiltered(ctx context.Context, arg ListExamsToPl
 
 const listExternalExams = `-- name: ListExternalExams :many
 
-select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at from exam
+select semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id, exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min, is_repeater_exam, groups, faculty, withdrawn_at, exam_means, extra_exam_means from exam
 where semester_id = $1 and source = 'external'
 order by ancode
 `
@@ -381,6 +387,8 @@ func (q *Queries) ListExternalExams(ctx context.Context, semesterID string) ([]E
 			&i.Groups,
 			&i.Faculty,
 			&i.WithdrawnAt,
+			&i.ExamMeans,
+			&i.ExtraExamMeans,
 		); err != nil {
 			return nil, err
 		}
@@ -626,9 +634,9 @@ const upsertZPAExam = `-- name: UpsertZPAExam :exec
 insert into exam (
     semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id,
     exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min,
-    is_repeater_exam, groups, faculty, withdrawn_at
+    is_repeater_exam, groups, faculty, exam_means, extra_exam_means, withdrawn_at
 ) values (
-    $1, $2, 'zpa', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, null
+    $1, $2, 'zpa', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, null
 )
 on conflict (semester_id, ancode) do update set
     source           = 'zpa',
@@ -644,6 +652,8 @@ on conflict (semester_id, ancode) do update set
     is_repeater_exam = excluded.is_repeater_exam,
     groups           = excluded.groups,
     faculty          = excluded.faculty,
+    exam_means       = excluded.exam_means,
+    extra_exam_means = excluded.extra_exam_means,
     withdrawn_at     = null
 `
 
@@ -662,6 +672,8 @@ type UpsertZPAExamParams struct {
 	IsRepeaterExam bool
 	Groups         []string
 	Faculty        string
+	ExamMeans      []byte
+	ExtraExamMeans string
 }
 
 // The ZPA import UPSERTS. It must not drop and re-insert as CacheZPAExams did:
@@ -683,6 +695,8 @@ func (q *Queries) UpsertZPAExam(ctx context.Context, arg UpsertZPAExamParams) er
 		arg.IsRepeaterExam,
 		arg.Groups,
 		arg.Faculty,
+		arg.ExamMeans,
+		arg.ExtraExamMeans,
 	)
 	return err
 }

@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -41,7 +42,22 @@ func zpaExamFromRow(row sqlc.Exam, semester string) *model.ZPAExam {
 	if exam.Groups == nil {
 		exam.Groups = make([]string, 0)
 	}
+	exam.ExtraExamMeans = row.ExtraExamMeans
+	exam.ExamMeans = make([]model.ZPAExamMean, 0)
+	if len(row.ExamMeans) > 0 {
+		if err := json.Unmarshal(row.ExamMeans, &exam.ExamMeans); err != nil {
+			log.Error().Err(err).Int("ancode", row.Ancode).Msg("cannot decode exam means")
+		}
+	}
 	return exam
+}
+
+// examMeansJSON encodes the allowed aids for the jsonb column; nil becomes [].
+func examMeansJSON(means []model.ZPAExamMean) ([]byte, error) {
+	if means == nil {
+		means = []model.ZPAExamMean{}
+	}
+	return json.Marshal(means)
 }
 
 // newProgramResolver builds the resolver from the study-program master data. An
@@ -180,7 +196,11 @@ func (db *PG) CacheZPAExams(exams []*model.ZPAExam) error {
 		ancodes := make([]int, 0, len(exams))
 		for _, exam := range exams {
 			zpaID := exam.ZpaID
-			err := db.q(ctx).UpsertZPAExam(ctx, sqlc.UpsertZPAExamParams{
+			means, err := examMeansJSON(exam.ExamMeans)
+			if err != nil {
+				return err
+			}
+			err = db.q(ctx).UpsertZPAExam(ctx, sqlc.UpsertZPAExamParams{
 				SemesterID:     db.semesterID,
 				Ancode:         exam.AnCode,
 				ZpaID:          &zpaID,
@@ -195,6 +215,8 @@ func (db *PG) CacheZPAExams(exams []*model.ZPAExam) error {
 				IsRepeaterExam: exam.IsRepeaterExam,
 				Groups:         exam.Groups,
 				Faculty:        exam.Faculty,
+				ExamMeans:      means,
+				ExtraExamMeans: exam.ExtraExamMeans,
 			})
 			if err != nil {
 				log.Error().Err(err).Int("ancode", exam.AnCode).Msg("cannot upsert zpa exam")

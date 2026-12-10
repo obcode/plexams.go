@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -37,6 +38,8 @@ func TestZPAExamRoundTrip(t *testing.T) {
 	seedPrimussFixtures(t, pg, "IF-B")
 
 	want := testZPAExam(100, "Analysis", "IF4B", "WD2B")
+	want.ExamMeans = []model.ZPAExamMean{{ID: 12, ShortName: "dig", Name: "digitale Prüfung"}, {ID: 3, Name: "Taschenrechner"}}
+	want.ExtraExamMeans = "Moodlequiz mit dem **SafeExamBrowser**"
 	if err := pg.CacheZPAExams([]*model.ZPAExam{want}); err != nil {
 		t.Fatalf("CacheZPAExams: %v", err)
 	}
@@ -62,6 +65,9 @@ func TestZPAExamRoundTrip(t *testing.T) {
 	}
 	if got.ZpaID != want.ZpaID || got.MainExamerID != want.MainExamerID || got.Duration != want.Duration {
 		t.Errorf("ids/duration = %d/%d/%d", got.ZpaID, got.MainExamerID, got.Duration)
+	}
+	if !reflect.DeepEqual(got.ExamMeans, want.ExamMeans) || got.ExtraExamMeans != want.ExtraExamMeans {
+		t.Errorf("exam means = %+v / %q, want %+v / %q", got.ExamMeans, got.ExtraExamMeans, want.ExamMeans, want.ExtraExamMeans)
 	}
 	if len(got.Groups) != 2 || got.Groups[0] != "IF4B" || got.Groups[1] != "WD2B" {
 		t.Errorf("Groups = %v, want [IF4B WD2B]", got.Groups)

@@ -51,3 +51,23 @@ func TestExamRoomCoverPage(t *testing.T) {
 		t.Errorf("Examer fallback = %q", got)
 	}
 }
+
+func TestExamMeansText(t *testing.T) {
+	zpa := &model.ZPAExam{
+		ExamMeans: []model.ZPAExamMean{
+			{ID: 1, ShortName: "pap", Name: "alle eigenen auf Papier"},
+			{ID: 12, Name: "digitale Prüfung"},
+		},
+		ExtraExamMeans: "## Zusätzlich\r\n\r\n- **ein** Blatt *beidseitig*\n- siehe [Moodle](https://moodle.hm.edu)\n\n\n`SEB`",
+	}
+	want := "alle eigenen auf Papier, digitale Prüfung\nZusätzlich\n\n• ein Blatt beidseitig\n• siehe Moodle (https://moodle.hm.edu)\n\nSEB"
+	if got := examMeansText(zpa); got != want {
+		t.Errorf("examMeansText =\n%q\nwant\n%q", got, want)
+	}
+	if got := examMeansText(&model.ZPAExam{}); got != "" {
+		t.Errorf("empty means = %q", got)
+	}
+	if got := examMeansText(&model.ZPAExam{ExtraExamMeans: "Moodlequiz mit dem SafeExamBrowser"}); got != "Moodlequiz mit dem SafeExamBrowser" {
+		t.Errorf("only extra = %q", got)
+	}
+}

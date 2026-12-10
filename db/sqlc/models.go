@@ -130,6 +130,8 @@ type Exam struct {
 	Groups         []string
 	Faculty        string
 	WithdrawnAt    *time.Time
+	ExamMeans      []byte
+	ExtraExamMeans string
 }
 
 type ExamAllowedRoom struct {

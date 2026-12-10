@@ -12,7 +12,7 @@ func sampleCoverPages() []CoverPage {
 		{
 			Examer: "Mustermann, Erika", Module: "Softwareentwicklung I", Invigilator: "Beispiel, Max",
 			Room: "R1.001", Registrations: 30, Date: "22.07.2026", Begin: "08:30", Duration: 90,
-			ExamMeans: "alle eigenen auf Papier, Taschenrechner nicht programmierbar",
+			ExamMeans: "alle eigenen auf Papier, digitale Prüfung\nMoodlequiz mit dem SafeExamBrowser\n\n• ein Blatt beidseitig\n• Taschenrechner, nicht programmierbar",
 		},
 		{
 			Examer: "Mustermann, Erika", Module: "Grundlagen der Datenbanksysteme und Übungen zur Modellierung",

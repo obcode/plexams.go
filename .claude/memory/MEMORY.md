@@ -66,4 +66,4 @@
 - [ZPA students auto-fetch](zpa-students-auto-fetch.md) — generating assembled exams fetches missing ZPA student records (e-mail) itself since 2026-12-03; manual import = full refresh
 - [ignoreJointSlots](ignore-joint-slots.md) — per-exam constraint that lifts the joint-program reservation in the schedule generator, conflicts still count; `restrictToJointSlots`; pre-plan not covered (2026-12-07)
 - [generation config save](generation-config-save.md) — setGenerationConfig dropped the room-planning fields and, since PostgreSQL, left a config that could not be read again; fixed 2026-12-07 (completeness test, repair migration 00019); checklist for a new setting
-- [cover pages](cover-pages.md) — Deckblätter generated in plexams since 2026-12-09 (gofpdf, `/download/pdf/cover-pages`); Hilfsmittel pending until the ZPA delivers them.
+- [cover pages](cover-pages.md) — Deckblätter generated in plexams since 2026-12-09 (gofpdf, `/download/pdf/cover-pages`); Hilfsmittel from the ZPA (`exam_means`, `extra_exam_means`) since 2026-12-10.

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -147,6 +148,59 @@ func examKind(examTypeFull string) string {
 	return "schriftliche Prüfung"
 }
 
+// examMeansText is the "Zugelassene Hilfsmittel" text of a cover page: the
+// selected ZPA catalogue entries on one line, the examer's own free text below.
+func examMeansText(zpa *model.ZPAExam) string {
+	names := make([]string, 0, len(zpa.ExamMeans))
+	for _, m := range zpa.ExamMeans {
+		if name := strings.TrimSpace(m.Name); name != "" {
+			names = append(names, name)
+		}
+	}
+	parts := make([]string, 0, 2)
+	if len(names) > 0 {
+		parts = append(parts, strings.Join(names, ", "))
+	}
+	if extra := markdownToPlain(zpa.ExtraExamMeans); extra != "" {
+		parts = append(parts, extra)
+	}
+	return strings.Join(parts, "\n")
+}
+
+var (
+	mdHeading  = regexp.MustCompile(`^#{1,6}\s+`)
+	mdBullet   = regexp.MustCompile(`^[-*+]\s+`)
+	mdLink     = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	mdStrong   = regexp.MustCompile(`(\*\*|__)(.+?)(\*\*|__)`)
+	mdEmphasis = regexp.MustCompile(`\*([^*\s][^*]*)\*`)
+)
+
+// markdownToPlain turns the little Markdown examers type into the free text
+// (lists, emphasis, links) into plain lines for the PDF.
+func markdownToPlain(md string) string {
+	lines := make([]string, 0)
+	blank := false
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			blank = len(lines) > 0
+			continue
+		}
+		if blank {
+			lines = append(lines, "")
+			blank = false
+		}
+		line = mdHeading.ReplaceAllString(line, "")
+		line = mdBullet.ReplaceAllString(line, "• ")
+		line = mdLink.ReplaceAllString(line, "$1 ($2)")
+		line = mdStrong.ReplaceAllString(line, "$2")
+		line = mdEmphasis.ReplaceAllString(line, "$1")
+		line = strings.ReplaceAll(line, "`", "")
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func teacherName(t *model.Teacher, fallback string) string {
 	if t == nil {
 		return fallback
@@ -173,6 +227,7 @@ func (er *examRoom) coverPage() pdfgen.CoverPage {
 		Duration:      zpa.Duration,
 		RoomDuration:  er.maxDuration,
 		Ntas:          ntas,
+		ExamMeans:     examMeansText(zpa),
 	}
 }
 

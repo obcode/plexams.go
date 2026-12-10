@@ -2156,8 +2156,10 @@ type ComplexityRoot struct {
 	ZPAExam struct {
 		AnCode         func(childComplexity int) int
 		Duration       func(childComplexity int) int
+		ExamMeans      func(childComplexity int) int
 		ExamType       func(childComplexity int) int
 		ExamTypeFull   func(childComplexity int) int
+		ExtraExamMeans func(childComplexity int) int
 		Faculty        func(childComplexity int) int
 		Groups         func(childComplexity int) int
 		IsRepeaterExam func(childComplexity int) int
@@ -2167,6 +2169,12 @@ type ComplexityRoot struct {
 		PrimussAncodes func(childComplexity int) int
 		Semester       func(childComplexity int) int
 		ZpaID          func(childComplexity int) int
+	}
+
+	ZPAExamMean struct {
+		ID        func(childComplexity int) int
+		Name      func(childComplexity int) int
+		ShortName func(childComplexity int) int
 	}
 
 	ZPAExamWithConstraints struct {
@@ -12842,6 +12850,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ZPAExam.Duration(childComplexity), true
+	case "ZPAExam.examMeans":
+		if e.ComplexityRoot.ZPAExam.ExamMeans == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAExam.ExamMeans(childComplexity), true
 	case "ZPAExam.examType":
 		if e.ComplexityRoot.ZPAExam.ExamType == nil {
 			break
@@ -12854,6 +12868,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ZPAExam.ExamTypeFull(childComplexity), true
+	case "ZPAExam.extraExamMeans":
+		if e.ComplexityRoot.ZPAExam.ExtraExamMeans == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAExam.ExtraExamMeans(childComplexity), true
 	case "ZPAExam.faculty":
 		if e.ComplexityRoot.ZPAExam.Faculty == nil {
 			break
@@ -12908,6 +12928,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ZPAExam.ZpaID(childComplexity), true
+
+	case "ZPAExamMean.id":
+		if e.ComplexityRoot.ZPAExamMean.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAExamMean.ID(childComplexity), true
+	case "ZPAExamMean.name":
+		if e.ComplexityRoot.ZPAExamMean.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAExamMean.Name(childComplexity), true
+	case "ZPAExamMean.shortName":
+		if e.ComplexityRoot.ZPAExamMean.ShortName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAExamMean.ShortName(childComplexity), true
 
 	case "ZPAExamWithConstraints.constraints":
 		if e.ComplexityRoot.ZPAExamWithConstraints.Constraints == nil {
@@ -17552,6 +17591,16 @@ type ZPAExam {
   exams. Empty for our own FK07 exams — the GUI can treat empty as FK07.
   """
   faculty: String!
+  "Allowed aids (Hilfsmittel) the examer selected in the ZPA."
+  examMeans: [ZPAExamMean!]!
+  "Additional aids as free text entered by the examer (may contain Markdown)."
+  extraExamMeans: String!
+}
+
+type ZPAExamMean {
+  id: Int!
+  shortName: String!
+  name: String!
 }
 
 type ZPAPrimussAncodes {
@@ -21226,8 +21275,24 @@ func (ec *executionContext) childFields_ZPAExam(ctx context.Context, field graph
 		return ec.fieldContext_ZPAExam_primussAncodes(ctx, field)
 	case "faculty":
 		return ec.fieldContext_ZPAExam_faculty(ctx, field)
+	case "examMeans":
+		return ec.fieldContext_ZPAExam_examMeans(ctx, field)
+	case "extraExamMeans":
+		return ec.fieldContext_ZPAExam_extraExamMeans(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ZPAExam", field.Name)
+}
+
+func (ec *executionContext) childFields_ZPAExamMean(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_ZPAExamMean_id(ctx, field)
+	case "shortName":
+		return ec.fieldContext_ZPAExamMean_shortName(ctx, field)
+	case "name":
+		return ec.fieldContext_ZPAExamMean_name(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPAExamMean", field.Name)
 }
 
 func (ec *executionContext) childFields_ZPAExamWithConstraints(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -67269,6 +67334,130 @@ func (ec *executionContext) fieldContext_ZPAExam_faculty(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("ZPAExam", field, false, false, "String")
 }
 
+func (ec *executionContext) _ZPAExam_examMeans(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAExam_examMeans(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamMeans, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.ZPAExamMean) graphql.Marshaler {
+			return ec.marshalNZPAExamMean2ᚕgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExamMeanᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAExam_examMeans(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ZPAExam",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAExamMean(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ZPAExam_extraExamMeans(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAExam_extraExamMeans(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExtraExamMeans, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAExam_extraExamMeans(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAExam", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAExamMean_id(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExamMean) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAExamMean_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAExamMean_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAExamMean", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAExamMean_shortName(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExamMean) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAExamMean_shortName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShortName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAExamMean_shortName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAExamMean", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAExamMean_name(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExamMean) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAExamMean_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAExamMean_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAExamMean", field, false, false, "String")
+}
+
 func (ec *executionContext) _ZPAExamWithConstraints_zpaExam(ctx context.Context, field graphql.CollectedField, obj *model.ZPAExamWithConstraints) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -84957,6 +85146,59 @@ func (ec *executionContext) _ZPAExam(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "examMeans":
+			out.Values[i] = ec._ZPAExam_examMeans(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "extraExamMeans":
+			out.Values[i] = ec._ZPAExam_extraExamMeans(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var zPAExamMeanImplementors = []string{"ZPAExamMean"}
+
+func (ec *executionContext) _ZPAExamMean(ctx context.Context, sel ast.SelectionSet, obj *model.ZPAExamMean) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPAExamMeanImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPAExamMean")
+		case "id":
+			out.Values[i] = ec._ZPAExamMean_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "shortName":
+			out.Values[i] = ec._ZPAExamMean_shortName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._ZPAExamMean_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -89785,6 +90027,26 @@ func (ec *executionContext) marshalNZPAExam2ᚖgithubᚗcomᚋobcodeᚋplexams�
 		return graphql.Null
 	}
 	return ec._ZPAExam(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNZPAExamMean2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExamMean(ctx context.Context, sel ast.SelectionSet, v model.ZPAExamMean) graphql.Marshaler {
+	return ec._ZPAExamMean(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNZPAExamMean2ᚕgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExamMeanᚄ(ctx context.Context, sel ast.SelectionSet, v []model.ZPAExamMean) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNZPAExamMean2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExamMean(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNZPAExamWithConstraints2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExamWithConstraintsᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ZPAExamWithConstraints) graphql.Marshaler {

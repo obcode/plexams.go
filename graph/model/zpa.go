@@ -33,6 +33,19 @@ type ZPAExam struct {
 	// external MUC.DAI exams. Empty for our own FK07 exams (ZPA does not send it); it
 	// is stamped onto generated external exams from the StudyProgram master data.
 	Faculty string `json:"faculty,omitempty"`
+	// ExamMeans are the allowed aids (Hilfsmittel) the examer ticked in the ZPA;
+	// ExtraExamMeans is their own free text on top (may contain Markdown). Examers
+	// may only change them at the start of the semester.
+	ExamMeans      []ZPAExamMean `json:"exam_means"`
+	ExtraExamMeans string        `json:"extra_exam_means"`
+}
+
+// ZPAExamMean is one allowed aid from the ZPA's catalogue. ShortName may be
+// empty, Name is always set.
+type ZPAExamMean struct {
+	ID        int    `json:"id"`
+	ShortName string `json:"short_name"`
+	Name      string `json:"name"`
 }
 
 type ZPAPrimussAncodes struct {

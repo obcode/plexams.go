@@ -24,9 +24,9 @@ where semester_id = $1 and ancode = $2 and source = 'zpa' and withdrawn_at is nu
 insert into exam (
     semester_id, ancode, source, zpa_id, module, main_examer, main_examer_id,
     exam_type, exam_type_full, zpa_date, zpa_starttime, duration_min,
-    is_repeater_exam, groups, faculty, withdrawn_at
+    is_repeater_exam, groups, faculty, exam_means, extra_exam_means, withdrawn_at
 ) values (
-    $1, $2, 'zpa', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, null
+    $1, $2, 'zpa', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, null
 )
 on conflict (semester_id, ancode) do update set
     source           = 'zpa',
@@ -42,6 +42,8 @@ on conflict (semester_id, ancode) do update set
     is_repeater_exam = excluded.is_repeater_exam,
     groups           = excluded.groups,
     faculty          = excluded.faculty,
+    exam_means       = excluded.exam_means,
+    extra_exam_means = excluded.extra_exam_means,
     withdrawn_at     = null;
 
 -- The other half of the import: what ZPA no longer delivers is marked, never

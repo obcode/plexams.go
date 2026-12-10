@@ -221,6 +221,49 @@ func TestRoomsPerExamNtaRoomSharedWithAnotherExam(t *testing.T) {
 	})
 }
 
+// An NTA entitled to an own room who sits in an ordinary room with the others (no
+// room of their own planned, e.g. pre-planned by hand or the NTA was entered after
+// the room generation) does not sit alone.
+func TestRoomsPerExamNtaWithoutOwnRoomSitsWithOthers(t *testing.T) {
+	useBerlin(t)
+	start := lt(time.January, 25, 8, 30)
+	f := ntaFixture(t, start)
+	f.plan(pr(100, "R1.001", 90, mtknrs(1, 21)...))
+	r := run(t, f.p.ValidateRoomsPerExam)
+	wantCounts(t, r, 1, 0)
+	wantN(t, r, 1, model.ValidationLevelError, "NTA 00000021", "nicht allein", "R1.001")
+
+	t.Run("not seated at all: only the missing seat", func(t *testing.T) {
+		f := ntaFixture(t, start)
+		f.plan(pr(100, "R1.001", 90, mtknrs(1, 20)...))
+		r := run(t, f.p.ValidateRoomsPerExam)
+		wantCounts(t, r, 1, 0)
+		wantN(t, r, 1, model.ValidationLevelError, "00000021", "keinen Platz")
+	})
+	t.Run("waived", func(t *testing.T) {
+		f := ntaFixture(t, start)
+		f.plan(pr(100, "R1.001", 90, mtknrs(1, 21)...))
+		if err := f.pg.AddNtaRoomAloneWaiver(f.ctx, &model.NtaRoomAloneWaiver{Mtknr: "00000021", Ancode: 100, Reason: "Verzicht"}); err != nil {
+			t.Fatal(err)
+		}
+		r := run(t, f.p.ValidateRoomsPerExam)
+		wantClean(t, r)
+		wantN(t, r, 1, model.ValidationLevelInfo, "verzichtet")
+	})
+	t.Run("in an ordinary EXaHM room with others: no R-building hint", func(t *testing.T) {
+		f := newRoomFixture(t, gridSlots()...)
+		f.room("R1.001", 30, exahmRoom)
+		f.exam(100, &start, 90, mtknrs(1, 21)...)
+		f.nta("00000021", true, 100)
+		f.plan(pr(100, "R1.001", 90, mtknrs(1, 21)...))
+		r := run(t, f.p.ValidateRoomsPerExam)
+		wantCounts(t, r, 1, 0)
+		if n := len(matching(r, model.ValidationLevelInfo, "T3.021")); n != 0 {
+			t.Errorf("unexpected hint to book T3.021 for an NTA sitting with others:\n%s", dumpFindings(r))
+		}
+	})
+}
+
 // An NTA alone in an own (R-building) EXaHM room gets a hint to book T3.021 instead.
 func TestRoomsPerExamNtaInOwnExahmRoomGetsHint(t *testing.T) {
 	useBerlin(t)

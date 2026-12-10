@@ -554,9 +554,23 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 							break
 						}
 					}
-					// No room-alone was planned for this NTA (e.g. its exclusive room could not be
-					// placed and the student is in the unplaced list, reported separately). Nothing
-					// to check here — skip instead of dereferencing a nil room.
+					// No room-alone was planned for this NTA: the NTA may still sit in an
+					// ordinary room of the exam (pre-planned by hand, or entitled to an own
+					// room only after the rooms were generated) -- check that room.
+					ownRoom := roomForNta != nil
+					if !ownRoom {
+					SEATED:
+						for _, room := range exam.PlannedRooms {
+							for _, mtknr := range room.StudentsInRoom {
+								if mtknr == nta.Mtknr {
+									roomForNta = room
+									break SEATED
+								}
+							}
+						}
+					}
+					// Not seated at all (e.g. in the unplaced list, or a missing seat):
+					// reported separately, nothing to check here.
 					if roomForNta == nil {
 						continue
 					}
@@ -564,7 +578,7 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 					// (e.g. R1.011) because no booked T-building NTA room (T3.021) was available in
 					// the slot. A whole R-building room is then tied up for one student — booking
 					// T3.021 for the slot frees it.
-					if ri := roomInfos[roomForNta.RoomName]; ri != nil && ri.Exahm && ri.RequestWith == model.RoomRequestTypeNone {
+					if ri := roomInfos[roomForNta.RoomName]; ownRoom && ri != nil && ri.Exahm && ri.RequestWith == model.RoomRequestTypeNone {
 						r := ref{Ancode: ptr(exam.Ancode), Room: ptr(roomForNta.RoomName), StudentMtknr: ptr(nta.Mtknr), Starttime: exam.PlanEntry.Starttime}
 						v.infof(r.hint("Wenn möglich T3.021 für diese Zeit in Anny buchen, unter „Anny-Buchungen“ neu abrufen und die Räume neu generieren."),
 							"%s (NTA) sitzt bei %s am %s allein im EXaHM-Raum %s im R-Bau, weil zu dieser Zeit kein gebuchter T-Bau-Raum für NTA (T3.021) frei war. Damit ist ein ganzer Raum für eine Person belegt.",

@@ -40,16 +40,20 @@ const (
 	condExahmSebPlanned           = "exahmSebPlanned"
 	condExahmSebFixed             = "exahmSebFixed"
 	condExamScheduleGenerated     = "examScheduleGenerated"
+	condDraftUploaded             = "draftUploaded"
 	condDraftSent                 = "draftSent"
+	condExamPlanUploaded          = "examPlanUploaded"
 	condExamPlanPublished         = "examPlanPublished"
 	condRoomRequestsSent          = "roomRequestsSent"
 	condRoomsAssigned             = "roomsAssigned"
 	condSecretariatRoomsSent      = "secretariatRoomsSent"
+	condRoomPlanUploaded          = "roomPlanUploaded"
 	condRoomPlanPublished         = "roomPlanPublished"
 	condKdpRoomsSent              = "kdpRoomsSent"
 	condInvigReqsImported         = "invigReqsImported"
 	condInvigilationsRequested    = "invigilationsRequested"
 	condInvigilationsAssigned     = "invigilationsAssigned"
+	condInvigilationPlanUploaded  = "invigilationPlanUploaded"
 	condInvigilationPlanPublished = "invigilationPlanPublished"
 	condNTAPlannedSent            = "ntaPlannedSent"
 	condInvigSecretariatSent      = "invigSecretariatSent"
@@ -88,16 +92,20 @@ var planningConditionDefs = []planstate.CondDef{
 	{Key: condExahmSebPlanned, Title: "EXaHM/SEB in T-Bau-Räume geplant", Phase: "phase1"},
 	{Key: condExahmSebFixed, Title: "EXaHM/SEB fixiert (für Phase 2)", Phase: "phase1"},
 	{Key: condExamScheduleGenerated, Title: "Terminplan generiert", Phase: "phase1"},
+	{Key: condDraftUploaded, Title: "Vorläufiger Terminplan ins ZPA übertragen", Phase: "phase1"},
 	{Key: condDraftSent, Title: "Entwurf verschickt", Phase: "phase1", Gate: model.PlanningGateExams},
+	{Key: condExamPlanUploaded, Title: "Finaler Terminplan ins ZPA übertragen", Phase: "phase1"},
 	{Key: condExamPlanPublished, Title: "Terminplan veröffentlicht (E-Mail)", Phase: "phase1", Gate: model.PlanningGateExams},
 	{Key: condRoomRequestsSent, Title: "Raum-Anfragen ans Gebäudemanagement verschickt", Phase: "phase2"},
 	{Key: condRoomsAssigned, Title: "Räume zugeordnet", Phase: "phase2"},
 	{Key: condSecretariatRoomsSent, Title: "Raumbelegung ans Sekretariat verschickt", Phase: "phase2"},
+	{Key: condRoomPlanUploaded, Title: "Plan mit Räumen ins ZPA übertragen", Phase: "phase2"},
 	{Key: condRoomPlanPublished, Title: "Raumplan veröffentlicht (E-Mail)", Phase: "phase2", Gate: model.PlanningGateRooms},
 	{Key: condKdpRoomsSent, Title: "EXaHM/SEB-Raumübersicht ans KDP verschickt", Phase: "phase2"},
 	{Key: condInvigilationsRequested, Title: "Aufsichts-Anforderungsabfrage verschickt", Phase: "phase3"},
 	{Key: condInvigReqsImported, Title: "Aufsichts-Anforderungen importiert", Phase: "phase3"},
 	{Key: condInvigilationsAssigned, Title: "Aufsichten eingeteilt", Phase: "phase3"},
+	{Key: condInvigilationPlanUploaded, Title: "Plan mit Aufsichten ins ZPA übertragen", Phase: "phase3"},
 	{Key: condInvigilationPlanPublished, Title: "Aufsichtenplan veröffentlicht (E-Mail)", Phase: "phase3", Gate: model.PlanningGateInvigilations},
 	{Key: condInvigSecretariatSent, Title: "Info 'Aufsichten veröffentlicht' ans Sekretariat verschickt", Phase: "phase3"},
 	{Key: condNTAPlannedSent, Title: "Info an NTAs zu ihren Räumen verschickt", Phase: "phase3"},
@@ -217,6 +225,23 @@ func (p *Plexams) SetPlanningCondition(ctx context.Context, key string, done boo
 
 func (p *Plexams) markCondition(ctx context.Context, key string) {
 	p.planState.Mark(ctx, key)
+}
+
+// conditionDone reports whether a planning condition is set; an unreadable state counts
+// as not set.
+func (p *Plexams) conditionDone(ctx context.Context, key string) bool {
+	state, err := p.planState.State(ctx)
+	if err != nil {
+		return false
+	}
+	for _, phase := range state.Phases {
+		for _, c := range phase.Conditions {
+			if c.Key == key {
+				return c.Done
+			}
+		}
+	}
+	return false
 }
 
 func (p *Plexams) unmarkCondition(ctx context.Context, key string) {

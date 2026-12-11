@@ -29,6 +29,11 @@ The planning workflow (phases -1..3, see [[Ablauf.md in repo root]]) is modelled
   applyRoomRequestsPreview; `invigilationPlanPublished` locks generateInvigilations
   (via `generationAllowed(area)` in the plexams methods → works for CLI + GUI).
   "Published" = the publish **email** was sent, NOT the ZPA upload.
+- **ZPA upload steps** (2026-12-11, Michael's wish): each publish email has an upload
+  step right before it — `draftUploaded`, `examPlanUploaded`, `roomPlanUploaded`,
+  `invigilationPlanUploaded`. `UploadPlan` ticks one after a successful real upload
+  (`uploadPlanCondition`): with invigilators / with rooms by scope; the exams alone go
+  to `draftUploaded` until `draftSent` is set, to `examPlanUploaded` after it. Not gates.
 - Always allowed (never gated): ZPA upload, anny import, all explicit edits
   (block/unblock, pre-plan/rm, change-room, request approve/active, move-to).
   Unsetting a gate condition re-enables generation.

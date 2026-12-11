@@ -195,6 +195,22 @@ func noZPAStudRegError(zpaStudentRegError *model.ZPAStudentRegError) bool {
 		len(zpaStudentRegError.Program) == 0
 }
 
+// uploadPlanCondition is the start-page step a successful plan upload ticks off. The
+// exams alone go up twice: before the draft mail as the preliminary plan, after it as
+// the final one.
+func uploadPlanCondition(withRooms, withInvigilators, draftSent bool) string {
+	switch {
+	case withInvigilators:
+		return condInvigilationPlanUploaded
+	case withRooms:
+		return condRoomPlanUploaded
+	case draftSent:
+		return condExamPlanUploaded
+	default:
+		return condDraftUploaded
+	}
+}
+
 func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, upload bool, reporter Reporter) ([]*model.ZPAExamPlan, error) {
 	what := "Prüfungen"
 	if withInvigilators {
@@ -404,6 +420,7 @@ func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, u
 			OK:        true,
 			Summary:   fmt.Sprintf("%d Prüfungen hochgeladen (%s)", len(exams), what),
 		})
+		p.markCondition(ctx, uploadPlanCondition(withRooms, withInvigilators, p.conditionDone(ctx, condDraftSent)))
 	} else {
 		reporter.StopProgress(fmt.Sprintf("Probelauf: %d Prüfungen zusammengestellt, nichts übertragen", len(exams)))
 	}

@@ -290,21 +290,21 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 		Description: "An die Fachschaft: der vorläufige Prüfungsplan als PDF, mit Rückmeldefrist.",
 		Jira:        false,
 		Variables: []emailTemplateVar{
-			v("{{ .FeedbackDate }}", "Frist für Rückmeldungen.", "03.07.2026"),
+			v("{{ .FeedbackDate }}", "Frist für Rückmeldungen.", "03.07.26"),
 			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
 		},
-		Sample: map[string]any{"FeedbackDate": "03.07.2026", "PlanerName": samplePlanerName},
+		Sample: map[string]any{"FeedbackDate": "03.07.26", "PlanerName": samplePlanerName},
 	},
 
 	"draftEmailZPA.md.tmpl": {
 		Description: "An die Prüfenden: die vorläufige Planung ist im ZPA sichtbar, mit Rückmeldefrist.",
 		Jira:        true,
 		Variables: []emailTemplateVar{
-			v("{{ .FeedbackDate }}", "Frist für Rückmeldungen.", "03.07.2026"),
-			v("{{ .FromDate }}", "Beginn der Prüfungen der FK07.", "10.07.2026"),
+			v("{{ .FeedbackDate }}", "Frist für Rückmeldungen.", "03.07.26"),
+			v("{{ .FromDate }}", "Beginn der Prüfungen der FK07.", "10.07.26"),
 			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
 		},
-		Sample: map[string]any{"FeedbackDate": "03.07.2026", "FromDate": "10.07.2026", "PlanerName": samplePlanerName},
+		Sample: map[string]any{"FeedbackDate": "03.07.26", "FromDate": "10.07.26", "PlanerName": samplePlanerName},
 	},
 
 	"exahmEmail.md.tmpl": {
@@ -337,8 +337,8 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 		Variables: []emailTemplateVar{
 			v("{{ .Teacher.Fullname }}", "Voller Name der/des Prüfenden.", "Prof. Dr. Erika Mustermann"),
 			v("{{ .Category }}", "\"withExams\" wenn wir Prüfungen planen, sonst leer/anderes.", "withExams"),
-			v("{{ .FromDate }}", "Beginn des Prüfungszeitraums.", "10.07.2026"),
-			v("{{ .UntilDate }}", "Ende des Prüfungszeitraums.", "24.07.2026"),
+			v("{{ .FromDate }}", "Beginn des Prüfungszeitraums.", "10.07.26"),
+			v("{{ .UntilDate }}", "Ende des Prüfungszeitraums.", "24.07.26"),
 			v("{{ range .Exams }}", "Schleife über die geplanten Prüfungen.", "2 Prüfungen"),
 			v("{{ .Ancode }}", "Ancode (Prüfungsnummer).", "1234"),
 			v("{{ .Module }}", "Modulname.", "Datenbanken"),
@@ -348,8 +348,8 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 		Sample: map[string]any{
 			"Teacher":    map[string]any{"Fullname": "Prof. Dr. Erika Mustermann"},
 			"Category":   "withExams",
-			"FromDate":   "10.07.2026",
-			"UntilDate":  "24.07.2026",
+			"FromDate":   "10.07.26",
+			"UntilDate":  "24.07.26",
 			"PlanerName": samplePlanerName,
 			"Exams": []any{
 				map[string]any{
@@ -418,10 +418,10 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 		Description: "An das Kollegium: Aufruf, die „Anforderungen an die Aufsichtenplanung“ im ZPA einzutragen, mit Hintergrundinfos.",
 		Jira:        true,
 		Variables: []emailTemplateVar{
-			v("{{ .FeedbackDate }}", "Frist für die Eingabe der Anforderungen.", "03.07.2026"),
+			v("{{ .FeedbackDate }}", "Frist für die Eingabe der Anforderungen.", "03.07.26"),
 			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
 		},
-		Sample: map[string]any{"FeedbackDate": "03.07.2026", "PlanerName": samplePlanerName},
+		Sample: map[string]any{"FeedbackDate": "03.07.26", "PlanerName": samplePlanerName},
 	},
 
 	"invigilationMissingEmail.md.tmpl": {

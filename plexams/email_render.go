@@ -52,7 +52,8 @@ func (p *Plexams) EmailTemplateFunctions(_ context.Context) ([]*model.EmailTempl
 }
 
 // RenderEmailTemplatePreview renders the given (possibly unsaved) Markdown for the named
-// template against the catalog's representative sample data and returns the HTML/text
+// template against the catalog's representative sample data -- with the active semester's
+// period, planner and default feedback deadline filled in -- and returns the HTML/text
 // preview. A template parse/execute error is returned in the preview's Error field (not as
 // a Go error), so the GUI can show mistakes live while the user is editing.
 func (p *Plexams) RenderEmailTemplatePreview(_ context.Context, name, markdown string) (*model.EmailTemplatePreview, error) {
@@ -60,7 +61,8 @@ func (p *Plexams) RenderEmailTemplatePreview(_ context.Context, name, markdown s
 	if !ok {
 		return nil, apierr.Newf(apierr.CodeNotFound, "Die E-Mail-Vorlage „%s“ gibt es nicht.", name)
 	}
-	text, html, err := p.mailRenderer().RenderSource(name, markdown, info.Jira, info.Sample)
+	sample := withSemesterValues(info.Sample, p.previewSemesterValues())
+	text, html, err := p.mailRenderer().RenderSource(name, markdown, info.Jira, sample)
 	if err != nil {
 		msg := err.Error()
 		return &model.EmailTemplatePreview{Error: &msg}, nil

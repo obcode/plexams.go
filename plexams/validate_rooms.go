@@ -9,6 +9,7 @@ import (
 
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/plexams/anny"
 	"github.com/obcode/plexams.go/plexams/roomcalc"
 	"github.com/rs/zerolog/log"
 )
@@ -199,6 +200,23 @@ func (p *Plexams) ValidateRoomsNeedRequest(reporter Reporter) (*model.Validation
 		return nil, err
 	}
 
+	// EXaHM/SEB rooms need Vorlauf and Nachlauf booked too, and an NTA room its
+	// extended time plus ntaNachlaufSlack (exahmRoomWindow).
+	constraints, err := p.Constraints(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get constraints")
+	}
+	exahmConstraints := make(map[int]*model.Constraints)
+	for _, c := range constraints {
+		if c.RoomConstraints != nil && (c.RoomConstraints.Exahm || c.RoomConstraints.Seb) {
+			exahmConstraints[c.Ancode] = c
+		}
+	}
+	var durByAncode map[int]examDurations
+	if len(exahmConstraints) > 0 {
+		durByAncode = p.examDurationsByAncode(ctx)
+	}
+
 PLANNEDROOM:
 	for _, plannedRoom := range plannedRooms {
 
@@ -222,6 +240,35 @@ PLANNEDROOM:
 		endTime := startTime.Add(time.Duration(plannedRoom.Duration) * time.Minute)
 
 		v.step("prüfe Raum %s am %s", plannedRoom.RoomName, startStr)
+
+		if c, ok := exahmConstraints[plannedRoom.Ancode]; ok && durByAncode[plannedRoom.Ancode].base > 0 {
+			base := time.Duration(durByAncode[plannedRoom.Ancode].base) * time.Minute
+			roomDur := time.Duration(plannedRoom.Duration) * time.Minute
+			pre, post := exahmRoomBuffers(c)
+			from, until := exahmRoomWindow(startTime, base, roomDur, pre, post)
+			for _, timerange := range roomTimetables[plannedRoom.RoomName] {
+				if anny.Covers(timerange.From, timerange.Until, from, until) {
+					if !timerange.Approved {
+						v.warnf(ref{Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Sobald die Buchung bestätigt ist, unter „Anny-Buchungen“ neu abrufen."),
+							"Die Buchung für Raum %s am %s ist noch nicht bestätigt.",
+							plannedRoom.RoomName, startStr)
+					}
+					continue PLANNEDROOM
+				}
+			}
+			if roomDur > base {
+				v.errorf(ref{Ancode: ptr(plannedRoom.Ancode), Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Den Raum in Anny bis zum angegebenen Ende buchen bzw. die Buchung verlängern und unter „Anny-Buchungen“ neu abrufen, oder die Studierenden mit Nachteilsausgleich auf „Raumplanung“ in einen Raum legen, der lange genug gebucht ist."),
+					"Raum %s ist am %s für eine Rechnerprüfung (EXaHM/SEB) mit Nachteilsausgleich eingeplant: die längste Zeit dort dauert %d Minuten (bis %s). Der Raum muss von %s bis %s gebucht sein (%d Minuten Vorlauf, mindestens %d Minuten Luft nach dem Ende), in Anny ist das nicht abgedeckt.",
+					plannedRoom.RoomName, startStr, plannedRoom.Duration, endTime.Format("15:04"),
+					from.Format("15:04"), until.Format("15:04"), int(pre.Minutes()), int(ntaNachlaufSlack.Minutes()))
+			} else {
+				v.errorf(ref{Ancode: ptr(plannedRoom.Ancode), Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Den Raum in Anny für die ganze Zeit buchen bzw. die Buchung verlängern und unter „Anny-Buchungen“ neu abrufen, oder die Räume neu generieren."),
+					"Raum %s ist am %s für eine Rechnerprüfung (EXaHM/SEB) eingeplant und muss von %s bis %s gebucht sein (%d Minuten Vorlauf, %d Minuten Prüfung, %d Minuten Nachlauf), in Anny ist das nicht abgedeckt.",
+					plannedRoom.RoomName, startStr, from.Format("15:04"), until.Format("15:04"),
+					int(pre.Minutes()), int(base.Minutes()), int(post.Minutes()))
+			}
+			continue
+		}
 
 		for _, timerange := range roomTimetables[plannedRoom.RoomName] {
 			if timerange.From.Before(startTime) && timerange.Until.After(endTime) {

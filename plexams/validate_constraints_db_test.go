@@ -368,9 +368,10 @@ func TestValidateConstraintsExahmAnnyBooking(t *testing.T) {
 		bt(2027, 1, 26, 9, 30), bt(2027, 1, 26, 12, 30), 0, "")
 }
 
-// The longest NTA extension of an EXaHM/SEB exam has to fit into the Nachlauf with
-// ntaNachlaufSlack (5 min) to spare; otherwise the planner must act (own room, longer
-// booking or Nachlauf).
+// The longest NTA extension of an EXaHM/SEB exam that does not fit into the Nachlauf
+// with ntaNachlaufSlack (5 min) to spare is only a heads-up here: which room the NTA
+// students sit in -- and so which booking must be longer -- is checked in the room plan
+// (TestRoomsNeedRequestExahmWindowPerRoom).
 func TestValidateConstraintsExahmNtaFitsIntoNachlauf(t *testing.T) {
 	run := func(name string, percent int, post *int, until time.Time, wantText string) {
 		t.Run(name, func(t *testing.T) {
@@ -389,15 +390,15 @@ func TestValidateConstraintsExahmNtaFitsIntoNachlauf(t *testing.T) {
 				wantLevels(t, r, 0, 0, 0)
 				return
 			}
-			wantLevels(t, r, 1, 0, 0)
-			wantFinding(t, r, model.ValidationLevelError, wantText)
+			wantLevels(t, r, 0, 0, 1)
+			wantFinding(t, r, model.ValidationLevelInfo, wantText)
 		})
 	}
 	until := bt(2027, 1, 26, 12, 30) // exactly Vorlauf + 90 + 30 Nachlauf
 	run("no NTA", 0, nil, until, "")
 	run("+25 % = 22 min, 8 min to spare", 25, nil, until, "")
 	run("+28 % = 25 min, exactly 5 min to spare", 28, nil, until, "")
-	run("+29 % = 26 min, only 4 min to spare", 29, nil, until, "dauert 26 Minuten, der Nachlauf nur 30")
+	run("+29 % = 26 min, only 4 min to spare", 29, nil, until, "dauert 26 Minuten und passt nicht mit 5 Minuten Luft in den Nachlauf von 30")
 	run("+50 % = 45 min", 50, nil, until, "dauert 45 Minuten")
 	post60 := 60
 	run("+50 % with a Nachlauf of 60 min", 50, &post60, bt(2027, 1, 26, 13, 0), "")

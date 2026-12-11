@@ -38,3 +38,16 @@ func checkExahmBooking(bookings []anny.RoomBooking, start time.Time, base, longe
 	c.ntaFits = c.ntaExtra == 0 || c.ntaExtra+ntaNachlaufSlack <= post
 	return c
 }
+
+// exahmRoomWindow is the time one room of an EXaHM/SEB exam starting at start must be
+// booked: Vorlauf, the exam with base duration, and the Nachlauf. A room whose students
+// write longer (NTA, roomDur > base) must stay booked until their extended end plus
+// ntaNachlaufSlack, if that is later. Only the NTA room needs the longer booking, not
+// every room of the exam.
+func exahmRoomWindow(start time.Time, base, roomDur, pre, post time.Duration) (from, until time.Time) {
+	end := base + post
+	if roomDur > base {
+		end = max(end, roomDur+ntaNachlaufSlack)
+	}
+	return start.Add(-pre), start.Add(end)
+}

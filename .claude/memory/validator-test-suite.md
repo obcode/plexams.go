@@ -40,6 +40,13 @@ Decided by Oliver 2026-12-10: fixed day validated in ValidateConstraints; EXaHM/
 must cover Vorlauf + real duration + Nachlauf, longest NTA extension must fit the Nachlauf
 with 5 min to spare (error otherwise); repeat-only "too close" conflicts are info.
 
+Changed 2026-12-11 (Michael): the NTA rule is NOT a schedule error -- extending the whole
+exam's Nachlauf for one NTA student makes no sense, and the NTA room is only known in the
+room plan. ValidateConstraints now gives an info; ValidateRoomsNeedRequest checks each
+EXaHM/SEB room against `exahmRoomWindow` (Vorlauf + exam + Nachlauf, and for a room with
+NTA duration > base also until its extended end + 5 min). Ordinary (non-EXaHM) rooms keep
+the old per-room check with the room's NTA duration.
+
 Still open (pinned as `// CURRENT BEHAVIOUR, questionable`): off-grid exams in the
 invigilation slots/generator and ValidateRoomsPerSlot/Blocked; ValidateRoomsNeedRequest
 ignores the 15-min buffers; sameSlot/follower pointing at a deselected exam; exam unknown

@@ -705,11 +705,14 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 					check.windowFrom.Format("15:04"), check.windowUntil.Format("15:04"),
 					int(pre.Minutes()), dur.base, int(post.Minutes()))
 			}
+			// Which room the NTA students sit in is only known in the room plan; the
+			// room validation (rooms-need-request) checks that room's booking. Here it is
+			// only a heads-up.
 			if !check.ntaFits {
-				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Für die Studierenden mit Nachteilsausgleich einen eigenen Raum buchen, die Buchung verlängern oder bei der Prüfung einen längeren Nachlauf eintragen."),
-					"%s am %s: Die längste Zeitverlängerung (Nachteilsausgleich) dauert %d Minuten, der Nachlauf nur %d Minuten. Sie muss mit mindestens %d Minuten Luft in den Nachlauf passen.",
+				v.infof(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Bei der Raumplanung für die Studierenden mit Nachteilsausgleich einen Raum vorsehen, der lange genug gebucht ist. Geprüft wird das bei der Validierung der Räume."),
+					"%s am %s: Die längste Zeitverlängerung (Nachteilsausgleich) dauert %d Minuten und passt nicht mit %d Minuten Luft in den Nachlauf von %d Minuten. Der Raum für diese Studierenden muss entsprechend länger gebucht sein.",
 					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime),
-					int(check.ntaExtra.Minutes()), int(post.Minutes()), int(ntaNachlaufSlack.Minutes()))
+					int(check.ntaExtra.Minutes()), int(ntaNachlaufSlack.Minutes()), int(post.Minutes()))
 			}
 		}
 

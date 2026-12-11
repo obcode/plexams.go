@@ -191,3 +191,67 @@ func TestRoomsNeedRequestAcrossDSTSwitch(t *testing.T) {
 	}
 	wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
 }
+
+// Rooms of an EXaHM/SEB exam need Vorlauf + exam + Nachlauf booked in Anny; a room with
+// NTA students needs their extended time plus ntaNachlaufSlack -- only that room, not
+// every room of the exam.
+func TestRoomsNeedRequestExahmWindowPerRoom(t *testing.T) {
+	useBerlin(t)
+	start := lt(time.January, 25, 10, 30)
+	seb := &model.Constraints{RoomConstraints: &model.RoomConstraints{Seb: true}}
+	setup := func(t *testing.T, rooms ...*model.PlannedRoom) *roomFixture {
+		f := newRoomFixture(t, roomGridSlots()...)
+		f.room("T3.014", 40, viaAnny, exahmRoom)
+		f.room("T3.015", 10, viaAnny, exahmRoom)
+		f.exam(100, &start, 90, mtknrs(1, 41)...)
+		f.nta("00000041", true, 100)
+		f.constraints(100, seb)
+		f.plan(rooms...)
+		return f
+	}
+	mainRoom := pr(100, "T3.014", 90, mtknrs(1, 40)...)
+	vorlauf := start.Add(-30 * time.Minute)
+	nachlauf := start.Add(120 * time.Minute) // 90 min + 30 Nachlauf = 12:30
+
+	t.Run("without NTA, Vorlauf + exam + Nachlauf booked", func(t *testing.T) {
+		f := setup(t, pr(100, "T3.014", 90, mtknrs(1, 40)...))
+		f.bookings(booking("T3.014", vorlauf, nachlauf))
+		wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
+	})
+	t.Run("Vorlauf not booked", func(t *testing.T) {
+		f := setup(t, pr(100, "T3.014", 90, mtknrs(1, 40)...))
+		f.bookings(booking("T3.014", start, nachlauf))
+		r := run(t, f.p.ValidateRoomsNeedRequest)
+		wantCounts(t, r, 1, 0)
+		wantN(t, r, 1, model.ValidationLevelError, "T3.014", "von 10:00 bis 12:30")
+	})
+	t.Run("NTA room booked like the exam only", func(t *testing.T) {
+		f := setup(t, mainRoom, ntaRoom(100, "T3.015", 135, "00000041"))
+		f.bookings(booking("T3.014", vorlauf, nachlauf), booking("T3.015", vorlauf, nachlauf))
+		r := run(t, f.p.ValidateRoomsNeedRequest)
+		wantCounts(t, r, 1, 0)
+		wantN(t, r, 1, model.ValidationLevelError, "T3.015", "Nachteilsausgleich", "135 Minuten", "von 10:00 bis 12:50")
+	})
+	t.Run("NTA room booked long enough", func(t *testing.T) {
+		f := setup(t, mainRoom, ntaRoom(100, "T3.015", 135, "00000041"))
+		f.bookings(booking("T3.014", vorlauf, nachlauf), booking("T3.015", vorlauf, start.Add(140*time.Minute)))
+		wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
+	})
+	t.Run("NTA room booked 4 minutes after the extended end", func(t *testing.T) {
+		f := setup(t, mainRoom, ntaRoom(100, "T3.015", 135, "00000041"))
+		f.bookings(booking("T3.014", vorlauf, nachlauf), booking("T3.015", vorlauf, start.Add(139*time.Minute)))
+		wantCounts(t, run(t, f.p.ValidateRoomsNeedRequest), 1, 0)
+	})
+	t.Run("NTA in the main room", func(t *testing.T) {
+		f := setup(t, pr(100, "T3.014", 135, mtknrs(1, 41)...))
+		f.bookings(booking("T3.014", vorlauf, nachlauf))
+		r := run(t, f.p.ValidateRoomsNeedRequest)
+		wantCounts(t, r, 1, 0)
+		wantN(t, r, 1, model.ValidationLevelError, "T3.014", "bis 12:50")
+	})
+	t.Run("short NTA fits into the Nachlauf", func(t *testing.T) {
+		f := setup(t, mainRoom, ntaRoom(100, "T3.015", 113, "00000041"))
+		f.bookings(booking("T3.014", vorlauf, nachlauf), booking("T3.015", vorlauf, nachlauf))
+		wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
+	})
+}

@@ -1530,6 +1530,7 @@ type ComplexityRoot struct {
 		ConnectedExam                 func(childComplexity int, ancode int) int
 		ConnectedExams                func(childComplexity int) int
 		ConstraintForAncode           func(childComplexity int, ancode int) int
+		DefaultEmailFeedbackDate      func(childComplexity int) int
 		DryRunTestMail                func(childComplexity int) int
 		EmailAttachments              func(childComplexity int, kind string) int
 		EmailTemplateFunctions        func(childComplexity int) int
@@ -1967,10 +1968,10 @@ type ComplexityRoot struct {
 		SendAdminDigestNow                   func(childComplexity int, dryRun bool) int
 		SendEmailCoverPage                   func(childComplexity int, teacherID int, run bool) int
 		SendEmailCoverPages                  func(childComplexity int, run bool) int
-		SendEmailDraft                       func(childComplexity int, run bool) int
+		SendEmailDraft                       func(childComplexity int, run bool, feedbackDate *time.Time) int
 		SendEmailExaHm                       func(childComplexity int, run bool) int
 		SendEmailExamPlanningInfo            func(childComplexity int, run bool, teacherIDs []int) int
-		SendEmailInvigilations               func(childComplexity int, run bool) int
+		SendEmailInvigilations               func(childComplexity int, run bool, feedbackDate *time.Time) int
 		SendEmailInvigilationsMissing        func(childComplexity int, run bool) int
 		SendEmailInvigilationsSecretariat    func(childComplexity int, run bool) int
 		SendEmailKdpExahm                    func(childComplexity int, run bool) int
@@ -2449,6 +2450,7 @@ type QueryResolver interface {
 	BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoad, error)
 	ConstraintForAncode(ctx context.Context, ancode int) (*model.Constraints, error)
 	ZpaExamsToPlanWithConstraints(ctx context.Context) ([]*model.ZPAExamWithConstraints, error)
+	DefaultEmailFeedbackDate(ctx context.Context) (*time.Time, error)
 	EmailAttachments(ctx context.Context, kind string) ([]*model.EmailAttachmentInfo, error)
 	ExamPlanningMailRecipients(ctx context.Context) ([]*model.ExamPlanningMailRecipient, error)
 	EmailTemplates(ctx context.Context) ([]*model.EmailTemplate, error)
@@ -2580,10 +2582,10 @@ type SubscriptionResolver interface {
 	SendAdminDigestNow(ctx context.Context, dryRun bool) (<-chan *model.LogLine, error)
 	SendEmailExaHm(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailExamPlanningInfo(ctx context.Context, run bool, teacherIDs []int) (<-chan *model.LogLine, error)
-	SendEmailDraft(ctx context.Context, run bool) (<-chan *model.LogLine, error)
+	SendEmailDraft(ctx context.Context, run bool, feedbackDate *time.Time) (<-chan *model.LogLine, error)
 	SendEmailPublishedExams(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailPublishedRooms(ctx context.Context, run bool) (<-chan *model.LogLine, error)
-	SendEmailInvigilations(ctx context.Context, run bool) (<-chan *model.LogLine, error)
+	SendEmailInvigilations(ctx context.Context, run bool, feedbackDate *time.Time) (<-chan *model.LogLine, error)
 	SendEmailInvigilationsMissing(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailPublishedInvigilations(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailCoverPages(ctx context.Context, run bool) (<-chan *model.LogLine, error)
@@ -9651,6 +9653,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ConstraintForAncode(childComplexity, args["ancode"].(int)), true
+	case "Query.defaultEmailFeedbackDate":
+		if e.ComplexityRoot.Query.DefaultEmailFeedbackDate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.DefaultEmailFeedbackDate(childComplexity), true
 	case "Query.dryRunTestMail":
 		if e.ComplexityRoot.Query.DryRunTestMail == nil {
 			break
@@ -11917,7 +11925,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Subscription.SendEmailDraft(childComplexity, args["run"].(bool)), true
+		return e.ComplexityRoot.Subscription.SendEmailDraft(childComplexity, args["run"].(bool), args["feedbackDate"].(*time.Time)), true
 	case "Subscription.sendEmailExaHM":
 		if e.ComplexityRoot.Subscription.SendEmailExaHm == nil {
 			break
@@ -11950,7 +11958,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Subscription.SendEmailInvigilations(childComplexity, args["run"].(bool)), true
+		return e.ComplexityRoot.Subscription.SendEmailInvigilations(childComplexity, args["run"].(bool), args["feedbackDate"].(*time.Time)), true
 	case "Subscription.sendEmailInvigilationsMissing":
 		if e.ComplexityRoot.Subscription.SendEmailInvigilationsMissing == nil {
 			break
@@ -14137,10 +14145,18 @@ extend type Subscription {
   or — for FK07 examers I plan nothing for — a note that I plan none of their exams.
   """
   sendEmailExamPlanningInfo(run: Boolean!, teacherIDs: [Int!]): LogLine!
-  sendEmailDraft(run: Boolean!): LogLine!
+  """
+  Announce the draft plan to the examers and send it to the Fachschaft. feedbackDate is
+  the deadline for feedback both mails name; null means defaultEmailFeedbackDate.
+  """
+  sendEmailDraft(run: Boolean!, feedbackDate: Time): LogLine!
   sendEmailPublishedExams(run: Boolean!): LogLine!
   sendEmailPublishedRooms(run: Boolean!): LogLine!
-  sendEmailInvigilations(run: Boolean!): LogLine!
+  """
+  Ask the examers to enter their invigilation requirements in ZPA by feedbackDate;
+  null means defaultEmailFeedbackDate.
+  """
+  sendEmailInvigilations(run: Boolean!, feedbackDate: Time): LogLine!
   sendEmailInvigilationsMissing(run: Boolean!): LogLine!
 
   "Send an individual published-invigilations email (with the personal plan PNG) to each invigilator."
@@ -14197,6 +14213,8 @@ type EmailAttachmentInfo {
 }
 
 extend type Query {
+  "The feedback deadline proposed for a mail sent today (today + 7 days, noon local time)."
+  defaultEmailFeedbackDate: Time!
   emailAttachments(kind: String!): [EmailAttachmentInfo!]!
   """
   Candidates for the consolidated exam-planning info email (replacing the separate
@@ -25267,6 +25285,14 @@ func (ec *executionContext) field_Subscription_sendEmailDraft_args(ctx context.C
 		return nil, err
 	}
 	args["run"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "feedbackDate",
+		func(ctx context.Context, v any) (*time.Time, error) {
+			return ec.unmarshalOTime2ᚖtimeᚐTime(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["feedbackDate"] = arg1
 	return args, nil
 }
 
@@ -25345,6 +25371,14 @@ func (ec *executionContext) field_Subscription_sendEmailInvigilations_args(ctx c
 		return nil, err
 	}
 	args["run"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "feedbackDate",
+		func(ctx context.Context, v any) (*time.Time, error) {
+			return ec.unmarshalOTime2ᚖtimeᚐTime(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["feedbackDate"] = arg1
 	return args, nil
 }
 
@@ -53717,6 +53751,29 @@ func (ec *executionContext) fieldContext_Query_zpaExamsToPlanWithConstraints(_ c
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_defaultEmailFeedbackDate(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_defaultEmailFeedbackDate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().DefaultEmailFeedbackDate(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalNTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_defaultEmailFeedbackDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, "Time")
+}
+
 func (ec *executionContext) _Query_emailAttachments(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -63102,7 +63159,7 @@ func (ec *executionContext) _Subscription_sendEmailDraft(ctx context.Context, fi
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Subscription().SendEmailDraft(ctx, fc.Args["run"].(bool))
+			return ec.Resolvers.Subscription().SendEmailDraft(ctx, fc.Args["run"].(bool), fc.Args["feedbackDate"].(*time.Time))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LogLine) graphql.Marshaler {
@@ -63234,7 +63291,7 @@ func (ec *executionContext) _Subscription_sendEmailInvigilations(ctx context.Con
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Subscription().SendEmailInvigilations(ctx, fc.Args["run"].(bool))
+			return ec.Resolvers.Subscription().SendEmailInvigilations(ctx, fc.Args["run"].(bool), fc.Args["feedbackDate"].(*time.Time))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LogLine) graphql.Marshaler {
@@ -82016,6 +82073,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_zpaExamsToPlanWithConstraints(ctx, field)
+				})
+		case "defaultEmailFeedbackDate":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_defaultEmailFeedbackDate(ctx, field)
 				})
 		case "emailAttachments":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

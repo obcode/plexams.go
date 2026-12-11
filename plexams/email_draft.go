@@ -9,17 +9,23 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-func (p *Plexams) SendEmailDraft(run bool, reporter Reporter) error {
+// SendEmailDraft announces the draft plan to the examers (ZPA) and sends it to the
+// Fachschaft. deadline is the feedback deadline both mails name; nil means the default.
+func (p *Plexams) SendEmailDraft(deadline *time.Time, run bool, reporter Reporter) error {
 	ctx := context.Background()
+	feedback, err := feedbackDate(deadline, time.Now())
+	if err != nil {
+		return err
+	}
 	if err := p.emailSendAllowed(ctx, condDraftSent, run); err != nil {
 		return err
 	}
-	err := p.sendEmailDraftZPA(run, reporter)
+	err = p.sendEmailDraftZPA(feedback, run, reporter)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot send email draft for ZPA")
 		return err
 	}
-	err = p.sendEmailDraftFS(run, reporter)
+	err = p.sendEmailDraftFS(feedback, run, reporter)
 	if err != nil {
 		log.Error().Err(err).Msg("cannot send email draft for FS")
 		return err
@@ -30,10 +36,8 @@ func (p *Plexams) SendEmailDraft(run bool, reporter Reporter) error {
 	return nil
 }
 
-func (p *Plexams) sendEmailDraftZPA(run bool, reporter Reporter) error {
+func (p *Plexams) sendEmailDraftZPA(feedbackDate string, run bool, reporter Reporter) error {
 	reporter.Step("verschicke die Ankündigung des Entwurfs im ZPA")
-
-	feedbackDate := time.Now().Add(7 * 24 * time.Hour).Format("02.01.06")
 
 	contraintsEmailData := &ConstraintsEmail{
 		FromDate:     p.semesterConfig.From.Format("02.01.06"),
@@ -60,10 +64,8 @@ func (p *Plexams) sendEmailDraftZPA(run bool, reporter Reporter) error {
 	return nil
 }
 
-func (p *Plexams) sendEmailDraftFS(run bool, reporter Reporter) error {
+func (p *Plexams) sendEmailDraftFS(feedbackDate string, run bool, reporter Reporter) error {
 	reporter.Step("verschicke den Entwurf an die Fachschaft")
-
-	feedbackDate := time.Now().Add(7 * 24 * time.Hour).Format("02.01.06")
 
 	contraintsEmailData := &ConstraintsEmail{
 		FromDate:     p.semesterConfig.From.Format("02.01.06"),

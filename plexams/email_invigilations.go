@@ -6,19 +6,23 @@ import (
 	"time"
 )
 
-func (p *Plexams) SendEmailInvigilations(ctx context.Context, run bool, reporter Reporter) error {
+// SendEmailInvigilations asks the examers to enter their invigilation requirements in
+// ZPA by deadline (nil means the default).
+func (p *Plexams) SendEmailInvigilations(ctx context.Context, deadline *time.Time, run bool, reporter Reporter) error {
+	feedback, err := feedbackDate(deadline, time.Now())
+	if err != nil {
+		return err
+	}
 	if err := p.emailSendAllowed(ctx, condInvigilationsRequested, run); err != nil {
 		return err
 	}
 	reporter.Step("verschicke die Aufforderung, die Aufsichts-Anforderungen einzutragen")
 
-	feedbackDate := time.Now().Add(7 * 24 * time.Hour).Format("02.01.06")
-
 	contraintsEmailData := &ConstraintsEmail{
 		FromDate:     p.semesterConfig.From.Format("02.01.06"),
 		UntilDate:    p.semesterConfig.Until.Format("02.01.06"),
 		PlanerName:   p.planer.Name,
-		FeedbackDate: feedbackDate,
+		FeedbackDate: feedback,
 	}
 
 	text, html, err := p.mailRenderer().Render("invigilationEmail.md.tmpl", true, contraintsEmailData)
@@ -27,7 +31,7 @@ func (p *Plexams) SendEmailInvigilations(ctx context.Context, run bool, reporter
 	}
 
 	subject := fmt.Sprintf("[Prüfungsplanung %s] Anforderungen an die Planung der Prüfungsaufsichten - Rückmeldung bis spätestens %s",
-		p.semester, feedbackDate)
+		p.semester, feedback)
 
 	if err := p.sendMail(run, []string{p.semesterConfig.Emails.Profs}, nil, subject, text, html, nil, true); err != nil {
 		return err

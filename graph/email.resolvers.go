@@ -7,6 +7,7 @@ package graph
 
 import (
 	"context"
+	"time"
 
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams"
@@ -15,6 +16,12 @@ import (
 // ClearEmailAttachments is the resolver for the clearEmailAttachments field.
 func (r *mutationResolver) ClearEmailAttachments(ctx context.Context, kind string) (int, error) {
 	return r.plexams.ClearEmailAttachments(ctx, kind)
+}
+
+// DefaultEmailFeedbackDate is the resolver for the defaultEmailFeedbackDate field.
+func (r *queryResolver) DefaultEmailFeedbackDate(ctx context.Context) (*time.Time, error) {
+	d := r.plexams.DefaultFeedbackDate()
+	return &d, nil
 }
 
 // EmailAttachments is the resolver for the emailAttachments field.
@@ -42,9 +49,9 @@ func (r *subscriptionResolver) SendEmailExamPlanningInfo(ctx context.Context, ru
 }
 
 // SendEmailDraft is the resolver for the sendEmailDraft field.
-func (r *subscriptionResolver) SendEmailDraft(ctx context.Context, run bool) (<-chan *model.LogLine, error) {
+func (r *subscriptionResolver) SendEmailDraft(ctx context.Context, run bool, feedbackDate *time.Time) (<-chan *model.LogLine, error) {
 	return r.runEmailOp(ctx, run, func(ctx context.Context, reporter plexams.Reporter) error {
-		return r.plexams.SendEmailDraft(run, reporter)
+		return r.plexams.SendEmailDraft(feedbackDate, run, reporter)
 	}), nil
 }
 
@@ -63,9 +70,9 @@ func (r *subscriptionResolver) SendEmailPublishedRooms(ctx context.Context, run 
 }
 
 // SendEmailInvigilations is the resolver for the sendEmailInvigilations field.
-func (r *subscriptionResolver) SendEmailInvigilations(ctx context.Context, run bool) (<-chan *model.LogLine, error) {
+func (r *subscriptionResolver) SendEmailInvigilations(ctx context.Context, run bool, feedbackDate *time.Time) (<-chan *model.LogLine, error) {
 	return r.runEmailOp(ctx, run, func(ctx context.Context, reporter plexams.Reporter) error {
-		return r.plexams.SendEmailInvigilations(ctx, run, reporter)
+		return r.plexams.SendEmailInvigilations(ctx, feedbackDate, run, reporter)
 	}), nil
 }
 

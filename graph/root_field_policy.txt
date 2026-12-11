@@ -158,6 +158,7 @@ Query.conflictingAncodes VIEWER
 Query.connectedExam VIEWER
 Query.connectedExams VIEWER
 Query.constraintForAncode VIEWER
+Query.defaultEmailFeedbackDate VIEWER
 Query.dryRunTestMail VIEWER
 Query.emailAttachments VIEWER
 Query.emailTemplateFunctions VIEWER

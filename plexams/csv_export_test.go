@@ -1,10 +1,13 @@
 package plexams
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/obcode/plexams.go/graph/model"
+	"github.com/obcode/plexams.go/plexams/joint"
 )
 
 // TestCSVDatasetRegistryIsComplete guards the two places a dataset must be
@@ -120,5 +123,27 @@ func TestPrimussAncodesRoundTrip(t *testing.T) {
 	}
 	if _, err := s2primussAncodes("bad-entry"); err == nil {
 		t.Errorf("expected error for malformed primussAncode")
+	}
+}
+
+func TestDecodeCSVNamesMissingAndUnknownColumns(t *testing.T) {
+	data, _ := encodeCSV([]string{"ancode", "dauer"}, [][]string{{"1", "90"}})
+	_, err := decodeCSV(data, []string{"ancode", "duration"})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	msg := err.Error()
+	for _, want := range []string{"Erwartet werden die Spalten ancode, duration", "Es fehlen: duration", "Unbekannt sind: dauer"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message %q lacks %q", msg, want)
+		}
+	}
+}
+
+func TestJointLinksRejectsExamList(t *testing.T) {
+	p := &Plexams{}
+	data := []byte("Nr;Modulname;Studiengruppe\n1;A;DE\n")
+	if _, err := p.ImportDatasetCSV(context.Background(), "joint-links", data); err != joint.ErrNotALinksBackup {
+		t.Errorf("want ErrNotALinksBackup, got %v", err)
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/obcode/plexams.go/plexams/apierr"
+
 	"github.com/obcode/plexams.go/db"
 	"github.com/rs/zerolog/log"
 )
@@ -34,6 +36,53 @@ var columns = map[string]string{
 	"pruefungsplanung": "planer",
 }
 
+// ExamListColumns are the columns of a faculty's exam list, as named in the messages.
+const ExamListColumns = "Nr, Modulname, Prüfungsform, Bewertung, Dauer, Erstpruefender, " +
+	"Zweitpruefender, IstWiederholung, Studiengruppe, Prüfungsplanung"
+
+// headerFields splits the first line of a CSV with the delimiter auto-detected and returns
+// its normalized column names. It works on the raw line, so it also recognizes a
+// semicolon-separated file that a comma-only reader would see as one column.
+func headerFields(csvText string) map[string]bool {
+	if !utf8.ValidString(csvText) {
+		csvText = latin1ToUTF8(csvText)
+	}
+	csvText = strings.TrimPrefix(csvText, "\ufeff")
+	firstLine := csvText
+	if i := strings.IndexAny(csvText, "\r\n"); i >= 0 {
+		firstLine = csvText[:i]
+	}
+	fields := make(map[string]bool)
+	for _, h := range strings.Split(firstLine, string(detectDelimiter(firstLine))) {
+		fields[normalizeHeader(strings.Trim(strings.TrimSpace(h), `"`))] = true
+	}
+	return fields
+}
+
+// IsExamListHeader reports whether the CSV's header is that of a faculty's exam list
+// (the file ParseCSV reads): it has the columns Nr and Modulname.
+func IsExamListHeader(csvText string) bool {
+	f := headerFields(csvText)
+	return f["nr"] && f["modulname"]
+}
+
+// IsLinksBackupHeader reports whether the CSV's header is that of the joint-links backup
+// (the dataset CSV "joint-links"): it has the columns program, primussAncode and kind.
+func IsLinksBackupHeader(csvText string) bool {
+	f := headerFields(csvText)
+	return f["program"] && f["primussancode"] && f["kind"]
+}
+
+// ErrNotAnExamList is ParseCSV's answer to a joint-links backup.
+var ErrNotAnExamList = apierr.New(apierr.CodeInvalidInput,
+	"Das ist eine Sicherung der Verknüpfungen, keine Prüfungsliste einer Fakultät. "+
+		"Bitte im Bereich „Verknüpfungen sichern oder einlesen“ über „Verknüpfungen einlesen“ einlesen.")
+
+// ErrNotALinksBackup is the joint-links import's answer to a faculty's exam list.
+var ErrNotALinksBackup = apierr.New(apierr.CodeInvalidInput,
+	"Das ist eine Prüfungsliste einer Fakultät, keine Sicherung der Verknüpfungen. "+
+		"Bitte oben rechts über „Prüfungsliste einer Fakultät importieren“ einlesen.")
+
 // ParseCSV parses the CSV text (comma/semicolon/tab auto-detected, ISO-8859-1 tolerated)
 // into db.JointExam grouped by program (Studiengruppe). Rows without a numeric Nr or a
 // program are skipped; the file must have the 'Nr' and 'Studiengruppe' columns.
@@ -43,6 +92,9 @@ func ParseCSV(csvText string) (map[string][]*db.JointExam, error) {
 		csvText = latin1ToUTF8(csvText)
 	}
 	csvText = strings.TrimPrefix(csvText, "\ufeff") // strip BOM
+	if IsLinksBackupHeader(csvText) {
+		return nil, ErrNotAnExamList
+	}
 	firstLine := csvText
 	if i := strings.IndexAny(csvText, "\r\n"); i >= 0 {
 		firstLine = csvText[:i]
@@ -72,11 +124,21 @@ func ParseCSV(csvText string) (map[string][]*db.JointExam, error) {
 			field2col[field] = i
 		}
 	}
+	var missing []string
 	if _, ok := field2col["ancode"]; !ok {
-		return nil, fmt.Errorf("In der Datei fehlt die Spalte „Nr“ (Primuss-Ancode).")
+		missing = append(missing, "„Nr“ (Primuss-Ancode)")
 	}
 	if _, ok := field2col["program"]; !ok {
-		return nil, fmt.Errorf("In der Datei fehlt die Spalte „Studiengruppe“.")
+		missing = append(missing, "„Studiengruppe“")
+	}
+	if len(missing) > 0 {
+		verb := "fehlen die Spalten"
+		if len(missing) == 1 {
+			verb = "fehlt die Spalte"
+		}
+		return nil, apierr.Newf(apierr.CodeInvalidInput,
+			"In der Datei %s %s. Erwartet wird eine Prüfungsliste einer Fakultät mit den Spalten %s.",
+			verb, strings.Join(missing, " und "), ExamListColumns)
 	}
 
 	get := func(row []string, field string) string {

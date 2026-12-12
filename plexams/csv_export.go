@@ -16,6 +16,7 @@ import (
 	"github.com/obcode/plexams.go/db"
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/apierr"
+	"github.com/obcode/plexams.go/plexams/joint"
 	"github.com/obcode/plexams.go/principal"
 	"github.com/rs/zerolog/log"
 )
@@ -58,6 +59,9 @@ type csvDataset struct {
 	// MinColumns, when set, lets an upload stop after that many columns: files written
 	// before trailing columns were added still import (the missing cells read as empty).
 	MinColumns int
+	// rejectFile, when set, recognizes a well-known file that belongs somewhere else and
+	// returns the message that says where; it runs before the header check.
+	rejectFile func(data []byte) error
 	exportRows func(ctx context.Context) ([][]string, error)
 	importRows func(ctx context.Context, rows [][]string) (*CSVImportResult, error)
 }
@@ -302,16 +306,61 @@ func decodeCSVMin(data []byte, expectedHeader []string, minColumns int) ([][]str
 	r.TrimLeadingSpace = true
 	records, err := r.ReadAll()
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse CSV: %w", err)
+		return nil, apierr.Newf(apierr.CodeInvalidInput,
+			"Die Datei ist keine lesbare CSV-Datei (%v). Erwartet werden die Spalten %s.",
+			err, strings.Join(expectedHeader, ", "))
 	}
 	if len(records) == 0 {
-		return nil, fmt.Errorf("empty CSV (no header)")
+		return nil, apierr.Newf(apierr.CodeInvalidInput,
+			"Die Datei ist leer. Erwartet wird eine Kopfzeile mit den Spalten %s.",
+			strings.Join(expectedHeader, ", "))
 	}
 	if !headerMatches(records[0], expectedHeader, minColumns) {
-		return nil, fmt.Errorf("unexpected columns %v, expected %v — is this the right dataset?",
-			records[0], expectedHeader)
+		return nil, headerMismatch(records[0], expectedHeader, minColumns)
 	}
 	return records[1:], nil
+}
+
+// headerMismatch explains in German why an uploaded header does not fit the dataset:
+// which columns are expected, which of the required ones are missing and which are unknown.
+func headerMismatch(got, want []string, minColumns int) error {
+	has := func(cols []string, c string) bool {
+		for _, x := range cols {
+			if strings.EqualFold(strings.TrimSpace(x), c) {
+				return true
+			}
+		}
+		return false
+	}
+	var missing, unknown []string
+	for _, c := range want[:minColumns] {
+		if !has(got, c) {
+			missing = append(missing, c)
+		}
+	}
+	for _, c := range got {
+		if c = strings.TrimSpace(c); c != "" && !has(want, c) {
+			unknown = append(unknown, c)
+		}
+	}
+	var b strings.Builder
+	b.WriteString("Die Datei passt nicht zu diesem Datensatz. Erwartet werden die Spalten ")
+	b.WriteString(strings.Join(want, ", "))
+	b.WriteString(".")
+	if len(got) == 1 && strings.ContainsAny(got[0], ";\t") {
+		b.WriteString(" Die Datei ist offenbar mit Semikolon oder Tabulator getrennt; erwartet wird ein Komma.")
+	} else {
+		if len(missing) > 0 {
+			b.WriteString(" Es fehlen: " + strings.Join(missing, ", ") + ".")
+		}
+		if len(unknown) > 0 {
+			b.WriteString(" Unbekannt sind: " + strings.Join(unknown, ", ") + ".")
+		}
+		if len(missing) == 0 && len(unknown) == 0 {
+			b.WriteString(" Die Spalten müssen in genau dieser Reihenfolge stehen.")
+		}
+	}
+	return apierr.New(apierr.CodeInvalidInput, b.String())
 }
 
 func headerMatches(got, want []string, minColumns int) bool {
@@ -951,6 +1000,12 @@ func (p *Plexams) csvJointLinks() csvDataset {
 		Title:  "Verknüpfungen gemeinsamer Studiengänge",
 		File:   "joint-links.csv",
 		Header: header,
+		rejectFile: func(data []byte) error {
+			if joint.IsExamListHeader(string(data)) {
+				return joint.ErrNotALinksBackup
+			}
+			return nil
+		},
 		exportRows: func(ctx context.Context) ([][]string, error) {
 			links, err := p.dbClient.JointLinks(ctx)
 			if err != nil {
@@ -1063,6 +1118,11 @@ func (p *Plexams) ImportDatasetCSV(ctx context.Context, name string, data []byte
 	minColumns := ds.MinColumns
 	if minColumns == 0 {
 		minColumns = len(ds.Header)
+	}
+	if ds.rejectFile != nil {
+		if err := ds.rejectFile(data); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := decodeCSVMin(data, ds.Header, minColumns)
 	if err != nil {

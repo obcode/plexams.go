@@ -1,6 +1,9 @@
 package joint
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseJointCSVSemicolonAndUmlauts(t *testing.T) {
 	csv := "\ufeffNr;Modulname;Prüfungsform;Dauer;Erstpruefender;IstWiederholung;Studiengruppe;Prüfungsplanung\n" +
@@ -122,5 +125,30 @@ func TestParseJointCSVEmptyFieldTabSeparated(t *testing.T) {
 	}
 	if !found {
 		t.Error("exam Nr 221 (empty IstWiederholung) was dropped")
+	}
+}
+
+func TestHeaderClassification(t *testing.T) {
+	examList := "Nr;Modulname;Prüfungsform;Bewertung;Dauer;Erstpruefender;Zweitpruefender;IstWiederholung;Studiengruppe;Prüfungsplanung\n1;A;;;90;;;;DE;\n"
+	links := "\ufeffprogram,primussAncode,kind,ancode,status,source,module,mainExamer\nDE,1,zpa,100,linked,auto,A,B\n"
+	if !IsExamListHeader(examList) || IsLinksBackupHeader(examList) {
+		t.Errorf("exam list misclassified")
+	}
+	if IsExamListHeader(links) || !IsLinksBackupHeader(links) {
+		t.Errorf("links backup misclassified")
+	}
+}
+
+func TestParseCSVRejectsLinksBackup(t *testing.T) {
+	links := "program,primussAncode,kind,ancode,status,source,module,mainExamer\nDE,1,zpa,100,linked,auto,A,B\n"
+	if _, err := ParseCSV(links); err != ErrNotAnExamList {
+		t.Errorf("want ErrNotAnExamList, got %v", err)
+	}
+}
+
+func TestParseCSVNamesMissingColumns(t *testing.T) {
+	_, err := ParseCSV("Modulname;Dauer\nA;90\n")
+	if err == nil || !strings.Contains(err.Error(), "fehlen die Spalten „Nr“") || !strings.Contains(err.Error(), "Studiengruppe") {
+		t.Errorf("unexpected error: %v", err)
 	}
 }

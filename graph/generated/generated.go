@@ -270,6 +270,15 @@ type ComplexityRoot struct {
 		Unfilled  func(childComplexity int) int
 	}
 
+	CsvFormat struct {
+		Columns   func(childComplexity int) int
+		Delimiter func(childComplexity int) int
+		Example   func(childComplexity int) int
+		Name      func(childComplexity int) int
+		Note      func(childComplexity int) int
+		Title     func(childComplexity int) int
+	}
+
 	DeleteJointResult struct {
 		ExamsDeleted         func(childComplexity int) int
 		ExternalExamsDeleted func(childComplexity int) int
@@ -1525,6 +1534,7 @@ type ComplexityRoot struct {
 		BackupStatus                  func(childComplexity int) int
 		BlockedRooms                  func(childComplexity int) int
 		BuildingLoadPerSlot           func(childComplexity int) int
+		CSVFormats                    func(childComplexity int) int
 		CanShareSlotSuggestions       func(childComplexity int) int
 		ConflictingAncodes            func(childComplexity int, ancode int) int
 		ConnectedExam                 func(childComplexity int, ancode int) int
@@ -1611,6 +1621,7 @@ type ComplexityRoot struct {
 		PrimussExams                  func(childComplexity int) int
 		PrimussExamsForAnCode         func(childComplexity int, ancode int) int
 		ProgramPins                   func(childComplexity int) int
+		RegistrationCounts            func(childComplexity int) int
 		RejectedLogins                func(childComplexity int) int
 		RenderEmailTemplatePreview    func(childComplexity int, name string, markdown string) int
 		RoomPlanConstraints           func(childComplexity int) int
@@ -1666,6 +1677,16 @@ type ComplexityRoot struct {
 		PrimussAncode func(childComplexity int) int
 		Program       func(childComplexity int) int
 		ZpaAncode     func(childComplexity int) int
+	}
+
+	RegistrationCounts struct {
+		OtherFkExams         func(childComplexity int) int
+		OtherFkRegistrations func(childComplexity int) int
+		OwnExams             func(childComplexity int) int
+		OwnRegistrations     func(childComplexity int) int
+		OwnStudents          func(childComplexity int) int
+		Students             func(childComplexity int) int
+		TotalRegistrations   func(childComplexity int) int
 	}
 
 	RejectedLogin struct {
@@ -2450,6 +2471,7 @@ type QueryResolver interface {
 	BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoad, error)
 	ConstraintForAncode(ctx context.Context, ancode int) (*model.Constraints, error)
 	ZpaExamsToPlanWithConstraints(ctx context.Context) ([]*model.ZPAExamWithConstraints, error)
+	CSVFormats(ctx context.Context) ([]*model.CSVFormat, error)
 	DefaultEmailFeedbackDate(ctx context.Context) (*time.Time, error)
 	EmailAttachments(ctx context.Context, kind string) ([]*model.EmailAttachmentInfo, error)
 	ExamPlanningMailRecipients(ctx context.Context) ([]*model.ExamPlanningMailRecipient, error)
@@ -2530,6 +2552,7 @@ type QueryResolver interface {
 	PrimussExamsForAnCode(ctx context.Context, ancode int) ([]*model.PrimussExam, error)
 	StudentRegsForProgram(ctx context.Context, program string) ([]*model.StudentReg, error)
 	ProgramPins(ctx context.Context) ([]*model.ProgramPin, error)
+	RegistrationCounts(ctx context.Context) (*model.RegistrationCounts, error)
 	Rooms(ctx context.Context) ([]*model.Room, error)
 	PrePlannedRooms(ctx context.Context) ([]*model.PrePlannedRoom, error)
 	RoomsAt(ctx context.Context, starttime time.Time) (*model.RoomsForSlot, error)
@@ -3579,6 +3602,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CoverageReport.Unfilled(childComplexity), true
+
+	case "CsvFormat.columns":
+		if e.ComplexityRoot.CsvFormat.Columns == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Columns(childComplexity), true
+	case "CsvFormat.delimiter":
+		if e.ComplexityRoot.CsvFormat.Delimiter == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Delimiter(childComplexity), true
+	case "CsvFormat.example":
+		if e.ComplexityRoot.CsvFormat.Example == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Example(childComplexity), true
+	case "CsvFormat.name":
+		if e.ComplexityRoot.CsvFormat.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Name(childComplexity), true
+	case "CsvFormat.note":
+		if e.ComplexityRoot.CsvFormat.Note == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Note(childComplexity), true
+	case "CsvFormat.title":
+		if e.ComplexityRoot.CsvFormat.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CsvFormat.Title(childComplexity), true
 
 	case "DeleteJointResult.examsDeleted":
 		if e.ComplexityRoot.DeleteJointResult.ExamsDeleted == nil {
@@ -9608,6 +9668,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.BuildingLoadPerSlot(childComplexity), true
+	case "Query.csvFormats":
+		if e.ComplexityRoot.Query.CSVFormats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.CSVFormats(childComplexity), true
 	case "Query.canShareSlotSuggestions":
 		if e.ComplexityRoot.Query.CanShareSlotSuggestions == nil {
 			break
@@ -10270,6 +10336,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ProgramPins(childComplexity), true
+	case "Query.registrationCounts":
+		if e.ComplexityRoot.Query.RegistrationCounts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.RegistrationCounts(childComplexity), true
 	case "Query.rejectedLogins":
 		if e.ComplexityRoot.Query.RejectedLogins == nil {
 			break
@@ -10646,6 +10718,49 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RegWithProgram.ZpaAncode(childComplexity), true
+
+	case "RegistrationCounts.otherFkExams":
+		if e.ComplexityRoot.RegistrationCounts.OtherFkExams == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.OtherFkExams(childComplexity), true
+	case "RegistrationCounts.otherFkRegistrations":
+		if e.ComplexityRoot.RegistrationCounts.OtherFkRegistrations == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.OtherFkRegistrations(childComplexity), true
+	case "RegistrationCounts.ownExams":
+		if e.ComplexityRoot.RegistrationCounts.OwnExams == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.OwnExams(childComplexity), true
+	case "RegistrationCounts.ownRegistrations":
+		if e.ComplexityRoot.RegistrationCounts.OwnRegistrations == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.OwnRegistrations(childComplexity), true
+	case "RegistrationCounts.ownStudents":
+		if e.ComplexityRoot.RegistrationCounts.OwnStudents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.OwnStudents(childComplexity), true
+	case "RegistrationCounts.students":
+		if e.ComplexityRoot.RegistrationCounts.Students == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.Students(childComplexity), true
+	case "RegistrationCounts.totalRegistrations":
+		if e.ComplexityRoot.RegistrationCounts.TotalRegistrations == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RegistrationCounts.TotalRegistrations(childComplexity), true
 
 	case "RejectedLogin.at":
 		if e.ComplexityRoot.RejectedLogin.At == nil {
@@ -14132,6 +14247,31 @@ input ConstraintsInput {
   comments: String
 }
 `, BuiltIn: false},
+	{Name: "../csv_format.graphqls", Input: `extend type Query {
+  """
+  The expected layout of every CSV the GUI lets a planner upload: the dataset CSVs
+  (backup/restore of the planner's inputs) and the exam list of a faculty for the joint
+  study programs. The GUI shows it next to each upload, so a file meant for another
+  import is noticed before it is uploaded. The example rows are made up.
+  """
+  csvFormats: [CsvFormat!]!
+}
+
+type CsvFormat {
+  "Dataset key as used by /upload/dataset-csv/{name}; \"joint-exam-list\" for the faculty exam list."
+  name: String!
+  "German title of the dataset."
+  title: String!
+  "Column names in the order of the header line."
+  columns: [String!]!
+  "One made-up data row, cell by cell (same length as columns)."
+  example: [String!]!
+  "Field delimiter the import expects."
+  delimiter: String!
+  "Optional German remark on the format (e.g. alternative delimiters or optional columns)."
+  note: String
+}
+`, BuiltIn: false},
 	{Name: "../email.graphqls", Input: `# Email sends as streaming subscriptions, like ZPA transfers: they stream their
 # progress line by line and end with a DONE line. run = false is a dry run that
 # only mails the planner. As exclusive operations they are blocked while a
@@ -16574,6 +16714,34 @@ type ProgramPin {
   withTime: Int!
 }
 `, BuiltIn: false},
+	{Name: "../registration_counts.graphqls", Input: `extend type Query {
+  """
+  Headline numbers of the semester for the statistics page: how many exams we plan
+  ourselves, how many exams of other faculties we have to take into account, and how
+  many registrations fall on each. Unlike examSpreadStatistics this does not depend on
+  a generated plan and counts every student (also repeaters and students of other
+  faculties sitting our exams).
+  """
+  registrationCounts: RegistrationCounts!
+}
+
+type RegistrationCounts {
+  "ZPA exams selected for planning that we plan ourselves (no constraint notPlannedByMe)."
+  ownExams: Int!
+  "Exams of other faculties to take into account: to-plan ZPA exams with notPlannedByMe plus the exams of joint study programs planned by another faculty."
+  otherFkExams: Int!
+  "Registrations on our own exams."
+  ownRegistrations: Int!
+  "Registrations on exams of other faculties that are to be taken into account."
+  otherFkRegistrations: Int!
+  "ownRegistrations + otherFkRegistrations."
+  totalRegistrations: Int!
+  "Students with at least one counted registration."
+  students: Int!
+  "Students with at least one registration on our own exams."
+  ownStudents: Int!
+}
+`, BuiltIn: false},
 	{Name: "../room.graphqls", Input: `extend type Query {
   rooms: [Room!]!
   prePlannedRooms: [PrePlannedRoom!]!
@@ -18400,6 +18568,24 @@ func (ec *executionContext) childFields_CoverageReport(ctx context.Context, fiel
 		return ec.fieldContext_CoverageReport_unfilled(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CoverageReport", field.Name)
+}
+
+func (ec *executionContext) childFields_CsvFormat(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_CsvFormat_name(ctx, field)
+	case "title":
+		return ec.fieldContext_CsvFormat_title(ctx, field)
+	case "columns":
+		return ec.fieldContext_CsvFormat_columns(ctx, field)
+	case "example":
+		return ec.fieldContext_CsvFormat_example(ctx, field)
+	case "delimiter":
+		return ec.fieldContext_CsvFormat_delimiter(ctx, field)
+	case "note":
+		return ec.fieldContext_CsvFormat_note(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CsvFormat", field.Name)
 }
 
 func (ec *executionContext) childFields_DeleteJointResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -20604,6 +20790,26 @@ func (ec *executionContext) childFields_RegWithProgram(ctx context.Context, fiel
 		return ec.fieldContext_RegWithProgram_zpaAncode(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RegWithProgram", field.Name)
+}
+
+func (ec *executionContext) childFields_RegistrationCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "ownExams":
+		return ec.fieldContext_RegistrationCounts_ownExams(ctx, field)
+	case "otherFkExams":
+		return ec.fieldContext_RegistrationCounts_otherFkExams(ctx, field)
+	case "ownRegistrations":
+		return ec.fieldContext_RegistrationCounts_ownRegistrations(ctx, field)
+	case "otherFkRegistrations":
+		return ec.fieldContext_RegistrationCounts_otherFkRegistrations(ctx, field)
+	case "totalRegistrations":
+		return ec.fieldContext_RegistrationCounts_totalRegistrations(ctx, field)
+	case "students":
+		return ec.fieldContext_RegistrationCounts_students(ctx, field)
+	case "ownStudents":
+		return ec.fieldContext_RegistrationCounts_ownStudents(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RegistrationCounts", field.Name)
 }
 
 func (ec *executionContext) childFields_RejectedLogin(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -29462,6 +29668,144 @@ func (ec *executionContext) _CoverageReport_unfilled(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_CoverageReport_unfilled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("CoverageReport", field, false, false, "Int")
+}
+
+func (ec *executionContext) _CsvFormat_name(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
+}
+
+func (ec *executionContext) _CsvFormat_title(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
+}
+
+func (ec *executionContext) _CsvFormat_columns(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_columns(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Columns, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_columns(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
+}
+
+func (ec *executionContext) _CsvFormat_example(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_example(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Example, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_example(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
+}
+
+func (ec *executionContext) _CsvFormat_delimiter(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_delimiter(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Delimiter, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_delimiter(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
+}
+
+func (ec *executionContext) _CsvFormat_note(ctx context.Context, field graphql.CollectedField, obj *model.CSVFormat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CsvFormat_note(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Note, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CsvFormat_note(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CsvFormat", field, false, false, "String")
 }
 
 func (ec *executionContext) _DeleteJointResult_programs(ctx context.Context, field graphql.CollectedField, obj *model.DeleteJointResult) (ret graphql.Marshaler) {
@@ -53751,6 +54095,38 @@ func (ec *executionContext) fieldContext_Query_zpaExamsToPlanWithConstraints(_ c
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_csvFormats(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_csvFormats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().CSVFormats(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.CSVFormat) graphql.Marshaler {
+			return ec.marshalNCsvFormat2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐCSVFormatᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_csvFormats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CsvFormat(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_defaultEmailFeedbackDate(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -56635,6 +57011,38 @@ func (ec *executionContext) fieldContext_Query_programPins(_ context.Context, fi
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_registrationCounts(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_registrationCounts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().RegistrationCounts(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.RegistrationCounts) graphql.Marshaler {
+			return ec.marshalNRegistrationCounts2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRegistrationCounts(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_registrationCounts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RegistrationCounts(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_rooms(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -58404,6 +58812,167 @@ func (ec *executionContext) _RegWithProgram_zpaAncode(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_RegWithProgram_zpaAncode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("RegWithProgram", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_ownExams(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_ownExams(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OwnExams, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_ownExams(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_otherFkExams(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_otherFkExams(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OtherFkExams, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_otherFkExams(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_ownRegistrations(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_ownRegistrations(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OwnRegistrations, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_ownRegistrations(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_otherFkRegistrations(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_otherFkRegistrations(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OtherFkRegistrations, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_otherFkRegistrations(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_totalRegistrations(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_totalRegistrations(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotalRegistrations, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_totalRegistrations(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_students(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_students(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Students, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_students(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
+}
+
+func (ec *executionContext) _RegistrationCounts_ownStudents(ctx context.Context, field graphql.CollectedField, obj *model.RegistrationCounts) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RegistrationCounts_ownStudents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OwnStudents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RegistrationCounts_ownStudents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RegistrationCounts", field, false, false, "Int")
 }
 
 func (ec *executionContext) _RejectedLogin_email(ctx context.Context, field graphql.CollectedField, obj *model.RejectedLogin) (ret graphql.Marshaler) {
@@ -73858,6 +74427,64 @@ func (ec *executionContext) _CoverageReport(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var csvFormatImplementors = []string{"CsvFormat"}
+
+func (ec *executionContext) _CsvFormat(ctx context.Context, sel ast.SelectionSet, obj *model.CSVFormat) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, csvFormatImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CsvFormat")
+		case "name":
+			out.Values[i] = ec._CsvFormat_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._CsvFormat_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "columns":
+			out.Values[i] = ec._CsvFormat_columns(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "example":
+			out.Values[i] = ec._CsvFormat_example(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "delimiter":
+			out.Values[i] = ec._CsvFormat_delimiter(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "note":
+			out.Values[i] = ec._CsvFormat_note(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var deleteJointResultImplementors = []string{"DeleteJointResult"}
 
 func (ec *executionContext) _DeleteJointResult(ctx context.Context, sel ast.SelectionSet, obj *model.DeleteJointResult) graphql.Marshaler {
@@ -82074,6 +82701,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_zpaExamsToPlanWithConstraints(ctx, field)
 				})
+		case "csvFormats":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_csvFormats(ctx, field)
+				})
 		case "defaultEmailFeedbackDate":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -82554,6 +83187,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_programPins(ctx, field)
 				})
+		case "registrationCounts":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_registrationCounts(ctx, field)
+				})
 		case "rooms":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -82904,6 +83543,69 @@ func (ec *executionContext) _RegWithProgram(ctx context.Context, sel ast.Selecti
 			}
 		case "zpaAncode":
 			out.Values[i] = ec._RegWithProgram_zpaAncode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var registrationCountsImplementors = []string{"RegistrationCounts"}
+
+func (ec *executionContext) _RegistrationCounts(ctx context.Context, sel ast.SelectionSet, obj *model.RegistrationCounts) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, registrationCountsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RegistrationCounts")
+		case "ownExams":
+			out.Values[i] = ec._RegistrationCounts_ownExams(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "otherFkExams":
+			out.Values[i] = ec._RegistrationCounts_otherFkExams(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ownRegistrations":
+			out.Values[i] = ec._RegistrationCounts_ownRegistrations(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "otherFkRegistrations":
+			out.Values[i] = ec._RegistrationCounts_otherFkRegistrations(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalRegistrations":
+			out.Values[i] = ec._RegistrationCounts_totalRegistrations(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "students":
+			out.Values[i] = ec._RegistrationCounts_students(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ownStudents":
+			out.Values[i] = ec._RegistrationCounts_ownStudents(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -87423,6 +88125,30 @@ func (ec *executionContext) marshalNCoverageReport2ᚖgithubᚗcomᚋobcodeᚋpl
 	return ec._CoverageReport(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNCsvFormat2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐCSVFormatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CSVFormat) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNCsvFormat2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐCSVFormat(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCsvFormat2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐCSVFormat(ctx context.Context, sel ast.SelectionSet, v *model.CSVFormat) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CsvFormat!")
+		return graphql.Null
+	}
+	return ec._CsvFormat(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNDeleteJointResult2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐDeleteJointResult(ctx context.Context, sel ast.SelectionSet, v *model.DeleteJointResult) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "DeleteJointResult!")
@@ -89790,6 +90516,14 @@ func (ec *executionContext) marshalNRegWithProgram2ᚖgithubᚗcomᚋobcodeᚋpl
 		return graphql.Null
 	}
 	return ec._RegWithProgram(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRegistrationCounts2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRegistrationCounts(ctx context.Context, sel ast.SelectionSet, v *model.RegistrationCounts) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "RegistrationCounts!")
+		return graphql.Null
+	}
+	return ec._RegistrationCounts(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNRejectedLogin2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRejectedLoginᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RejectedLogin) graphql.Marshaler {

@@ -36,9 +36,19 @@ var columns = map[string]string{
 	"pruefungsplanung": "planer",
 }
 
+// examListColumnNames are the columns of a faculty's exam list in their usual order.
+var examListColumnNames = []string{
+	"Nr", "Modulname", "Prüfungsform", "Bewertung", "Dauer", "Erstpruefender",
+	"Zweitpruefender", "IstWiederholung", "Studiengruppe", "Prüfungsplanung",
+}
+
 // ExamListColumns are the columns of a faculty's exam list, as named in the messages.
-const ExamListColumns = "Nr, Modulname, Prüfungsform, Bewertung, Dauer, Erstpruefender, " +
-	"Zweitpruefender, IstWiederholung, Studiengruppe, Prüfungsplanung"
+var ExamListColumns = strings.Join(examListColumnNames, ", ")
+
+// ExamListColumnNames returns the columns of a faculty's exam list in their usual order.
+func ExamListColumnNames() []string {
+	return append([]string(nil), examListColumnNames...)
+}
 
 // headerFields splits the first line of a CSV with the delimiter auto-detected and returns
 // its normalized column names. It works on the raw line, so it also recognizes a

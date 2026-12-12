@@ -158,6 +158,7 @@ Query.conflictingAncodes VIEWER
 Query.connectedExam VIEWER
 Query.connectedExams VIEWER
 Query.constraintForAncode VIEWER
+Query.csvFormats VIEWER
 Query.defaultEmailFeedbackDate VIEWER
 Query.dryRunTestMail VIEWER
 Query.emailAttachments VIEWER
@@ -239,6 +240,7 @@ Query.primussExam VIEWER
 Query.primussExams VIEWER
 Query.primussExamsForAnCode VIEWER
 Query.programPins VIEWER
+Query.registrationCounts VIEWER
 Query.rejectedLogins ADMIN
 Query.renderEmailTemplatePreview VIEWER
 Query.roomPlanConstraints VIEWER

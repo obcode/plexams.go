@@ -1,0 +1,27 @@
+extend type Query {
+  """
+  Headline numbers of the semester for the statistics page: how many exams we plan
+  ourselves, how many exams of other faculties we have to take into account, and how
+  many registrations fall on each. Unlike examSpreadStatistics this does not depend on
+  a generated plan and counts every student (also repeaters and students of other
+  faculties sitting our exams).
+  """
+  registrationCounts: RegistrationCounts!
+}
+
+type RegistrationCounts {
+  "ZPA exams selected for planning that we plan ourselves (no constraint notPlannedByMe)."
+  ownExams: Int!
+  "Exams of other faculties to take into account: to-plan ZPA exams with notPlannedByMe plus the exams of joint study programs planned by another faculty."
+  otherFkExams: Int!
+  "Registrations on our own exams."
+  ownRegistrations: Int!
+  "Registrations on exams of other faculties that are to be taken into account."
+  otherFkRegistrations: Int!
+  "ownRegistrations + otherFkRegistrations."
+  totalRegistrations: Int!
+  "Students with at least one counted registration."
+  students: Int!
+  "Students with at least one registration on our own exams."
+  ownStudents: Int!
+}

@@ -1,0 +1,24 @@
+extend type Query {
+  """
+  The expected layout of every CSV the GUI lets a planner upload: the dataset CSVs
+  (backup/restore of the planner's inputs) and the exam list of a faculty for the joint
+  study programs. The GUI shows it next to each upload, so a file meant for another
+  import is noticed before it is uploaded. The example rows are made up.
+  """
+  csvFormats: [CsvFormat!]!
+}
+
+type CsvFormat {
+  "Dataset key as used by /upload/dataset-csv/{name}; \"joint-exam-list\" for the faculty exam list."
+  name: String!
+  "German title of the dataset."
+  title: String!
+  "Column names in the order of the header line."
+  columns: [String!]!
+  "One made-up data row, cell by cell (same length as columns)."
+  example: [String!]!
+  "Field delimiter the import expects."
+  delimiter: String!
+  "Optional German remark on the format (e.g. alternative delimiters or optional columns)."
+  note: String
+}

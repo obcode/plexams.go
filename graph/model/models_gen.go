@@ -299,6 +299,21 @@ type CoverageReport struct {
 	Unfilled  int `json:"unfilled"`
 }
 
+type CSVFormat struct {
+	// Dataset key as used by /upload/dataset-csv/{name}; "joint-exam-list" for the faculty exam list.
+	Name string `json:"name"`
+	// German title of the dataset.
+	Title string `json:"title"`
+	// Column names in the order of the header line.
+	Columns []string `json:"columns"`
+	// One made-up data row, cell by cell (same length as columns).
+	Example []string `json:"example"`
+	// Field delimiter the import expects.
+	Delimiter string `json:"delimiter"`
+	// Optional German remark on the format (e.g. alternative delimiters or optional columns).
+	Note *string `json:"note,omitempty"`
+}
+
 type DeleteJointResult struct {
 	// programs whose imported exams were deleted.
 	Programs []string `json:"programs"`
@@ -1754,6 +1769,23 @@ type RegWithProgram struct {
 	Program       string `json:"program"`
 	PrimussAncode int    `json:"primussAncode"`
 	ZpaAncode     int    `json:"zpaAncode"`
+}
+
+type RegistrationCounts struct {
+	// ZPA exams selected for planning that we plan ourselves (no constraint notPlannedByMe).
+	OwnExams int `json:"ownExams"`
+	// Exams of other faculties to take into account: to-plan ZPA exams with notPlannedByMe plus the exams of joint study programs planned by another faculty.
+	OtherFkExams int `json:"otherFkExams"`
+	// Registrations on our own exams.
+	OwnRegistrations int `json:"ownRegistrations"`
+	// Registrations on exams of other faculties that are to be taken into account.
+	OtherFkRegistrations int `json:"otherFkRegistrations"`
+	// ownRegistrations + otherFkRegistrations.
+	TotalRegistrations int `json:"totalRegistrations"`
+	// Students with at least one counted registration.
+	Students int `json:"students"`
+	// Students with at least one registration on our own exams.
+	OwnStudents int `json:"ownStudents"`
 }
 
 // A login the server turned away recently (in memory, cleared on restart).

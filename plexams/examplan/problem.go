@@ -61,7 +61,12 @@ type Unit struct {
 	Seats   int   // students to seat this slot (sum over members)
 	Exahm   bool
 	Seb     bool
-	Examer  int    // main examer id, for same-examer clustering (0 = unknown)
+	Examer  int // main examer id, for same-examer clustering (0 = unknown)
+	// Grading lists who grades how many of the unit's seats: one entry per member exam
+	// (main examer, registrations). A same-slot group of two examers' exams is two
+	// grading loads, not one. Empty = a single load {Examer, Seats}. Used by the
+	// correction-load terms.
+	Grading []Grading
 	Module  string // for section clustering
 	Program string
 
@@ -81,6 +86,12 @@ type Unit struct {
 	Foreign bool
 
 	allowedSet map[int]bool
+}
+
+// Grading is one examer's correction load within a unit.
+type Grading struct {
+	Examer int // main examer id (0 = unknown)
+	Seats  int
 }
 
 // Pair is a conflict between two of a student's units (A<B), already weighted by the
@@ -166,6 +177,17 @@ type Weights struct {
 	//        Meaningful only with finer/free start times; the value is a calibration knob.
 	// Across-day pairs always fall off with the real time gap (DayFactor·24/h) in both modes.
 	ClosenessFalloffMin float64
+	// CorrectionEnd scales the correction-end term: an own exam in the last
+	// CorrectionEndDays exam days costs CorrectionEnd · seats^1.5 · ramp (ramp 1 on the last
+	// day, 1/CorrectionEndDays on the first of them). 0 = off. See correction.go.
+	CorrectionEnd float64
+	// CorrectionEndDays is the number of exam days at the end of the period that count as
+	// "late" for the correction-end term and the correction report. 0 = off.
+	CorrectionEndDays int
+	// CorrectionPair scales the correction-examer term: per examer, Σ over pairs of their
+	// exams of seats_a·seats_b·late_a·late_b (late 0 on the first, 1 on the last exam day).
+	// One exam at the end pulls the examer's other exams as early as possible. 0 = off.
+	CorrectionPair float64
 }
 
 // DefaultWeights returns the calibrated weights (tuned against real data, Test26SS,
@@ -194,6 +216,13 @@ func DefaultWeights() Weights {
 		// switch the same-day spread cost to a continuous time-gap falloff for finer start
 		// times (a calibration knob, tuned per semester against real data).
 		ClosenessFalloffMin: 0,
+		// Correction load, calibrated 2026-12-13 on the 2026-WS plan (three seeds, cold
+		// runs): the student spread stays within seed noise, the per-examer pair score drops
+		// by about a third. Two 100-seat exams of one examer on the last day cost
+		// 3·100·100 = 30000; one 120-seat exam on the last day 3·120^1.5 ≈ 3900.
+		CorrectionEnd:     3.0,
+		CorrectionEndDays: 5,
+		CorrectionPair:    3.0,
 	}
 }
 
@@ -454,6 +483,14 @@ type Problem struct {
 	days       [][]int
 	dayOfSlot  []int
 	slotDayPos []int
+	// correction load (see correction.go): slotLate is 0 on the first and 1 on the last
+	// exam day, slotEnd the ramp over the last W.CorrectionEndDays exam days, unitExamer the
+	// grading loads of an own unit (examer index -1 = unknown examer; none for a foreign unit),
+	// nExamers the number of examers.
+	slotLate  []float64
+	slotEnd   []float64
+	unitLoads [][]gradingLoad
+	nExamers  int
 	// anchorGap is, for an anchor slot, the number of grid slots of its day that start
 	// before it: the anchor sits in the gap between grid positions anchorGap-1 and
 	// anchorGap. Unused (0) for grid slots.
@@ -607,6 +644,7 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 		sort.Ints(lst)
 		p.hardConfSorted[u] = lst
 	}
+	p.initCorrection()
 	return p
 }
 

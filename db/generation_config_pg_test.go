@@ -55,12 +55,17 @@ func distinctGenerationConfig(t *testing.T) *model.GenerationConfig {
 		case reflect.Pointer:
 			// An optional number (e.g. TbauReductionPercent): nil means "predates the
 			// field", so the round trip has to carry a real value.
-			if target.Type().Elem().Kind() != reflect.Int {
+			switch target.Type().Elem().Kind() {
+			case reflect.Int:
+				v := 100 + i
+				target.Set(reflect.ValueOf(&v))
+			case reflect.Float64:
+				v := float64(i) + 0.25
+				target.Set(reflect.ValueOf(&v))
+			default:
 				t.Fatalf("field %s is a pointer to %s, which this fixture does not know how to fill",
 					field.Name, target.Type().Elem().Kind())
 			}
-			v := 100 + i
-			target.Set(reflect.ValueOf(&v))
 		default:
 			t.Fatalf("field %s has kind %s, which this fixture does not know how to fill",
 				field.Name, target.Kind())

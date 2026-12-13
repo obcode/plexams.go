@@ -415,7 +415,9 @@ func fullCost(st *State) float64 {
 	f, _ := tbauFillCost(st)
 	td, _ := timeOfDayCost(st)
 	u, _ := unplacedCost(st)
-	return s + a + l + h + f + td + u
+	ce, _ := correctionEndCost(st)
+	cp, _ := correctionExamerCost(st)
+	return s + a + l + h + f + td + u + ce + cp
 }
 
 func TestIncrementalMatchesFull(t *testing.T) {

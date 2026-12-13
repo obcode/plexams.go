@@ -1,6 +1,7 @@
 package examplan
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/obcode/plexams.go/plexams/optimize"
@@ -219,6 +220,7 @@ func addedCost(st *State, u, s int) float64 {
 		c += p.overflowPenalty(s, e, sb) - before
 	}
 	c += p.timePenalty(u, s)
+	c += st.correctionAddedCost(u, s)
 	return c
 }
 
@@ -244,7 +246,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			fixedC{}, allowedC{}, sameStudentC{}, capacityC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			spreadC{p.W}, sectionC{p.W}, attractC{p.W}, slotLoadC{p.W}, holeC{p.W}, tbauFillC{p.W}, overflowC{p.W}, timeOfDayC{p.W}, placementC{p.W},
+			spreadC{p.W}, sectionC{p.W}, attractC{p.W}, slotLoadC{p.W}, holeC{p.W}, tbauFillC{p.W}, overflowC{p.W}, timeOfDayC{p.W}, correctionEndC{p.W}, correctionExamerC{p.W}, placementC{p.W},
 		},
 	}
 }
@@ -392,6 +394,24 @@ func (c timeOfDayC) Info() optimize.Info {
 		Description: "Semesterabhängiges Zeitfenster für den Prüfungsbeginn: im Winter nicht vor der Morgen-Grenze (z.B. 10:00), im Sommer nicht nach der Nachmittags-Grenze (z.B. 14:00, sonst zu heiße Räume); im Sommer zusätzlich ein milder Sog, große Prüfungen früher zu legen. Standardmäßig als harte Domänen-Einschränkung erzwungen (Prüfung sonst ungeplant); optional als Strafe (SOFT), dann sind Abweichungen möglich und werden als Verletzung gemeldet. Gebuchte, klimatisierte T-Bau-Räume (EXaHM/SEB) sind ausgenommen."}
 }
 func (c timeOfDayC) Cost(st *State) (float64, []optimize.Violation) { return timeOfDayCost(st) }
+
+type correctionEndC struct{ w Weights }
+
+func (c correctionEndC) Info() optimize.Info {
+	return optimize.Info{Name: "correction-end", Title: "Große Prüfungen nicht ganz ans Ende", Kind: optimize.KindSoft, Weight: c.w.CorrectionEnd, Tier: 33,
+		Description: fmt.Sprintf("Korrekturzeit: eine Prüfung in den letzten %d Prüfungstagen kostet umso mehr, je später sie liegt und je mehr Anmeldungen sie hat (überproportional). Ans Ende kommen so lieber kleine Prüfungen; die Verteilung für die Studierenden hat Vorrang.", c.w.CorrectionEndDays)}
+}
+func (correctionEndC) Cost(st *State) (float64, []optimize.Violation) { return correctionEndCost(st) }
+
+type correctionExamerC struct{ w Weights }
+
+func (c correctionExamerC) Info() optimize.Info {
+	return optimize.Info{Name: "correction-examer", Title: "Korrekturlast je Prüfer", Kind: optimize.KindSoft, Weight: c.w.CorrectionPair, Tier: 34,
+		Description: "Korrekturlast je Prüfer: hat ein Prüfer mehrere große Prüfungen und liegt eine davon spät, soll die andere möglichst früh liegen. Je Paar von Prüfungen desselben Prüfers kostet das Produkt aus beiden Anmeldezahlen und beiden Spätlagen (erster Prüfungstag 0, letzter 1). Die Verteilung für die Studierenden hat Vorrang."}
+}
+func (correctionExamerC) Cost(st *State) (float64, []optimize.Violation) {
+	return correctionExamerCost(st)
+}
 
 type placementC struct{ w Weights }
 

@@ -462,6 +462,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 				minSem = s
 			}
 			allowedSets = append(allowedSets, rec[a].allowed)
+			u.Grading = append(u.Grading, examplan.Grading{Examer: e.ZpaExam.MainExamerID, Seats: e.StudentRegsCount})
 			unitOf[a] = idx
 		}
 		e0 := rec[members[0]].e
@@ -1268,6 +1269,10 @@ func (p *Plexams) runExamGeneration(ctx context.Context, roomPhase, dryRun bool,
 		if d.SectionPairs > 0 {
 			reporter.Println(fmt.Sprintf("Parallelzüge: %d von %d Paaren zur selben Zeit, %d an verschiedenen Tagen",
 				d.SectionPairs-d.SectionPairsApart, d.SectionPairs, d.SectionPairsOtherDay))
+		}
+		if cd := st.CorrectionDiagnostics(); cd.EndDays > 0 && cd.EndExams > 0 {
+			reporter.Println(fmt.Sprintf("Korrekturlast: in den letzten %d Prüfungstagen %d Prüfungen mit %d Anmeldungen, die größte %s mit %d; %d Prüfende mit mehreren Prüfungen darin",
+				cd.EndDays, cd.EndExams, cd.EndSeats, names.name(cd.LargestEndID), cd.LargestEndSeats, cd.ExamersTwoLate))
 		}
 	}
 

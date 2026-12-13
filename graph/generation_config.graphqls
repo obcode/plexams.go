@@ -114,6 +114,12 @@ type GenerationConfig {
   tbauReductionPercent: Int
   "EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent."
   tbauBorrowSeats: Int
+  "Terminplan, correction load per examer: for every pair of exams of the same examer, seats·seats·lateness·lateness (lateness 0 on the first, 1 on the last exam day) times this weight. One exam at the end pulls the examer's other exams as far forward as possible. 0 = off. Always set when read (default 3); nullable so that a stored 0 can be told from a config that predates the field."
+  examCorrectionExamer: Float
+  "Terminplan, correction time at the end: an exam in the last examCorrectionEndDays exam days costs seats^1.5 times this weight, rising to the last day, so small exams go to the end. 0 = off. Always set when read (default 3); nullable like examCorrectionExamer."
+  examCorrectionEnd: Float
+  "Terminplan: how many exam days at the end of the period count as late (correction-end term and the generation report). 0 = off. Always set when read (default 5)."
+  examCorrectionEndDays: Int
 
   # --- Room plan (roomplan) solver weights + the summer heat mode. ---
   "Room plan: whether/how the summer heat constraints apply (default AUTO by semester)."
@@ -174,6 +180,12 @@ input GenerationConfigInput {
   tbauReductionPercent: Int
   "optional so that an older client keeps working; omitted = keep the stored value."
   tbauBorrowSeats: Int
+  "optional; omitted = keep the stored value."
+  examCorrectionExamer: Float
+  "optional; omitted = keep the stored value."
+  examCorrectionEnd: Float
+  "optional; omitted = keep the stored value."
+  examCorrectionEndDays: Int
   roomHeatMode: RoomHeatConstraintMode!
   roomUnplaced: Float!
   roomBuffer: Float!

@@ -86,6 +86,57 @@ func fillExamWeightDefaults(cfg *model.GenerationConfig) {
 		n := defaultTbauBorrowSeats
 		cfg.TbauBorrowSeats = &n
 	}
+	fillCorrectionDefaults(cfg)
+}
+
+// fillCorrectionDefaults sets the correction-load weights of a config that predates them.
+// They are pointers because 0 means "off", not "missing".
+func fillCorrectionDefaults(cfg *model.GenerationConfig) {
+	w := examplan.DefaultWeights()
+	if cfg.ExamCorrectionExamer == nil {
+		v := w.CorrectionPair
+		cfg.ExamCorrectionExamer = &v
+	}
+	if cfg.ExamCorrectionEnd == nil {
+		v := w.CorrectionEnd
+		cfg.ExamCorrectionEnd = &v
+	}
+	if cfg.ExamCorrectionEndDays == nil {
+		v := w.CorrectionEndDays
+		cfg.ExamCorrectionEndDays = &v
+	}
+}
+
+// maxCorrectionEndDays caps the "late" days at the end of the period; the whole period
+// is about 15 exam days.
+const maxCorrectionEndDays = 30
+
+// keepStoredCorrection fills the correction settings a client did not send from the
+// stored config (an older GUI must not reset them) and validates the others.
+func (p *Plexams) keepStoredCorrection(ctx context.Context, cfg *model.GenerationConfig) error {
+	if cfg.ExamCorrectionExamer == nil || cfg.ExamCorrectionEnd == nil || cfg.ExamCorrectionEndDays == nil {
+		stored, err := p.GenerationConfig(ctx)
+		if err != nil || stored == nil {
+			stored = &model.GenerationConfig{}
+		}
+		fillCorrectionDefaults(stored)
+		if cfg.ExamCorrectionExamer == nil {
+			cfg.ExamCorrectionExamer = stored.ExamCorrectionExamer
+		}
+		if cfg.ExamCorrectionEnd == nil {
+			cfg.ExamCorrectionEnd = stored.ExamCorrectionEnd
+		}
+		if cfg.ExamCorrectionEndDays == nil {
+			cfg.ExamCorrectionEndDays = stored.ExamCorrectionEndDays
+		}
+	}
+	if *cfg.ExamCorrectionExamer < 0 || *cfg.ExamCorrectionEnd < 0 {
+		return apierr.New(apierr.CodeInvalidInput, "Die Gewichte für die Korrekturlast dürfen nicht negativ sein; 0 schaltet sie ab.")
+	}
+	if *cfg.ExamCorrectionEndDays < 0 || *cfg.ExamCorrectionEndDays > maxCorrectionEndDays {
+		return apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Die Zahl der späten Prüfungstage muss zwischen 0 und %d liegen.", maxCorrectionEndDays))
+	}
+	return nil
 }
 
 // defaultTbauBorrowSeats is the largest SEB overflow of one start time that stays in the
@@ -197,6 +248,15 @@ func examScheduleWeights(cfg *model.GenerationConfig) examplan.Weights {
 	w.TbauFill = cfg.ExamTbauFill
 	w.Hole = cfg.ExamHole
 	w.ClosenessFalloffMin = cfg.ExamClosenessFalloffMin
+	if cfg.ExamCorrectionExamer != nil {
+		w.CorrectionPair = *cfg.ExamCorrectionExamer
+	}
+	if cfg.ExamCorrectionEnd != nil {
+		w.CorrectionEnd = *cfg.ExamCorrectionEnd
+	}
+	if cfg.ExamCorrectionEndDays != nil {
+		w.CorrectionEndDays = *cfg.ExamCorrectionEndDays
+	}
 	return w
 }
 
@@ -238,6 +298,9 @@ func (p *Plexams) SetGenerationConfig(ctx context.Context, cfg *model.Generation
 		cfg.TbauBorrowSeats = &n
 	} else if *cfg.TbauBorrowSeats < 0 || *cfg.TbauBorrowSeats > maxTbauBorrowSeats {
 		return nil, apierr.New(apierr.CodeInvalidInput, fmt.Sprintf("Der kleine Überlauf, der im T-Bau bleiben darf, muss zwischen 0 und %d Plätzen liegen.", maxTbauBorrowSeats))
+	}
+	if err := p.keepStoredCorrection(ctx, cfg); err != nil {
+		return nil, err
 	}
 	// Never store what cannot be read back: an empty heat mode is not a valid enum value,
 	// and decoding the stored json would fail on it from then on.

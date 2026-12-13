@@ -884,6 +884,12 @@ type GenerationConfig struct {
 	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
 	// EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent.
 	TbauBorrowSeats *int `json:"tbauBorrowSeats,omitempty"`
+	// Terminplan, correction load per examer: for every pair of exams of the same examer, seats·seats·lateness·lateness (lateness 0 on the first, 1 on the last exam day) times this weight. One exam at the end pulls the examer's other exams as far forward as possible. 0 = off. Always set when read (default 3); nullable so that a stored 0 can be told from a config that predates the field.
+	ExamCorrectionExamer *float64 `json:"examCorrectionExamer,omitempty"`
+	// Terminplan, correction time at the end: an exam in the last examCorrectionEndDays exam days costs seats^1.5 times this weight, rising to the last day, so small exams go to the end. 0 = off. Always set when read (default 3); nullable like examCorrectionExamer.
+	ExamCorrectionEnd *float64 `json:"examCorrectionEnd,omitempty"`
+	// Terminplan: how many exam days at the end of the period count as late (correction-end term and the generation report). 0 = off. Always set when read (default 5).
+	ExamCorrectionEndDays *int `json:"examCorrectionEndDays,omitempty"`
 	// Room plan: whether/how the summer heat constraints apply (default AUTO by semester).
 	RoomHeatMode RoomHeatConstraintMode `json:"roomHeatMode"`
 	// Room plan: penalty per unplaced seat (dominant — keep very high so everyone gets a room).
@@ -941,15 +947,21 @@ type GenerationConfigInput struct {
 	// optional so that an older client keeps working; omitted = keep the stored value.
 	TbauReductionPercent *int `json:"tbauReductionPercent,omitempty"`
 	// optional so that an older client keeps working; omitted = keep the stored value.
-	TbauBorrowSeats      *int                   `json:"tbauBorrowSeats,omitempty"`
-	RoomHeatMode         RoomHeatConstraintMode `json:"roomHeatMode"`
-	RoomUnplaced         float64                `json:"roomUnplaced"`
-	RoomBuffer           float64                `json:"roomBuffer"`
-	RoomSplit            float64                `json:"roomSplit"`
-	RoomCompaction       float64                `json:"roomCompaction"`
-	RoomHeatFloor        float64                `json:"roomHeatFloor"`
-	RoomChurn            float64                `json:"roomChurn"`
-	RoomHeatBaselineHour float64                `json:"roomHeatBaselineHour"`
+	TbauBorrowSeats *int `json:"tbauBorrowSeats,omitempty"`
+	// optional; omitted = keep the stored value.
+	ExamCorrectionExamer *float64 `json:"examCorrectionExamer,omitempty"`
+	// optional; omitted = keep the stored value.
+	ExamCorrectionEnd *float64 `json:"examCorrectionEnd,omitempty"`
+	// optional; omitted = keep the stored value.
+	ExamCorrectionEndDays *int                   `json:"examCorrectionEndDays,omitempty"`
+	RoomHeatMode          RoomHeatConstraintMode `json:"roomHeatMode"`
+	RoomUnplaced          float64                `json:"roomUnplaced"`
+	RoomBuffer            float64                `json:"roomBuffer"`
+	RoomSplit             float64                `json:"roomSplit"`
+	RoomCompaction        float64                `json:"roomCompaction"`
+	RoomHeatFloor         float64                `json:"roomHeatFloor"`
+	RoomChurn             float64                `json:"roomChurn"`
+	RoomHeatBaselineHour  float64                `json:"roomHeatBaselineHour"`
 }
 
 // Something that keeps a person from reaching the portal, or lets a login be the wrong person.

@@ -639,6 +639,9 @@ type ComplexityRoot struct {
 		ExamAdjacent            func(childComplexity int) int
 		ExamAttract             func(childComplexity int) int
 		ExamClosenessFalloffMin func(childComplexity int) int
+		ExamCorrectionEnd       func(childComplexity int) int
+		ExamCorrectionEndDays   func(childComplexity int) int
+		ExamCorrectionExamer    func(childComplexity int) int
 		ExamCrossCampus         func(childComplexity int) int
 		ExamDayFactor           func(childComplexity int) int
 		ExamHole                func(childComplexity int) int
@@ -5155,6 +5158,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.GenerationConfig.ExamClosenessFalloffMin(childComplexity), true
+	case "GenerationConfig.examCorrectionEnd":
+		if e.ComplexityRoot.GenerationConfig.ExamCorrectionEnd == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerationConfig.ExamCorrectionEnd(childComplexity), true
+	case "GenerationConfig.examCorrectionEndDays":
+		if e.ComplexityRoot.GenerationConfig.ExamCorrectionEndDays == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerationConfig.ExamCorrectionEndDays(childComplexity), true
+	case "GenerationConfig.examCorrectionExamer":
+		if e.ComplexityRoot.GenerationConfig.ExamCorrectionExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GenerationConfig.ExamCorrectionExamer(childComplexity), true
 	case "GenerationConfig.examCrossCampus":
 		if e.ComplexityRoot.GenerationConfig.ExamCrossCampus == nil {
 			break
@@ -15337,6 +15358,12 @@ type GenerationConfig {
   tbauReductionPercent: Int
   "EXaHM/SEB phase: a SEB overflow of at most this many seats per start time stays in the T-building and takes seats from the reserve (tbauReductionPercent) instead of going to the R-building -- at most half of a room's reserve. 0 = every overflow goes to the R-building. Always set when read (default 3); nullable for the same reason as tbauReductionPercent."
   tbauBorrowSeats: Int
+  "Terminplan, correction load per examer: for every pair of exams of the same examer, seats·seats·lateness·lateness (lateness 0 on the first, 1 on the last exam day) times this weight. One exam at the end pulls the examer's other exams as far forward as possible. 0 = off. Always set when read (default 3); nullable so that a stored 0 can be told from a config that predates the field."
+  examCorrectionExamer: Float
+  "Terminplan, correction time at the end: an exam in the last examCorrectionEndDays exam days costs seats^1.5 times this weight, rising to the last day, so small exams go to the end. 0 = off. Always set when read (default 3); nullable like examCorrectionExamer."
+  examCorrectionEnd: Float
+  "Terminplan: how many exam days at the end of the period count as late (correction-end term and the generation report). 0 = off. Always set when read (default 5)."
+  examCorrectionEndDays: Int
 
   # --- Room plan (roomplan) solver weights + the summer heat mode. ---
   "Room plan: whether/how the summer heat constraints apply (default AUTO by semester)."
@@ -15397,6 +15424,12 @@ input GenerationConfigInput {
   tbauReductionPercent: Int
   "optional so that an older client keeps working; omitted = keep the stored value."
   tbauBorrowSeats: Int
+  "optional; omitted = keep the stored value."
+  examCorrectionExamer: Float
+  "optional; omitted = keep the stored value."
+  examCorrectionEnd: Float
+  "optional; omitted = keep the stored value."
+  examCorrectionEndDays: Int
   roomHeatMode: RoomHeatConstraintMode!
   roomUnplaced: Float!
   roomBuffer: Float!
@@ -19551,6 +19584,12 @@ func (ec *executionContext) childFields_GenerationConfig(ctx context.Context, fi
 		return ec.fieldContext_GenerationConfig_tbauReductionPercent(ctx, field)
 	case "tbauBorrowSeats":
 		return ec.fieldContext_GenerationConfig_tbauBorrowSeats(ctx, field)
+	case "examCorrectionExamer":
+		return ec.fieldContext_GenerationConfig_examCorrectionExamer(ctx, field)
+	case "examCorrectionEnd":
+		return ec.fieldContext_GenerationConfig_examCorrectionEnd(ctx, field)
+	case "examCorrectionEndDays":
+		return ec.fieldContext_GenerationConfig_examCorrectionEndDays(ctx, field)
 	case "roomHeatMode":
 		return ec.fieldContext_GenerationConfig_roomHeatMode(ctx, field)
 	case "roomUnplaced":
@@ -36739,6 +36778,75 @@ func (ec *executionContext) _GenerationConfig_tbauBorrowSeats(ctx context.Contex
 	)
 }
 func (ec *executionContext) fieldContext_GenerationConfig_tbauBorrowSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Int")
+}
+
+func (ec *executionContext) _GenerationConfig_examCorrectionExamer(ctx context.Context, field graphql.CollectedField, obj *model.GenerationConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerationConfig_examCorrectionExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamCorrectionExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_GenerationConfig_examCorrectionExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Float")
+}
+
+func (ec *executionContext) _GenerationConfig_examCorrectionEnd(ctx context.Context, field graphql.CollectedField, obj *model.GenerationConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerationConfig_examCorrectionEnd(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamCorrectionEnd, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_GenerationConfig_examCorrectionEnd(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Float")
+}
+
+func (ec *executionContext) _GenerationConfig_examCorrectionEndDays(ctx context.Context, field graphql.CollectedField, obj *model.GenerationConfig) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GenerationConfig_examCorrectionEndDays(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamCorrectionEndDays, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_GenerationConfig_examCorrectionEndDays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("GenerationConfig", field, false, false, "Int")
 }
 
@@ -72266,7 +72374,7 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examParallelSections", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "tbauBorrowSeats", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
+	fieldsInOrder := [...]string{"iterations", "startTemp", "endTemp", "toleranceMin", "maxSpanHours", "weightMinuteBalance", "weightBeyondTolerance", "weightOverTargetFactor", "weightCoverage", "weightMaxDays", "weightPreferExamDays", "weightDistribution", "weightDaySpan", "slotTimeMode", "slotTimeEnforcement", "slotTimeWeight", "slotTimeWinterEarliest", "slotTimeSummerLatest", "slotTimeGradientWeight", "examAdjacent", "examSameDay", "examDayFactor", "examWorstCase", "examRepeatFactor", "examAttract", "examParallelSections", "examSlotLoad", "examLoadThreshold", "examUnplaced", "examCrossCampus", "examTbauFill", "examHole", "examClosenessFalloffMin", "preplanCapacityFactor", "tbauReductionPercent", "tbauBorrowSeats", "examCorrectionExamer", "examCorrectionEnd", "examCorrectionEndDays", "roomHeatMode", "roomUnplaced", "roomBuffer", "roomSplit", "roomCompaction", "roomHeatFloor", "roomChurn", "roomHeatBaselineHour"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -72525,6 +72633,27 @@ func (ec *executionContext) unmarshalInputGenerationConfigInput(ctx context.Cont
 				return it, err
 			}
 			it.TbauBorrowSeats = data
+		case "examCorrectionExamer":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("examCorrectionExamer"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExamCorrectionExamer = data
+		case "examCorrectionEnd":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("examCorrectionEnd"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExamCorrectionEnd = data
+		case "examCorrectionEndDays":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("examCorrectionEndDays"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExamCorrectionEndDays = data
 		case "roomHeatMode":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("roomHeatMode"))
 			data, err := ec.unmarshalNRoomHeatConstraintMode2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomHeatConstraintMode(ctx, v)
@@ -77697,6 +77826,21 @@ func (ec *executionContext) _GenerationConfig(ctx context.Context, sel ast.Selec
 			}
 		case "tbauBorrowSeats":
 			out.Values[i] = ec._GenerationConfig_tbauBorrowSeats(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "examCorrectionExamer":
+			out.Values[i] = ec._GenerationConfig_examCorrectionExamer(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "examCorrectionEnd":
+			out.Values[i] = ec._GenerationConfig_examCorrectionEnd(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "examCorrectionEndDays":
+			out.Values[i] = ec._GenerationConfig_examCorrectionEndDays(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

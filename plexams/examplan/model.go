@@ -43,6 +43,12 @@ type State struct {
 	// are part of Cost(), so the annealing sees them and not only the greedy start.
 	overflowTotal  float64
 	nUnplacedExahm int
+	// correction load (see correction.go): per examer the sum and the sum of squares of
+	// seats·lateness of their placed exams, and the two running totals.
+	examerSum     []float64
+	examerSq      []float64
+	corrEndTotal  float64
+	corrPairTotal float64
 }
 
 func newState(p *Problem) *State {
@@ -55,6 +61,8 @@ func newState(p *Problem) *State {
 		slotSeb:          make([]int, len(p.Slots)),
 		slotExahmOverrun: make([]int, len(p.Slots)),
 		pS:               make([]float64, len(p.Students)),
+		examerSum:        make([]float64, p.nExamers),
+		examerSq:         make([]float64, p.nExamers),
 	}
 	for i := range st.SlotOf {
 		st.SlotOf[i] = -1
@@ -160,6 +168,7 @@ func (st *State) initCost() {
 			st.timeTotal += p.timePenalty(u, s)
 		}
 	}
+	st.initCorrectionCost()
 	st.nUnplaced = 0
 	st.nUnplacedExahm = 0
 	for _, u := range p.movable {
@@ -272,6 +281,7 @@ func (st *State) moveUnit(u, newSlot int) func() {
 
 	// start-time avoidance delta: depends only on the moved unit's slot (and its seats)
 	st.timeTotal += p.timePenalty(u, newSlot) - p.timePenalty(u, old)
+	undoCorrection := st.moveCorrection(u, old, newSlot)
 
 	// slot-load + T-building-fill deltas over the (at most two) touched slots
 	loadBefore, fillBefore, overBefore := 0.0, 0.0, 0.0
@@ -343,6 +353,7 @@ func (st *State) moveUnit(u, newSlot int) func() {
 		st.nUnplaced = savedUnplaced
 		st.overflowTotal = savedOverflow
 		st.nUnplacedExahm = savedUnplacedExahm
+		undoCorrection()
 	}
 }
 
@@ -608,6 +619,7 @@ func (st *State) proposeEject(rng *rand.Rand) func() {
 // Cost is the maintained total soft objective (O(1)).
 func (st *State) Cost() float64 {
 	return st.spreadTotal + st.attractTotal + st.slotLoadTotal + st.tbauFillTotal + st.overflowTotal + st.holeTotal + st.timeTotal +
+		st.corrEndTotal + st.corrPairTotal +
 		st.P.W.Unplaced*float64(st.nUnplaced) + st.P.W.UnplacedExahm*float64(st.nUnplacedExahm)
 }
 
@@ -616,6 +628,7 @@ func (st *State) Snapshot() any {
 		slotOf: cp(st.SlotOf), slotSeats: cp(st.slotSeats), slotOwn: cp(st.slotOwn), slotExahm: cp(st.slotExahm), slotSeb: cp(st.slotSeb), slotExahmOverrun: cp(st.slotExahmOverrun),
 		pS: cpF(st.pS), spread: st.spreadTotal, attract: st.attractTotal, load: st.slotLoadTotal, fill: st.tbauFillTotal, hole: st.holeTotal, time: st.timeTotal, nUnplaced: st.nUnplaced,
 		overflow: st.overflowTotal, nUnplacedExahm: st.nUnplacedExahm,
+		examerSum: cpF(st.examerSum), examerSq: cpF(st.examerSq), corrEnd: st.corrEndTotal, corrPair: st.corrPairTotal,
 	}
 }
 
@@ -637,6 +650,10 @@ func (st *State) Restore(a any) {
 	st.nUnplaced = sn.nUnplaced
 	st.overflowTotal = sn.overflow
 	st.nUnplacedExahm = sn.nUnplacedExahm
+	copy(st.examerSum, sn.examerSum)
+	copy(st.examerSq, sn.examerSq)
+	st.corrEndTotal = sn.corrEnd
+	st.corrPairTotal = sn.corrPair
 }
 
 type snapshot struct {
@@ -644,6 +661,8 @@ type snapshot struct {
 	pS                                                               []float64
 	spread, attract, load, fill, hole, time, overflow                float64
 	nUnplaced, nUnplacedExahm                                        int
+	examerSum, examerSq                                              []float64
+	corrEnd, corrPair                                                float64
 }
 
 func cp(s []int) []int {

@@ -10,6 +10,7 @@ import (
 	set "github.com/deckarep/golang-set/v2"
 	"github.com/go-chi/chi/v5"
 	"github.com/jszwec/csvutil"
+	"github.com/obcode/plexams.go/plexams/apierr"
 	"github.com/obcode/plexams.go/plexams/csvgen"
 	"github.com/rs/zerolog/log"
 )
@@ -165,6 +166,15 @@ func (p *Plexams) HTTPDownloadCSVDraft(w http.ResponseWriter, r *http.Request) {
 		filename = "Prüfungsplanung_Änderungen_seit_ZPA-Upload_FK07.csv"
 	default:
 		http.Error(w, fmt.Sprintf("Unbekannte CSV-Art „%s“ (bekannt: draft, exahm, lba-repeater, zpa-plan-changes).", kind), http.StatusBadRequest)
+		return
+	}
+	if ae, ok := apierr.As(err); ok {
+		// a refusal with a message for the planner (e.g. an unknown upload), not a failure
+		status := http.StatusBadRequest
+		if ae.Code == apierr.CodeNotFound {
+			status = http.StatusNotFound
+		}
+		http.Error(w, ae.Message, status)
 		return
 	}
 	if err != nil {

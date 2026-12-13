@@ -33,6 +33,27 @@ create table zpa_plan_upload_exam (
     foreign key (semester_id, upload_id) references zpa_plan_upload(semester_id, id) on delete cascade
 );
 
+-- The plan already uploaded before uploads were recorded (the preliminary plan of
+-- 2026-WS) is taken from the ZPA mirror on the exam, which the nightly import keeps up
+-- to date -- once per semester that has times in the ZPA, as a base of scope zpa, dated
+-- to the last logged plan upload. Done here, so the base exists before anyone uploads
+-- again and the mirror moves on.
+insert into zpa_plan_upload (semester_id, uploaded_at, scope)
+select e.semester_id,
+       coalesce((select max(s.logged_at) from sync_log s
+                 where s.semester_id = e.semester_id and s.operation like 'zpa-upload-plan-%'), now()),
+       'zpa'
+from exam e
+where e.source = 'zpa' and e.zpa_date ~ '^\d{4}-\d{2}-\d{2}$' and e.zpa_starttime ~ '^\d{2}:\d{2}'
+group by e.semester_id;
+
+insert into zpa_plan_upload_exam (semester_id, upload_id, ancode, starttime)
+select e.semester_id, u.id, e.ancode,
+       (e.zpa_date || ' ' || e.zpa_starttime)::timestamp at time zone 'Europe/Berlin'
+from exam e
+join zpa_plan_upload u on u.semester_id = e.semester_id and u.scope = 'zpa'
+where e.source = 'zpa' and e.zpa_date ~ '^\d{4}-\d{2}-\d{2}$' and e.zpa_starttime ~ '^\d{2}:\d{2}';
+
 -- +goose Down
 
 drop table zpa_plan_upload_exam;

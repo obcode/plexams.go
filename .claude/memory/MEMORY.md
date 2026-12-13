@@ -71,3 +71,4 @@
 - [Sperrtage um 12:00](constraint-days-noon.md) — excludeDays/possibleDays liegen auf Mittag; nur nach Datum vergleichen (Validierungs-Bug 2026-12-10)
 - [Validator-Testsuite](validator-test-suite.md) — alle Validierungen mit DB-Tests seit 2026-12-10; Fixtures, Pflichtfälle, gefundene Fehler, offene Fragen
 - [exam time change undo](exam-time-change-undo.md) — manual moves recorded with old/new time in `exam_time_change`, undo from /plan/exams; rules and what is not recorded (2026-12-13)
+- [correction load](correction-load.md) — Korrekturlast terms in the Terminplan solver (per examer pairs, large exams at the end), per-member loads, calibration 2026-WS, why LA stays late (2026-12-13)

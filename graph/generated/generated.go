@@ -173,6 +173,8 @@ type ComplexityRoot struct {
 	}
 
 	BuildingLoad struct {
+		RbauPlainSeats    func(childComplexity int) int
+		RbauPlainStudents func(childComplexity int) int
 		RbauSeats         func(childComplexity int) int
 		RbauStudents      func(childComplexity int) int
 		Source            func(childComplexity int) int
@@ -3219,6 +3221,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.BlockedRoom.Starttime(childComplexity), true
 
+	case "BuildingLoad.rbauPlainSeats":
+		if e.ComplexityRoot.BuildingLoad.RbauPlainSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.RbauPlainSeats(childComplexity), true
+	case "BuildingLoad.rbauPlainStudents":
+		if e.ComplexityRoot.BuildingLoad.RbauPlainStudents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BuildingLoad.RbauPlainStudents(childComplexity), true
 	case "BuildingLoad.rbauSeats":
 		if e.ComplexityRoot.BuildingLoad.RbauSeats == nil {
 			break
@@ -14131,6 +14145,10 @@ type BuildingLoad {
   rbauStudents: Int!
   "seats of all rooms allowed in the slot that are not booked via Anny (incl. NTA rooms, labs and requested rooms) — an upper bound."
   rbauSeats: Int!
+  "students of our own exams without special room needs (no lab, EXaHM or SEB) that sit in ordinary R-building rooms; NTAs in a room of their own are not counted."
+  rbauPlainStudents: Int!
+  "seats of the ordinary rooms allowed in the slot outside the T-building: no lab, SEB, EXaHM or NTA room. Only these can take an exam without special room needs; requested rooms count only when requested for this slot."
+  rbauPlainSeats: Int!
   "students of our own exams that sit in the T-building."
   tbauStudents: Int!
   "usable seats of the T-building rooms we booked for the slot (after the reserve tbauReductionPercent); 0 = nothing booked."
@@ -18404,6 +18422,10 @@ func (ec *executionContext) childFields_BuildingLoad(ctx context.Context, field 
 		return ec.fieldContext_BuildingLoad_rbauStudents(ctx, field)
 	case "rbauSeats":
 		return ec.fieldContext_BuildingLoad_rbauSeats(ctx, field)
+	case "rbauPlainStudents":
+		return ec.fieldContext_BuildingLoad_rbauPlainStudents(ctx, field)
+	case "rbauPlainSeats":
+		return ec.fieldContext_BuildingLoad_rbauPlainSeats(ctx, field)
 	case "tbauStudents":
 		return ec.fieldContext_BuildingLoad_tbauStudents(ctx, field)
 	case "tbauSeats":
@@ -28229,6 +28251,52 @@ func (ec *executionContext) _BuildingLoad_rbauSeats(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_BuildingLoad_rbauSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_rbauPlainStudents(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_rbauPlainStudents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RbauPlainStudents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_rbauPlainStudents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BuildingLoad_rbauPlainSeats(ctx context.Context, field graphql.CollectedField, obj *model.BuildingLoad) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BuildingLoad_rbauPlainSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RbauPlainSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BuildingLoad_rbauPlainSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BuildingLoad", field, false, false, "Int")
 }
 
@@ -73804,6 +73872,16 @@ func (ec *executionContext) _BuildingLoad(ctx context.Context, sel ast.Selection
 			}
 		case "rbauSeats":
 			out.Values[i] = ec._BuildingLoad_rbauSeats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rbauPlainStudents":
+			out.Values[i] = ec._BuildingLoad_rbauPlainStudents(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rbauPlainSeats":
+			out.Values[i] = ec._BuildingLoad_rbauPlainSeats(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

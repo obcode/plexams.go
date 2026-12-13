@@ -147,6 +147,10 @@ type BuildingLoad struct {
 	RbauStudents int `json:"rbauStudents"`
 	// seats of all rooms allowed in the slot that are not booked via Anny (incl. NTA rooms, labs and requested rooms) — an upper bound.
 	RbauSeats int `json:"rbauSeats"`
+	// students of our own exams without special room needs (no lab, EXaHM or SEB) that sit in ordinary R-building rooms; NTAs in a room of their own are not counted.
+	RbauPlainStudents int `json:"rbauPlainStudents"`
+	// seats of the ordinary rooms allowed in the slot outside the T-building: no lab, SEB, EXaHM or NTA room. Only these can take an exam without special room needs; requested rooms count only when requested for this slot.
+	RbauPlainSeats int `json:"rbauPlainSeats"`
 	// students of our own exams that sit in the T-building.
 	TbauStudents int `json:"tbauStudents"`
 	// usable seats of the T-building rooms we booked for the slot (after the reserve tbauReductionPercent); 0 = nothing booked.

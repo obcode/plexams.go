@@ -103,3 +103,49 @@ func TestWeakerBuildingLoadSource(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestPlainRbauStudents(t *testing.T) {
+	isPlain := func(name string) bool { return name == "R0.007" || name == "R1.008" }
+	lab := &model.Constraints{RoomConstraints: &model.RoomConstraints{Lab: true}}
+
+	tests := []struct {
+		name string
+		exam *model.PlannedExam
+		rbau int
+		want int
+	}{
+		{"lab exam needs no plain rooms", &model.PlannedExam{Constraints: lab}, 20, 0},
+		{"room plan: only students in plain rooms", &model.PlannedExam{PlannedRooms: []*model.PlannedRoom{
+			{RoomName: "R0.007", StudentsInRoom: []string{"a", "b"}},
+			{RoomName: "R3.013", StudentsInRoom: []string{"c"}},
+			{RoomName: "R1.008", StudentsInRoom: []string{"d"}},
+		}}, 4, 3},
+		{"no plan: without NTAs in a room of their own", &model.PlannedExam{Ntas: []*model.NTA{
+			{NeedsRoomAlone: true}, {NeedsRoomAlone: false},
+		}}, 30, 29},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := plainRbauStudents(tt.exam, isPlain, tt.rbau); got != tt.want {
+				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsPlainRoom(t *testing.T) {
+	if !isPlainRoom(&model.Room{Name: "R0.007", RequestWith: model.RoomRequestTypeNone}) {
+		t.Error("ordinary room must be plain")
+	}
+	if !isPlainRoom(&model.Room{Name: "R1.046", RequestWith: model.RoomRequestTypeManagement}) {
+		t.Error("requested ordinary room must be plain")
+	}
+	for _, r := range []*model.Room{
+		{Name: "R1.009", Lab: true, Seb: true}, {Name: "R3.013", Handicap: true},
+		{Name: "T3.015", RequestWith: model.RoomRequestTypeAnny, Exahm: true}, nil,
+	} {
+		if isPlainRoom(r) {
+			t.Errorf("%v must not be plain", r)
+		}
+	}
+}

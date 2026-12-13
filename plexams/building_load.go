@@ -31,6 +31,9 @@ func (p *Plexams) BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoa
 		r := roomByName[preplancalc.NormRoomName(name)]
 		return r != nil && r.RequestWith == model.RoomRequestTypeAnny
 	}
+	isPlain := func(name string) bool {
+		return isPlainRoom(roomByName[preplancalc.NormRoomName(name)])
+	}
 
 	exams, err := p.PlannedExams(ctx)
 	if err != nil {
@@ -65,6 +68,9 @@ func (p *Plexams) BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoa
 				load.TbauSeatsPhysical += r.Seats
 			} else {
 				load.RbauSeats += r.Seats
+				if isPlainRoom(r) {
+					load.RbauPlainSeats += r.Seats
+				}
 			}
 		}
 		loads = append(loads, load)
@@ -85,6 +91,7 @@ func (p *Plexams) BuildingLoadPerSlot(ctx context.Context) ([]*model.BuildingLoa
 		}
 		load.RbauStudents += r
 		load.TbauStudents += t
+		load.RbauPlainStudents += plainRbauStudents(exam, isPlain, r)
 		load.Source = weakerBuildingLoadSource(load.Source, src)
 	}
 
@@ -123,6 +130,40 @@ func splitExamByBuilding(exam *model.PlannedExam, isTbau func(string) bool, preP
 		return 0, students, model.BuildingLoadSourceInferred, true
 	}
 	return students, 0, model.BuildingLoadSourceInferred, true
+}
+
+// isPlainRoom reports whether an exam without special room needs may use the room: an
+// R-building room that is neither a lab, SEB, EXaHM nor NTA room (roomcalc.SatisfiesConstraints
+// for an exam without room constraints, and handicap rooms are kept for NTAs).
+func isPlainRoom(r *model.Room) bool {
+	return r != nil && r.RequestWith != model.RoomRequestTypeAnny &&
+		!r.Lab && !r.Seb && !r.Exahm && !r.Handicap
+}
+
+// plainRbauStudents is the part of an exam's R-building students (rbau, from
+// splitExamByBuilding) that needs ordinary rooms: 0 for an exam with lab/EXaHM/SEB needs;
+// from the room plan the students in plain rooms; otherwise rbau without the NTAs that get
+// a room of their own.
+func plainRbauStudents(exam *model.PlannedExam, isPlain func(string) bool, rbau int) int {
+	if rc := exam.Constraints; rc != nil && rc.RoomConstraints != nil &&
+		(rc.RoomConstraints.Lab || rc.RoomConstraints.Exahm || rc.RoomConstraints.Seb) {
+		return 0
+	}
+	if len(exam.PlannedRooms) > 0 {
+		n := 0
+		for _, pr := range exam.PlannedRooms {
+			if isPlain(pr.RoomName) {
+				n += len(pr.StudentsInRoom)
+			}
+		}
+		return n
+	}
+	for _, nta := range exam.Ntas {
+		if nta != nil && nta.NeedsRoomAlone {
+			rbau--
+		}
+	}
+	return max(rbau, 0)
 }
 
 func buildingLoadSourceRank(s model.BuildingLoadSource) int {

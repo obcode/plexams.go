@@ -125,6 +125,7 @@ Mutation.setUser ADMIN
 Mutation.transitionJiraIssue PLANER
 Mutation.unblockRoomAt PLANER
 Mutation.unblockRoomAtTimes PLANER
+Mutation.undoExamTimeChange PLANER
 Mutation.unfixExamRoomsPhase PLANER
 Mutation.updateNTA PLANER
 Mutation.updatePreplanExam PLANER
@@ -170,6 +171,7 @@ Query.examRoomsPhaseState VIEWER
 Query.examScheduleConflicts VIEWER
 Query.examScheduleConstraints VIEWER
 Query.examSpreadStatistics VIEWER
+Query.examTimeChanges VIEWER
 Query.examerInPlan VIEWER
 Query.examersWithExamsPlannedByMe VIEWER
 Query.examsAt VIEWER

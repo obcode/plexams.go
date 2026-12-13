@@ -214,6 +214,22 @@ type ExamSameSlot struct {
 	OtherAncode int
 }
 
+type ExamTimeChange struct {
+	ID           int64
+	SemesterID   string
+	ChangedAt    time.Time
+	UserEmail    *string
+	Operation    string
+	Ancode       int
+	OldStarttime *time.Time
+	OldLocked    bool
+	NewStarttime *time.Time
+	NewLocked    bool
+	UndoesID     *int64
+	UndoneAt     *time.Time
+	UndoneBy     *string
+}
+
 type ExamToPlan struct {
 	SemesterID string
 	Ancode     int

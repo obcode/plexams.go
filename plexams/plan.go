@@ -35,6 +35,10 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 	if err := p.refuseFollower(ctx, ancode); err != nil {
 		return false, err
 	}
+	before, err := p.dbClient.PlanEntry(ctx, ancode)
+	if err != nil {
+		return false, err
+	}
 	// A lock survives a move by hand: it says "the generator keeps this exam where
 	// the planner put it", and moving it is exactly that. The generator never calls
 	// this for a locked exam, so its runs are unaffected.
@@ -42,6 +46,7 @@ func (p *Plexams) SetExamTime(ctx context.Context, ancode int, starttime time.Ti
 	if err != nil {
 		return false, err
 	}
+	p.recordExamTimeChange(ctx, opSetExamTime, ancode, before, entry, nil)
 	if entry.Locked {
 		if err := p.syncLinkedPreplanExam(ctx, ancode, &starttime, true); err != nil {
 			return false, err
@@ -110,10 +115,15 @@ func (p *Plexams) FixExamTime(ctx context.Context, ancode int, starttime time.Ti
 	if err := p.refuseFollower(ctx, ancode); err != nil {
 		return nil, err
 	}
+	before, err := p.dbClient.PlanEntry(ctx, ancode)
+	if err != nil {
+		return nil, err
+	}
 	entry, err := p.placeExam(ctx, ancode, starttime, true)
 	if err != nil {
 		return nil, wrapGerman(err, "Ancode %d ließ sich nicht fest auf %s setzen", ancode, slotLabelDE(starttime))
 	}
+	p.recordExamTimeChange(ctx, opFixExamTime, ancode, before, entry, nil)
 	if err := p.syncLinkedPreplanExam(ctx, ancode, &starttime, true); err != nil {
 		return nil, err
 	}

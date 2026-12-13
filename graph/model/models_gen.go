@@ -753,6 +753,30 @@ type ExamTime struct {
 	Until time.Time `json:"until"`
 }
 
+type ExamTimeChange struct {
+	ID   int       `json:"id"`
+	Time time.Time `json:"time"`
+	// Who made the change (mail address on the server, operator.* locally).
+	User *string `json:"user,omitempty"`
+	// setExamTime | fixExamTime | undo
+	Operation  string  `json:"operation"`
+	Ancode     int     `json:"ancode"`
+	Module     *string `json:"module,omitempty"`
+	MainExamer *string `json:"mainExamer,omitempty"`
+	// The time before the change; null when the exam had no time.
+	OldStarttime *time.Time `json:"oldStarttime,omitempty"`
+	OldLocked    bool       `json:"oldLocked"`
+	// The time after the change; null when an undo took the exam out of the plan.
+	NewStarttime *time.Time `json:"newStarttime,omitempty"`
+	NewLocked    bool       `json:"newLocked"`
+	// For an undo: the change it reverted.
+	UndoesID *int       `json:"undoesId,omitempty"`
+	UndoneAt *time.Time `json:"undoneAt,omitempty"`
+	UndoneBy *string    `json:"undoneBy,omitempty"`
+	// Not undone yet and the exam still sits where this change put it.
+	Undoable bool `json:"undoable"`
+}
+
 type ExamWithRegsAndRooms struct {
 	Exam              *PlannedExam   `json:"exam"`
 	NormalRegsMtknr   []string       `json:"normalRegsMtknr"`

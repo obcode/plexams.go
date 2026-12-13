@@ -1,0 +1,41 @@
+extend type Query {
+  """
+  The latest manual changes to exam times (setExamTime, fixExamTime and undos of
+  them), newest first. A limit of 0 or less returns all of them; default 20.
+  """
+  examTimeChanges(limit: Int): [ExamTimeChange!]!
+}
+
+extend type Mutation {
+  """
+  Undo a manual change to an exam time: the exam goes back to its old time (or out of
+  the plan, if it had none) with its old lock. Refused when the change is already
+  undone or the exam has been moved since. The undo is recorded as a change of its
+  own, so undoing it again is a redo.
+  """
+  undoExamTimeChange(id: Int!): ExamTimeChange!
+}
+
+type ExamTimeChange {
+  id: Int!
+  time: Time!
+  "Who made the change (mail address on the server, operator.* locally)."
+  user: String
+  "setExamTime | fixExamTime | undo"
+  operation: String!
+  ancode: Int!
+  module: String
+  mainExamer: String
+  "The time before the change; null when the exam had no time."
+  oldStarttime: Time
+  oldLocked: Boolean!
+  "The time after the change; null when an undo took the exam out of the plan."
+  newStarttime: Time
+  newLocked: Boolean!
+  "For an undo: the change it reverted."
+  undoesId: Int
+  undoneAt: Time
+  undoneBy: String
+  "Not undone yet and the exam still sits where this change put it."
+  undoable: Boolean!
+}

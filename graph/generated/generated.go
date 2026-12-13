@@ -576,6 +576,24 @@ type ComplexityRoot struct {
 		Until func(childComplexity int) int
 	}
 
+	ExamTimeChange struct {
+		Ancode       func(childComplexity int) int
+		ID           func(childComplexity int) int
+		MainExamer   func(childComplexity int) int
+		Module       func(childComplexity int) int
+		NewLocked    func(childComplexity int) int
+		NewStarttime func(childComplexity int) int
+		OldLocked    func(childComplexity int) int
+		OldStarttime func(childComplexity int) int
+		Operation    func(childComplexity int) int
+		Time         func(childComplexity int) int
+		Undoable     func(childComplexity int) int
+		UndoesID     func(childComplexity int) int
+		UndoneAt     func(childComplexity int) int
+		UndoneBy     func(childComplexity int) int
+		User         func(childComplexity int) int
+	}
+
 	ExamWithRegsAndRooms struct {
 		Exam              func(childComplexity int) int
 		NormalRegsMtknr   func(childComplexity int) int
@@ -1057,6 +1075,7 @@ type ComplexityRoot struct {
 		TransitionJiraIssue           func(childComplexity int, key string, transitionID string) int
 		UnblockRoomAt                 func(childComplexity int, room string, starttime time.Time) int
 		UnblockRoomAtTimes            func(childComplexity int, room string, starttimes []*time.Time) int
+		UndoExamTimeChange            func(childComplexity int, id int) int
 		UnfixExamRoomsPhase           func(childComplexity int) int
 		UpdateNta                     func(childComplexity int, input model.NTAInput) int
 		UpdatePreplanExam             func(childComplexity int, id int, input model.PreplanExamInput) int
@@ -1553,6 +1572,7 @@ type ComplexityRoot struct {
 		ExamScheduleConflicts         func(childComplexity int) int
 		ExamScheduleConstraints       func(childComplexity int) int
 		ExamSpreadStatistics          func(childComplexity int) int
+		ExamTimeChanges               func(childComplexity int, limit *int) int
 		ExamerInPlan                  func(childComplexity int) int
 		ExamersWithExamsPlannedByMe   func(childComplexity int) int
 		ExamsAt                       func(childComplexity int, starttime time.Time) int
@@ -2347,6 +2367,7 @@ type MutationResolver interface {
 	FixExamRoomsPhase(ctx context.Context) (int, error)
 	UnfixExamRoomsPhase(ctx context.Context) (bool, error)
 	ResetExamSchedule(ctx context.Context) (int, error)
+	UndoExamTimeChange(ctx context.Context, id int) (*model.ExamTimeChange, error)
 	SetGenerationConfig(ctx context.Context, input model.GenerationConfigInput) (*model.GenerationConfig, error)
 	SetInquiry(ctx context.Context, kind model.InquiryKind, input model.InquiryInput) (*model.Inquiry, error)
 	OpenInquiry(ctx context.Context, kind model.InquiryKind) (*model.Inquiry, error)
@@ -2496,6 +2517,7 @@ type QueryResolver interface {
 	ExamScheduleConstraints(ctx context.Context) ([]*model.OptimizerConstraint, error)
 	ExamRoomsPhaseState(ctx context.Context) (*model.ExamRoomsPhaseState, error)
 	LastExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, error)
+	ExamTimeChanges(ctx context.Context, limit *int) ([]*model.ExamTimeChange, error)
 	GenerationConfig(ctx context.Context) (*model.GenerationConfig, error)
 	Inquiries(ctx context.Context) ([]*model.Inquiry, error)
 	InquiryInboxSummary(ctx context.Context) ([]*model.InquiryInboxEntry, error)
@@ -4896,6 +4918,97 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamTime.Until(childComplexity), true
+
+	case "ExamTimeChange.ancode":
+		if e.ComplexityRoot.ExamTimeChange.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.Ancode(childComplexity), true
+	case "ExamTimeChange.id":
+		if e.ComplexityRoot.ExamTimeChange.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.ID(childComplexity), true
+	case "ExamTimeChange.mainExamer":
+		if e.ComplexityRoot.ExamTimeChange.MainExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.MainExamer(childComplexity), true
+	case "ExamTimeChange.module":
+		if e.ComplexityRoot.ExamTimeChange.Module == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.Module(childComplexity), true
+	case "ExamTimeChange.newLocked":
+		if e.ComplexityRoot.ExamTimeChange.NewLocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.NewLocked(childComplexity), true
+	case "ExamTimeChange.newStarttime":
+		if e.ComplexityRoot.ExamTimeChange.NewStarttime == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.NewStarttime(childComplexity), true
+	case "ExamTimeChange.oldLocked":
+		if e.ComplexityRoot.ExamTimeChange.OldLocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.OldLocked(childComplexity), true
+	case "ExamTimeChange.oldStarttime":
+		if e.ComplexityRoot.ExamTimeChange.OldStarttime == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.OldStarttime(childComplexity), true
+	case "ExamTimeChange.operation":
+		if e.ComplexityRoot.ExamTimeChange.Operation == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.Operation(childComplexity), true
+	case "ExamTimeChange.time":
+		if e.ComplexityRoot.ExamTimeChange.Time == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.Time(childComplexity), true
+	case "ExamTimeChange.undoable":
+		if e.ComplexityRoot.ExamTimeChange.Undoable == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.Undoable(childComplexity), true
+	case "ExamTimeChange.undoesId":
+		if e.ComplexityRoot.ExamTimeChange.UndoesID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.UndoesID(childComplexity), true
+	case "ExamTimeChange.undoneAt":
+		if e.ComplexityRoot.ExamTimeChange.UndoneAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.UndoneAt(childComplexity), true
+	case "ExamTimeChange.undoneBy":
+		if e.ComplexityRoot.ExamTimeChange.UndoneBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.UndoneBy(childComplexity), true
+	case "ExamTimeChange.user":
+		if e.ComplexityRoot.ExamTimeChange.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamTimeChange.User(childComplexity), true
 
 	case "ExamWithRegsAndRooms.exam":
 		if e.ComplexityRoot.ExamWithRegsAndRooms.Exam == nil {
@@ -7639,6 +7752,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UnblockRoomAtTimes(childComplexity, args["room"].(string), args["starttimes"].([]*time.Time)), true
+	case "Mutation.undoExamTimeChange":
+		if e.ComplexityRoot.Mutation.UndoExamTimeChange == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_undoExamTimeChange_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UndoExamTimeChange(childComplexity, args["id"].(int)), true
 	case "Mutation.unfixExamRoomsPhase":
 		if e.ComplexityRoot.Mutation.UnfixExamRoomsPhase == nil {
 			break
@@ -9804,6 +9928,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ExamSpreadStatistics(childComplexity), true
+	case "Query.examTimeChanges":
+		if e.ComplexityRoot.Query.ExamTimeChanges == nil {
+			break
+		}
+
+		args, err := ec.field_Query_examTimeChanges_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.ExamTimeChanges(childComplexity, args["limit"].(*int)), true
 	case "Query.examerInPlan":
 		if e.ComplexityRoot.Query.ExamerInPlan == nil {
 			break
@@ -15044,6 +15179,48 @@ type UnplacedExamReason {
   mainExamer: String!
 }
 `, BuiltIn: false},
+	{Name: "../exam_time_change.graphqls", Input: `extend type Query {
+  """
+  The latest manual changes to exam times (setExamTime, fixExamTime and undos of
+  them), newest first. A limit of 0 or less returns all of them; default 20.
+  """
+  examTimeChanges(limit: Int): [ExamTimeChange!]!
+}
+
+extend type Mutation {
+  """
+  Undo a manual change to an exam time: the exam goes back to its old time (or out of
+  the plan, if it had none) with its old lock. Refused when the change is already
+  undone or the exam has been moved since. The undo is recorded as a change of its
+  own, so undoing it again is a redo.
+  """
+  undoExamTimeChange(id: Int!): ExamTimeChange!
+}
+
+type ExamTimeChange {
+  id: Int!
+  time: Time!
+  "Who made the change (mail address on the server, operator.* locally)."
+  user: String
+  "setExamTime | fixExamTime | undo"
+  operation: String!
+  ancode: Int!
+  module: String
+  mainExamer: String
+  "The time before the change; null when the exam had no time."
+  oldStarttime: Time
+  oldLocked: Boolean!
+  "The time after the change; null when an undo took the exam out of the plan."
+  newStarttime: Time
+  newLocked: Boolean!
+  "For an undo: the change it reverted."
+  undoesId: Int
+  undoneAt: Time
+  undoneBy: String
+  "Not undone yet and the exam still sits where this change put it."
+  undoable: Boolean!
+}
+`, BuiltIn: false},
 	{Name: "../generation_config.graphqls", Input: `extend type Query {
   """
   Global generation tuning: the invigilation optimizer (simulated annealing)
@@ -19198,6 +19375,42 @@ func (ec *executionContext) childFields_ExamTime(ctx context.Context, field grap
 		return ec.fieldContext_ExamTime_until(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ExamTime", field.Name)
+}
+
+func (ec *executionContext) childFields_ExamTimeChange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_ExamTimeChange_id(ctx, field)
+	case "time":
+		return ec.fieldContext_ExamTimeChange_time(ctx, field)
+	case "user":
+		return ec.fieldContext_ExamTimeChange_user(ctx, field)
+	case "operation":
+		return ec.fieldContext_ExamTimeChange_operation(ctx, field)
+	case "ancode":
+		return ec.fieldContext_ExamTimeChange_ancode(ctx, field)
+	case "module":
+		return ec.fieldContext_ExamTimeChange_module(ctx, field)
+	case "mainExamer":
+		return ec.fieldContext_ExamTimeChange_mainExamer(ctx, field)
+	case "oldStarttime":
+		return ec.fieldContext_ExamTimeChange_oldStarttime(ctx, field)
+	case "oldLocked":
+		return ec.fieldContext_ExamTimeChange_oldLocked(ctx, field)
+	case "newStarttime":
+		return ec.fieldContext_ExamTimeChange_newStarttime(ctx, field)
+	case "newLocked":
+		return ec.fieldContext_ExamTimeChange_newLocked(ctx, field)
+	case "undoesId":
+		return ec.fieldContext_ExamTimeChange_undoesId(ctx, field)
+	case "undoneAt":
+		return ec.fieldContext_ExamTimeChange_undoneAt(ctx, field)
+	case "undoneBy":
+		return ec.fieldContext_ExamTimeChange_undoneBy(ctx, field)
+	case "undoable":
+		return ec.fieldContext_ExamTimeChange_undoable(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamTimeChange", field.Name)
 }
 
 func (ec *executionContext) childFields_ExamerInPlan(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -24276,6 +24489,20 @@ func (ec *executionContext) field_Mutation_unblockRoomAt_args(ctx context.Contex
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_undoExamTimeChange_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateNTA_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -24587,6 +24814,20 @@ func (ec *executionContext) field_Query_emailAttachments_args(ctx context.Contex
 		return nil, err
 	}
 	args["kind"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_examTimeChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg0
 	return args, nil
 }
 
@@ -34792,6 +35033,351 @@ func (ec *executionContext) fieldContext_ExamTime_until(_ context.Context, field
 	return graphql.NewScalarFieldContext("ExamTime", field, false, false, "Time")
 }
 
+func (ec *executionContext) _ExamTimeChange_id(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamTimeChange_time(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_time(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Time, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_time(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamTimeChange_user(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamTimeChange_operation(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_operation(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Operation, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_operation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamTimeChange_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamTimeChange_module(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_module(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Module, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_module(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamTimeChange_mainExamer(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_mainExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MainExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_mainExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamTimeChange_oldStarttime(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_oldStarttime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OldStarttime, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_oldStarttime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamTimeChange_oldLocked(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_oldLocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OldLocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_oldLocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamTimeChange_newStarttime(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_newStarttime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewStarttime, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_newStarttime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamTimeChange_newLocked(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_newLocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewLocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_newLocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamTimeChange_undoesId(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_undoesId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UndoesID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_undoesId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamTimeChange_undoneAt(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_undoneAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UndoneAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_undoneAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamTimeChange_undoneBy(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_undoneBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UndoneBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_undoneBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamTimeChange_undoable(ctx context.Context, field graphql.CollectedField, obj *model.ExamTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamTimeChange_undoable(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Undoable, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamTimeChange_undoable(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamTimeChange", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _ExamWithRegsAndRooms_exam(ctx context.Context, field graphql.CollectedField, obj *model.ExamWithRegsAndRooms) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -42283,6 +42869,50 @@ func (ec *executionContext) _Mutation_resetExamSchedule(ctx context.Context, fie
 }
 func (ec *executionContext) fieldContext_Mutation_resetExamSchedule(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Int")
+}
+
+func (ec *executionContext) _Mutation_undoExamTimeChange(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_undoExamTimeChange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UndoExamTimeChange(ctx, fc.Args["id"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamTimeChange) graphql.Marshaler {
+			return ec.marshalNExamTimeChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamTimeChange(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_undoExamTimeChange(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamTimeChange(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_undoExamTimeChange_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Mutation_setGenerationConfig(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -54958,6 +55588,50 @@ func (ec *executionContext) fieldContext_Query_lastExamRoomsPhaseRun(_ context.C
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_ExamRoomsPhaseRun(ctx, field)
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_examTimeChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_examTimeChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().ExamTimeChanges(ctx, fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ExamTimeChange) graphql.Marshaler {
+			return ec.marshalNExamTimeChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamTimeChangeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_examTimeChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamTimeChange(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_examTimeChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -76441,6 +77115,109 @@ func (ec *executionContext) _ExamTime(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var examTimeChangeImplementors = []string{"ExamTimeChange"}
+
+func (ec *executionContext) _ExamTimeChange(ctx context.Context, sel ast.SelectionSet, obj *model.ExamTimeChange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examTimeChangeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamTimeChange")
+		case "id":
+			out.Values[i] = ec._ExamTimeChange_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "time":
+			out.Values[i] = ec._ExamTimeChange_time(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "user":
+			out.Values[i] = ec._ExamTimeChange_user(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "operation":
+			out.Values[i] = ec._ExamTimeChange_operation(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ancode":
+			out.Values[i] = ec._ExamTimeChange_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "module":
+			out.Values[i] = ec._ExamTimeChange_module(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mainExamer":
+			out.Values[i] = ec._ExamTimeChange_mainExamer(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "oldStarttime":
+			out.Values[i] = ec._ExamTimeChange_oldStarttime(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "oldLocked":
+			out.Values[i] = ec._ExamTimeChange_oldLocked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "newStarttime":
+			out.Values[i] = ec._ExamTimeChange_newStarttime(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "newLocked":
+			out.Values[i] = ec._ExamTimeChange_newLocked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "undoesId":
+			out.Values[i] = ec._ExamTimeChange_undoesId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "undoneAt":
+			out.Values[i] = ec._ExamTimeChange_undoneAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "undoneBy":
+			out.Values[i] = ec._ExamTimeChange_undoneBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "undoable":
+			out.Values[i] = ec._ExamTimeChange_undoable(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var examWithRegsAndRoomsImplementors = []string{"ExamWithRegsAndRooms"}
 
 func (ec *executionContext) _ExamWithRegsAndRooms(ctx context.Context, sel ast.SelectionSet, obj *model.ExamWithRegsAndRooms) graphql.Marshaler {
@@ -79020,6 +79797,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "resetExamSchedule":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_resetExamSchedule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "undoExamTimeChange":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_undoExamTimeChange(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -82916,6 +83700,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_lastExamRoomsPhaseRun(ctx, field)
+				})
+		case "examTimeChanges":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_examTimeChanges(ctx, field)
 				})
 		case "generationConfig":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -88782,6 +89572,30 @@ func (ec *executionContext) marshalNExamTime2ᚖgithubᚗcomᚋobcodeᚋplexams�
 		return graphql.Null
 	}
 	return ec._ExamTime(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNExamTimeChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamTimeChangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ExamTimeChange) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNExamTimeChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamTimeChange(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNExamTimeChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamTimeChange(ctx context.Context, sel ast.SelectionSet, v *model.ExamTimeChange) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExamTimeChange!")
+		return graphql.Null
+	}
+	return ec._ExamTimeChange(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNExamerInPlan2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamerInPlan(ctx context.Context, sel ast.SelectionSet, v *model.ExamerInPlan) graphql.Marshaler {

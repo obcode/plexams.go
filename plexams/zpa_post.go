@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/apierr"
@@ -211,6 +212,28 @@ func uploadPlanCondition(withRooms, withInvigilators, draftSent bool) string {
 	}
 }
 
+// zpaUploadStart says whether a planned exam goes to the ZPA with the plan and at which
+// time: not without a time, not if another faculty plans it, not for local pseudo exams
+// (ancode >= 1000) and not when marked "do not publish" (doNotPublish then reports that).
+// The plan comparison (zpaPlanChanges) uses the same rule, so both see the same exams.
+func zpaUploadStart(exam *model.PlannedExam) (start time.Time, ok, doNotPublish bool) {
+	if exam.PlanEntry == nil {
+		return time.Time{}, false, false
+	}
+	if exam.Constraints != nil && exam.Constraints.NotPlannedByMe {
+		return time.Time{}, false, false
+	}
+	if exam.Ancode >= 1000 {
+		return time.Time{}, false, false
+	}
+	if exam.Constraints != nil && exam.Constraints.DoNotPublish {
+		return time.Time{}, false, true
+	}
+	// absolute start time is the source of truth in the time-based model
+	start, ok = planEntryStart(exam.PlanEntry)
+	return start, ok, false
+}
+
 func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, upload bool, reporter Reporter) ([]*model.ZPAExamPlan, error) {
 	what := "Prüfungen"
 	if withInvigilators {
@@ -232,22 +255,10 @@ func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, u
 
 	exams := make([]*model.ZPAExamPlan, 0)
 	for _, exam := range plannedExams {
-		if exam.PlanEntry == nil {
-			continue
-		}
-		if exam.Constraints != nil && exam.Constraints.NotPlannedByMe {
-			continue
-		}
-		if exam.Ancode >= 1000 {
-			continue
-		}
-		if exam.Constraints != nil && exam.Constraints.DoNotPublish {
+		start, ok, doNotPublish := zpaUploadStart(exam)
+		if doNotPublish {
 			reporter.Printf("wird nicht übertragen (als „nicht veröffentlichen“ markiert): Ancode %d", exam.Ancode)
-			continue
 		}
-
-		// absolute start time is the source of truth in the time-based model
-		start, ok := planEntryStart(exam.PlanEntry)
 		if !ok {
 			continue
 		}
@@ -420,6 +431,7 @@ func (p *Plexams) UploadPlan(ctx context.Context, withRooms, withInvigilators, u
 			OK:        true,
 			Summary:   fmt.Sprintf("%d Prüfungen hochgeladen (%s)", len(exams), what),
 		})
+		p.recordZPAPlanUpload(ctx, scope, withRooms, exams, reporter)
 		p.markCondition(ctx, uploadPlanCondition(withRooms, withInvigilators, p.conditionDone(ctx, condDraftSent)))
 	} else {
 		reporter.StopProgress(fmt.Sprintf("Probelauf: %d Prüfungen zusammengestellt, nichts übertragen", len(exams)))

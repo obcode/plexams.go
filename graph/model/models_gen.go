@@ -2329,6 +2329,42 @@ type ZPAInvigilator struct {
 	HasSubmittedRequirements bool     `json:"hasSubmittedRequirements"`
 }
 
+type ZPAPlanChange struct {
+	Kind ZPAPlanChangeKind `json:"kind"`
+	// the ZPA ancode
+	Ancode     int    `json:"ancode"`
+	Module     string `json:"module"`
+	MainExamer string `json:"mainExamer"`
+	// the programs (ZPA groups) of the exam
+	Programs []string `json:"programs"`
+	// time in the upload; null for ADDED
+	Before *time.Time `json:"before,omitempty"`
+	// time now; null for REMOVED
+	After       *time.Time `json:"after,omitempty"`
+	RoomsBefore []string   `json:"roomsBefore"`
+	RoomsAfter  []string   `json:"roomsAfter"`
+}
+
+type ZPAPlanChanges struct {
+	Base *ZPAPlanUpload `json:"base"`
+	// sorted by the earlier of before and after, then ancode
+	Changes []*ZPAPlanChange `json:"changes"`
+}
+
+// A recorded plan upload to the ZPA, or a base read back from the ZPA (scope zpa).
+type ZPAPlanUpload struct {
+	ID         int       `json:"id"`
+	UploadedAt time.Time `json:"uploadedAt"`
+	// Who uploaded (mail address on the server, operator.* locally).
+	User *string `json:"user,omitempty"`
+	// exams | exams-rooms | exams-rooms-invigilators | zpa
+	Scope string `json:"scope"`
+	// number of exams in the upload
+	Exams int `json:"exams"`
+	// whether the upload carried rooms, so rooms are compared too
+	WithRooms bool `json:"withRooms"`
+}
+
 // One Primuss exam (per Sammelliste) whose registrations are not or only partly uploaded.
 type ZPARegNotSent struct {
 	Kind ZPARegNotSentKind `json:"kind"`
@@ -3601,6 +3637,69 @@ func (e *ValidationLevel) UnmarshalJSON(b []byte) error {
 }
 
 func (e ValidationLevel) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ZPAPlanChangeKind string
+
+const (
+	// another time
+	ZPAPlanChangeKindMoved ZPAPlanChangeKind = "MOVED"
+	// planned now, not in the upload
+	ZPAPlanChangeKindAdded ZPAPlanChangeKind = "ADDED"
+	// in the upload, not planned (or not published) now
+	ZPAPlanChangeKindRemoved ZPAPlanChangeKind = "REMOVED"
+	// same time, other rooms
+	ZPAPlanChangeKindRooms ZPAPlanChangeKind = "ROOMS"
+)
+
+var AllZPAPlanChangeKind = []ZPAPlanChangeKind{
+	ZPAPlanChangeKindMoved,
+	ZPAPlanChangeKindAdded,
+	ZPAPlanChangeKindRemoved,
+	ZPAPlanChangeKindRooms,
+}
+
+func (e ZPAPlanChangeKind) IsValid() bool {
+	switch e {
+	case ZPAPlanChangeKindMoved, ZPAPlanChangeKindAdded, ZPAPlanChangeKindRemoved, ZPAPlanChangeKindRooms:
+		return true
+	}
+	return false
+}
+
+func (e ZPAPlanChangeKind) String() string {
+	return string(e)
+}
+
+func (e *ZPAPlanChangeKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ZPAPlanChangeKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ZPAPlanChangeKind", str)
+	}
+	return nil
+}
+
+func (e ZPAPlanChangeKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ZPAPlanChangeKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ZPAPlanChangeKind) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

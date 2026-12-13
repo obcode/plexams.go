@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	set "github.com/deckarep/golang-set/v2"
@@ -150,8 +151,20 @@ func (p *Plexams) HTTPDownloadCSVDraft(w http.ResponseWriter, r *http.Request) {
 	case "lba-repeater":
 		data, err = p.CsvForLBARepeaterBytes(r.Context())
 		filename = "Prüfungsplanung_LBA_Repeater_FK07.csv"
+	case "zpa-plan-changes":
+		var uploadID *int
+		if s := r.URL.Query().Get("upload"); s != "" {
+			id, convErr := strconv.Atoi(s)
+			if convErr != nil {
+				http.Error(w, fmt.Sprintf("„%s“ ist keine Upload-Nummer.", s), http.StatusBadRequest)
+				return
+			}
+			uploadID = &id
+		}
+		data, err = p.CsvForZPAPlanChangesBytes(r.Context(), uploadID)
+		filename = "Prüfungsplanung_Änderungen_seit_ZPA-Upload_FK07.csv"
 	default:
-		http.Error(w, fmt.Sprintf("Unbekannte CSV-Art „%s“ (bekannt: draft, exahm, lba-repeater).", kind), http.StatusBadRequest)
+		http.Error(w, fmt.Sprintf("Unbekannte CSV-Art „%s“ (bekannt: draft, exahm, lba-repeater, zpa-plan-changes).", kind), http.StatusBadRequest)
 		return
 	}
 	if err != nil {

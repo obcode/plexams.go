@@ -56,6 +56,7 @@ Mutation.prePlanInvigilation PLANER
 Mutation.prePlanInvigilationAt PLANER
 Mutation.prePlanRoom PLANER
 Mutation.reapplyInquirySubmission PLANER
+Mutation.recordZPAPlanFromZPA PLANER
 Mutation.removeExamDuration PLANER
 Mutation.removeExamsCanShareSlot PLANER
 Mutation.removeJointLink PLANER
@@ -285,6 +286,8 @@ Query.zpaExamsByType VIEWER
 Query.zpaExamsNotToPlan VIEWER
 Query.zpaExamsPlaningStatusUnknown VIEWER
 Query.zpaExamsToPlanWithConstraints VIEWER
+Query.zpaPlanChanges VIEWER
+Query.zpaPlanUploads VIEWER
 Query.zpaRegRejections VIEWER
 Query.zpaRegsNotSent VIEWER
 Subscription.assignInvigilations PLANER

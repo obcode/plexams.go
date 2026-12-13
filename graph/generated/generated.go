@@ -1009,6 +1009,7 @@ type ComplexityRoot struct {
 		PrePlanInvigilationAt         func(childComplexity int, starttime time.Time, roomName *string) int
 		PrePlanRoom                   func(childComplexity int, ancode int, roomName string, reserve bool, mtknr *string, seats *int) int
 		ReapplyInquirySubmission      func(childComplexity int, id int) int
+		RecordZPAPlanFromZpa          func(childComplexity int) int
 		RemoveExamDuration            func(childComplexity int, ancode int) int
 		RemoveExamsCanShareSlot       func(childComplexity int, ancode1 int, ancode2 int) int
 		RemoveJointLink               func(childComplexity int, program string, primussAncode int) int
@@ -1689,6 +1690,8 @@ type ComplexityRoot struct {
 		ZpaExamsNotToPlan             func(childComplexity int) int
 		ZpaExamsPlaningStatusUnknown  func(childComplexity int) int
 		ZpaExamsToPlanWithConstraints func(childComplexity int) int
+		ZpaPlanChanges                func(childComplexity int, uploadID *int) int
+		ZpaPlanUploads                func(childComplexity int) int
 		ZpaRegRejections              func(childComplexity int) int
 		ZpaRegsNotSent                func(childComplexity int) int
 	}
@@ -2261,6 +2264,32 @@ type ComplexityRoot struct {
 		Teacher                  func(childComplexity int) int
 	}
 
+	ZPAPlanChange struct {
+		After       func(childComplexity int) int
+		Ancode      func(childComplexity int) int
+		Before      func(childComplexity int) int
+		Kind        func(childComplexity int) int
+		MainExamer  func(childComplexity int) int
+		Module      func(childComplexity int) int
+		Programs    func(childComplexity int) int
+		RoomsAfter  func(childComplexity int) int
+		RoomsBefore func(childComplexity int) int
+	}
+
+	ZPAPlanChanges struct {
+		Base    func(childComplexity int) int
+		Changes func(childComplexity int) int
+	}
+
+	ZPAPlanUpload struct {
+		Exams      func(childComplexity int) int
+		ID         func(childComplexity int) int
+		Scope      func(childComplexity int) int
+		UploadedAt func(childComplexity int) int
+		User       func(childComplexity int) int
+		WithRooms  func(childComplexity int) int
+	}
+
 	ZPAPrimussAncodes struct {
 		Ancode  func(childComplexity int) int
 		Program func(childComplexity int) int
@@ -2464,6 +2493,7 @@ type MutationResolver interface {
 	CarryOverTodos(ctx context.Context, fromSemester string) (int, error)
 	AddZpaExamToPlan(ctx context.Context, ancode int) (bool, error)
 	RmZpaExamFromPlan(ctx context.Context, ancode int) (bool, error)
+	RecordZPAPlanFromZpa(ctx context.Context) (*model.ZPAPlanUpload, error)
 }
 type PlannedExamResolver interface {
 	MainExamer(ctx context.Context, obj *model.PlannedExam) (*model.Teacher, error)
@@ -2623,6 +2653,8 @@ type QueryResolver interface {
 	ZpaRegRejections(ctx context.Context) ([]*model.ZPARegRejection, error)
 	ZpaRegsNotSent(ctx context.Context) ([]*model.ZPARegNotSent, error)
 	SyncLog(ctx context.Context, limit *int) ([]*model.SyncLogEntry, error)
+	ZpaPlanUploads(ctx context.Context) ([]*model.ZPAPlanUpload, error)
+	ZpaPlanChanges(ctx context.Context, uploadID *int) (*model.ZPAPlanChanges, error)
 }
 type RoomsForSlotResolver interface {
 	Rooms(ctx context.Context, obj *model.RoomsForSlot) ([]*model.Room, error)
@@ -7064,6 +7096,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ReapplyInquirySubmission(childComplexity, args["id"].(int)), true
+	case "Mutation.recordZPAPlanFromZPA":
+		if e.ComplexityRoot.Mutation.RecordZPAPlanFromZpa == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.RecordZPAPlanFromZpa(childComplexity), true
 	case "Mutation.removeExamDuration":
 		if e.ComplexityRoot.Mutation.RemoveExamDuration == nil {
 			break
@@ -10844,6 +10882,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ZpaExamsToPlanWithConstraints(childComplexity), true
+	case "Query.zpaPlanChanges":
+		if e.ComplexityRoot.Query.ZpaPlanChanges == nil {
+			break
+		}
+
+		args, err := ec.field_Query_zpaPlanChanges_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.ZpaPlanChanges(childComplexity, args["uploadId"].(*int)), true
+	case "Query.zpaPlanUploads":
+		if e.ComplexityRoot.Query.ZpaPlanUploads == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.ZpaPlanUploads(childComplexity), true
 	case "Query.zpaRegRejections":
 		if e.ComplexityRoot.Query.ZpaRegRejections == nil {
 			break
@@ -13411,6 +13466,111 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ZPAInvigilator.Teacher(childComplexity), true
+
+	case "ZPAPlanChange.after":
+		if e.ComplexityRoot.ZPAPlanChange.After == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.After(childComplexity), true
+	case "ZPAPlanChange.ancode":
+		if e.ComplexityRoot.ZPAPlanChange.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.Ancode(childComplexity), true
+	case "ZPAPlanChange.before":
+		if e.ComplexityRoot.ZPAPlanChange.Before == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.Before(childComplexity), true
+	case "ZPAPlanChange.kind":
+		if e.ComplexityRoot.ZPAPlanChange.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.Kind(childComplexity), true
+	case "ZPAPlanChange.mainExamer":
+		if e.ComplexityRoot.ZPAPlanChange.MainExamer == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.MainExamer(childComplexity), true
+	case "ZPAPlanChange.module":
+		if e.ComplexityRoot.ZPAPlanChange.Module == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.Module(childComplexity), true
+	case "ZPAPlanChange.programs":
+		if e.ComplexityRoot.ZPAPlanChange.Programs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.Programs(childComplexity), true
+	case "ZPAPlanChange.roomsAfter":
+		if e.ComplexityRoot.ZPAPlanChange.RoomsAfter == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.RoomsAfter(childComplexity), true
+	case "ZPAPlanChange.roomsBefore":
+		if e.ComplexityRoot.ZPAPlanChange.RoomsBefore == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChange.RoomsBefore(childComplexity), true
+
+	case "ZPAPlanChanges.base":
+		if e.ComplexityRoot.ZPAPlanChanges.Base == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChanges.Base(childComplexity), true
+	case "ZPAPlanChanges.changes":
+		if e.ComplexityRoot.ZPAPlanChanges.Changes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanChanges.Changes(childComplexity), true
+
+	case "ZPAPlanUpload.exams":
+		if e.ComplexityRoot.ZPAPlanUpload.Exams == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.Exams(childComplexity), true
+	case "ZPAPlanUpload.id":
+		if e.ComplexityRoot.ZPAPlanUpload.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.ID(childComplexity), true
+	case "ZPAPlanUpload.scope":
+		if e.ComplexityRoot.ZPAPlanUpload.Scope == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.Scope(childComplexity), true
+	case "ZPAPlanUpload.uploadedAt":
+		if e.ComplexityRoot.ZPAPlanUpload.UploadedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.UploadedAt(childComplexity), true
+	case "ZPAPlanUpload.user":
+		if e.ComplexityRoot.ZPAPlanUpload.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.User(childComplexity), true
+	case "ZPAPlanUpload.withRooms":
+		if e.ComplexityRoot.ZPAPlanUpload.WithRooms == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ZPAPlanUpload.WithRooms(childComplexity), true
 
 	case "ZPAPrimussAncodes.ancode":
 		if e.ComplexityRoot.ZPAPrimussAncodes.Ancode == nil {
@@ -18332,6 +18492,73 @@ type ZPAStudent {
   group: String!
 }
 `, BuiltIn: false},
+	{Name: "../zpa_plan_changes.graphqls", Input: `extend type Query {
+  "The recorded plan uploads to the ZPA of the semester, newest first: the bases zpaPlanChanges can compare against."
+  zpaPlanUploads: [ZPAPlanUpload!]!
+  """
+  What changed in the plan since an upload to the ZPA (default: the first recorded one):
+  exams with another time, exams added to or taken out of the plan and -- if that upload
+  carried rooms -- exams with other rooms. The current plan is taken as the upload would
+  send it now. Null when no upload is recorded yet.
+  """
+  zpaPlanChanges(uploadId: Int): ZPAPlanChanges
+}
+
+extend type Mutation {
+  """
+  Record the plan as it stands in the ZPA right now as a comparison base -- for an upload
+  made before uploads were recorded. Reads the times live from the ZPA.
+  """
+  recordZPAPlanFromZPA: ZPAPlanUpload!
+}
+
+"A recorded plan upload to the ZPA, or a base read back from the ZPA (scope zpa)."
+type ZPAPlanUpload {
+  id: Int!
+  uploadedAt: Time!
+  "Who uploaded (mail address on the server, operator.* locally)."
+  user: String
+  "exams | exams-rooms | exams-rooms-invigilators | zpa"
+  scope: String!
+  "number of exams in the upload"
+  exams: Int!
+  "whether the upload carried rooms, so rooms are compared too"
+  withRooms: Boolean!
+}
+
+enum ZPAPlanChangeKind {
+  "another time"
+  MOVED
+  "planned now, not in the upload"
+  ADDED
+  "in the upload, not planned (or not published) now"
+  REMOVED
+  "same time, other rooms"
+  ROOMS
+}
+
+type ZPAPlanChange {
+  kind: ZPAPlanChangeKind!
+  "the ZPA ancode"
+  ancode: Int!
+  module: String!
+  mainExamer: String!
+  "the programs (ZPA groups) of the exam"
+  programs: [String!]!
+  "time in the upload; null for ADDED"
+  before: Time
+  "time now; null for REMOVED"
+  after: Time
+  roomsBefore: [String!]!
+  roomsAfter: [String!]!
+}
+
+type ZPAPlanChanges {
+  base: ZPAPlanUpload!
+  "sorted by the earlier of before and after, then ancode"
+  changes: [ZPAPlanChange!]!
+}
+`, BuiltIn: false},
 	{Name: "../zpa_transfer.graphqls", Input: `# ZPA up- and downloads as subscriptions: they stream their progress the same way
 # as the command line (and as generation/validation). Each refuses to run while a
 # validation is in progress, so an upload and the ZPA validation that checks it
@@ -22046,6 +22273,58 @@ func (ec *executionContext) childFields_ZPAInvigilator(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type ZPAInvigilator", field.Name)
 }
 
+func (ec *executionContext) childFields_ZPAPlanChange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_ZPAPlanChange_kind(ctx, field)
+	case "ancode":
+		return ec.fieldContext_ZPAPlanChange_ancode(ctx, field)
+	case "module":
+		return ec.fieldContext_ZPAPlanChange_module(ctx, field)
+	case "mainExamer":
+		return ec.fieldContext_ZPAPlanChange_mainExamer(ctx, field)
+	case "programs":
+		return ec.fieldContext_ZPAPlanChange_programs(ctx, field)
+	case "before":
+		return ec.fieldContext_ZPAPlanChange_before(ctx, field)
+	case "after":
+		return ec.fieldContext_ZPAPlanChange_after(ctx, field)
+	case "roomsBefore":
+		return ec.fieldContext_ZPAPlanChange_roomsBefore(ctx, field)
+	case "roomsAfter":
+		return ec.fieldContext_ZPAPlanChange_roomsAfter(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPAPlanChange", field.Name)
+}
+
+func (ec *executionContext) childFields_ZPAPlanChanges(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "base":
+		return ec.fieldContext_ZPAPlanChanges_base(ctx, field)
+	case "changes":
+		return ec.fieldContext_ZPAPlanChanges_changes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPAPlanChanges", field.Name)
+}
+
+func (ec *executionContext) childFields_ZPAPlanUpload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_ZPAPlanUpload_id(ctx, field)
+	case "uploadedAt":
+		return ec.fieldContext_ZPAPlanUpload_uploadedAt(ctx, field)
+	case "user":
+		return ec.fieldContext_ZPAPlanUpload_user(ctx, field)
+	case "scope":
+		return ec.fieldContext_ZPAPlanUpload_scope(ctx, field)
+	case "exams":
+		return ec.fieldContext_ZPAPlanUpload_exams(ctx, field)
+	case "withRooms":
+		return ec.fieldContext_ZPAPlanUpload_withRooms(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ZPAPlanUpload", field.Name)
+}
+
 func (ec *executionContext) childFields_ZPAPrimussAncodes(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "program":
@@ -25585,6 +25864,20 @@ func (ec *executionContext) field_Query_zpaExams_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["fromZPA"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_zpaPlanChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "uploadId",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["uploadId"] = arg0
 	return args, nil
 }
 
@@ -46962,6 +47255,38 @@ func (ec *executionContext) fieldContext_Mutation_rmZpaExamFromPlan(ctx context.
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_recordZPAPlanFromZPA(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_recordZPAPlanFromZPA(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().RecordZPAPlanFromZpa(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ZPAPlanUpload) graphql.Marshaler {
+			return ec.marshalNZPAPlanUpload2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUpload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_recordZPAPlanFromZPA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAPlanUpload(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MutationLogArg_key(ctx context.Context, field graphql.CollectedField, obj *model.MutationLogArg) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -59455,6 +59780,82 @@ func (ec *executionContext) fieldContext_Query_syncLog(ctx context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_zpaPlanUploads(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_zpaPlanUploads(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().ZpaPlanUploads(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ZPAPlanUpload) graphql.Marshaler {
+			return ec.marshalNZPAPlanUpload2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUploadᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_zpaPlanUploads(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAPlanUpload(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_zpaPlanChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_zpaPlanChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().ZpaPlanChanges(ctx, fc.Args["uploadId"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ZPAPlanChanges) graphql.Marshaler {
+			return ec.marshalOZPAPlanChanges2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChanges(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_zpaPlanChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAPlanChanges(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_zpaPlanChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -69800,6 +70201,415 @@ func (ec *executionContext) _ZPAInvigilator_hasSubmittedRequirements(ctx context
 }
 func (ec *executionContext) fieldContext_ZPAInvigilator_hasSubmittedRequirements(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ZPAInvigilator", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ZPAPlanChange_kind(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.ZPAPlanChangeKind) graphql.Marshaler {
+			return ec.marshalNZPAPlanChangeKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChangeKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "ZPAPlanChangeKind")
+}
+
+func (ec *executionContext) _ZPAPlanChange_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAPlanChange_module(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_module(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Module, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_module(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanChange_mainExamer(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_mainExamer(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MainExamer, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_mainExamer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanChange_programs(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_programs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Programs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_programs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanChange_before(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_before(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Before, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_before(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ZPAPlanChange_after(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_after(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.After, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_after(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ZPAPlanChange_roomsBefore(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_roomsBefore(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RoomsBefore, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_roomsBefore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanChange_roomsAfter(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChange_roomsAfter(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RoomsAfter, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChange_roomsAfter(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanChanges_base(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChanges) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChanges_base(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Base, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ZPAPlanUpload) graphql.Marshaler {
+			return ec.marshalNZPAPlanUpload2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUpload(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChanges_base(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ZPAPlanChanges",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAPlanUpload(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ZPAPlanChanges_changes(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanChanges) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanChanges_changes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Changes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ZPAPlanChange) graphql.Marshaler {
+			return ec.marshalNZPAPlanChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChangeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanChanges_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ZPAPlanChanges",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAPlanChange(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ZPAPlanUpload_id(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAPlanUpload_uploadedAt(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_uploadedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UploadedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_uploadedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ZPAPlanUpload_user(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanUpload_scope(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_scope(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Scope, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_scope(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "String")
+}
+
+func (ec *executionContext) _ZPAPlanUpload_exams(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_exams(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Exams, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_exams(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ZPAPlanUpload_withRooms(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPlanUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ZPAPlanUpload_withRooms(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WithRooms, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ZPAPlanUpload_withRooms(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ZPAPlanUpload", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _ZPAPrimussAncodes_program(ctx context.Context, field graphql.CollectedField, obj *model.ZPAPrimussAncodes) (ret graphql.Marshaler) {
@@ -80603,6 +81413,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "recordZPAPlanFromZPA":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_recordZPAPlanFromZPA(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -84463,6 +85280,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_syncLog(ctx, field)
 				})
+		case "zpaPlanUploads":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_zpaPlanUploads(ctx, field)
+				})
+		case "zpaPlanChanges":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_zpaPlanChanges(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -87896,6 +88725,175 @@ func (ec *executionContext) _ZPAInvigilator(ctx context.Context, sel ast.Selecti
 			}
 		case "hasSubmittedRequirements":
 			out.Values[i] = ec._ZPAInvigilator_hasSubmittedRequirements(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var zPAPlanChangeImplementors = []string{"ZPAPlanChange"}
+
+func (ec *executionContext) _ZPAPlanChange(ctx context.Context, sel ast.SelectionSet, obj *model.ZPAPlanChange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPAPlanChangeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPAPlanChange")
+		case "kind":
+			out.Values[i] = ec._ZPAPlanChange_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ancode":
+			out.Values[i] = ec._ZPAPlanChange_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "module":
+			out.Values[i] = ec._ZPAPlanChange_module(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "mainExamer":
+			out.Values[i] = ec._ZPAPlanChange_mainExamer(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "programs":
+			out.Values[i] = ec._ZPAPlanChange_programs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "before":
+			out.Values[i] = ec._ZPAPlanChange_before(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "after":
+			out.Values[i] = ec._ZPAPlanChange_after(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "roomsBefore":
+			out.Values[i] = ec._ZPAPlanChange_roomsBefore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "roomsAfter":
+			out.Values[i] = ec._ZPAPlanChange_roomsAfter(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var zPAPlanChangesImplementors = []string{"ZPAPlanChanges"}
+
+func (ec *executionContext) _ZPAPlanChanges(ctx context.Context, sel ast.SelectionSet, obj *model.ZPAPlanChanges) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPAPlanChangesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPAPlanChanges")
+		case "base":
+			out.Values[i] = ec._ZPAPlanChanges_base(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "changes":
+			out.Values[i] = ec._ZPAPlanChanges_changes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var zPAPlanUploadImplementors = []string{"ZPAPlanUpload"}
+
+func (ec *executionContext) _ZPAPlanUpload(ctx context.Context, sel ast.SelectionSet, obj *model.ZPAPlanUpload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, zPAPlanUploadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ZPAPlanUpload")
+		case "id":
+			out.Values[i] = ec._ZPAPlanUpload_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "uploadedAt":
+			out.Values[i] = ec._ZPAPlanUpload_uploadedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "user":
+			out.Values[i] = ec._ZPAPlanUpload_user(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "scope":
+			out.Values[i] = ec._ZPAPlanUpload_scope(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exams":
+			out.Values[i] = ec._ZPAPlanUpload_exams(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "withRooms":
+			out.Values[i] = ec._ZPAPlanUpload_withRooms(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -92822,6 +93820,64 @@ func (ec *executionContext) marshalNZPAInvigilator2ᚖgithubᚗcomᚋobcodeᚋpl
 	return ec._ZPAInvigilator(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNZPAPlanChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ZPAPlanChange) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNZPAPlanChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChange(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNZPAPlanChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChange(ctx context.Context, sel ast.SelectionSet, v *model.ZPAPlanChange) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ZPAPlanChange!")
+		return graphql.Null
+	}
+	return ec._ZPAPlanChange(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNZPAPlanChangeKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChangeKind(ctx context.Context, v any) (model.ZPAPlanChangeKind, error) {
+	var res model.ZPAPlanChangeKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNZPAPlanChangeKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChangeKind(ctx context.Context, sel ast.SelectionSet, v model.ZPAPlanChangeKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNZPAPlanUpload2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUploadᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ZPAPlanUpload) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNZPAPlanUpload2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUpload(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNZPAPlanUpload2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanUpload(ctx context.Context, sel ast.SelectionSet, v *model.ZPAPlanUpload) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ZPAPlanUpload!")
+		return graphql.Null
+	}
+	return ec._ZPAPlanUpload(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNZPAPrimussAncodes2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPrimussAncodes(ctx context.Context, sel ast.SelectionSet, v model.ZPAPrimussAncodes) graphql.Marshaler {
 	return ec._ZPAPrimussAncodes(ctx, sel, &v)
 }
@@ -94094,6 +95150,13 @@ func (ec *executionContext) marshalOZPAExam2ᚖgithubᚗcomᚋobcodeᚋplexams�
 		return graphql.Null
 	}
 	return ec._ZPAExam(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOZPAPlanChanges2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAPlanChanges(ctx context.Context, sel ast.SelectionSet, v *model.ZPAPlanChanges) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ZPAPlanChanges(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOZPAStudent2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAStudent(ctx context.Context, sel ast.SelectionSet, v *model.ZPAStudent) graphql.Marshaler {

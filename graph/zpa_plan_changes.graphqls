@@ -1,0 +1,66 @@
+extend type Query {
+  "The recorded plan uploads to the ZPA of the semester, newest first: the bases zpaPlanChanges can compare against."
+  zpaPlanUploads: [ZPAPlanUpload!]!
+  """
+  What changed in the plan since an upload to the ZPA (default: the first recorded one):
+  exams with another time, exams added to or taken out of the plan and -- if that upload
+  carried rooms -- exams with other rooms. The current plan is taken as the upload would
+  send it now. Null when no upload is recorded yet.
+  """
+  zpaPlanChanges(uploadId: Int): ZPAPlanChanges
+}
+
+extend type Mutation {
+  """
+  Record the plan as it stands in the ZPA right now as a comparison base -- for an upload
+  made before uploads were recorded. Reads the times live from the ZPA.
+  """
+  recordZPAPlanFromZPA: ZPAPlanUpload!
+}
+
+"A recorded plan upload to the ZPA, or a base read back from the ZPA (scope zpa)."
+type ZPAPlanUpload {
+  id: Int!
+  uploadedAt: Time!
+  "Who uploaded (mail address on the server, operator.* locally)."
+  user: String
+  "exams | exams-rooms | exams-rooms-invigilators | zpa"
+  scope: String!
+  "number of exams in the upload"
+  exams: Int!
+  "whether the upload carried rooms, so rooms are compared too"
+  withRooms: Boolean!
+}
+
+enum ZPAPlanChangeKind {
+  "another time"
+  MOVED
+  "planned now, not in the upload"
+  ADDED
+  "in the upload, not planned (or not published) now"
+  REMOVED
+  "same time, other rooms"
+  ROOMS
+}
+
+type ZPAPlanChange {
+  kind: ZPAPlanChangeKind!
+  "the ZPA ancode"
+  ancode: Int!
+  module: String!
+  mainExamer: String!
+  "the programs (ZPA groups) of the exam"
+  programs: [String!]!
+  "time in the upload; null for ADDED"
+  before: Time
+  "time now; null for REMOVED"
+  after: Time
+  roomsBefore: [String!]!
+  roomsAfter: [String!]!
+}
+
+type ZPAPlanChanges {
+  base: ZPAPlanUpload!
+  "sorted by the earlier of before and after, then ancode"
+  changes: [ZPAPlanChange!]!
+}

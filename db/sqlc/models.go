@@ -840,6 +840,22 @@ type UserSecret struct {
 	JiraUpdatedAt  *time.Time
 }
 
+type ZpaPlanUpload struct {
+	ID         int64
+	SemesterID string
+	UploadedAt time.Time
+	UserEmail  *string
+	Scope      string
+}
+
+type ZpaPlanUploadExam struct {
+	SemesterID string
+	UploadID   int64
+	Ancode     int
+	Starttime  time.Time
+	Rooms      []string
+}
+
 type ZpaStudent struct {
 	SemesterID string
 	Mtknr      string

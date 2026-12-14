@@ -7,11 +7,11 @@ tool github.com/99designs/gqlgen
 require (
 	github.com/99designs/gqlgen v0.17.98
 	github.com/agnivade/levenshtein v1.2.2
-	github.com/arran4/golang-ical v0.3.8
+	github.com/arran4/golang-ical v0.4.0
 	github.com/coder/websocket v1.8.16
 	github.com/deckarep/golang-set/v2 v2.9.0
-	github.com/getsentry/sentry-go v0.50.0
-	github.com/getsentry/sentry-go/zerolog v0.50.0
+	github.com/getsentry/sentry-go v0.50.1
+	github.com/getsentry/sentry-go/zerolog v0.50.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-fonts/liberation v0.3.3
 	github.com/jackc/pgx/v5 v5.13.0
@@ -26,7 +26,7 @@ require (
 	github.com/russross/blackfriday/v2 v2.1.0
 	github.com/spf13/viper v1.21.0
 	github.com/theckman/yacspin v0.13.12
-	github.com/vektah/gqlparser/v2 v2.5.64
+	github.com/vektah/gqlparser/v2 v2.5.65
 	github.com/wneessen/go-mail v0.8.2
 	github.com/xuri/excelize/v2 v2.11.1
 )

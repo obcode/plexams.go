@@ -56,3 +56,18 @@ one room into another, all or nothing; target 70% a room the exam already uses) 
 half the single moves to the exam's own rooms. Prod snapshot 2026-12-04: exam-room pairs
 114 → 86, exam-split cost 2760 → ~1900. StartTemp (20 000) was tested at 2000/300/100 —
 no real effect, left as is. Test `TestSolveKeepsExamsTogether` reproduces the 10:00 slot.
+
+**Own rooms per exam (2026-12-16):** Michael: "jede Prüfung möglichst im eigenen Raum, geteilte
+Räume nur selten" (Anlass: 289 in 3 Räumen, R2.007 mit 383 geteilt). Root cause was the
+**construction**, not SA: round-robin seats + "fullest room first" interleaved all exams of a
+slot over the same rooms (prod 2026-12-16: 120/125/128 each over 6 rooms), and SA cannot
+untangle a tight slot because every single-seat swap is cost-neutral. Now `chooseRoom` takes
+(1) a room the exam already uses, (2) an empty room — smallest that fits remaining+buffer, else
+the largest — (3) only then a room another exam uses. Plus soft constraint `room-share`
+(`W.Share = 100` per extra exam in a (room, slot) cell, internal, not in GenerationConfig):
+must exceed Split+Compaction (50) **and** two buffer seats, at 60 SA traded sharing for one
+buffer seat. Prod snapshot 2026-12-16 (fresh runs, 3 seeds): shared cells 22–23 → 8 (all
+T-building EXaHM/SEB, scarce), exam-room pairs 233 → 216. Test `TestSolveGivesExamsOwnRooms`.
+Evaluation harness: a throwaway `_test.go` in package `plexams` calling
+`buildRoomPlanProblem` + `roomplan.Solve` against a restored prod DB (`NewPlexams` with the
+db URI) — quicker than a second backend.

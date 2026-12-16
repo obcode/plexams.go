@@ -84,9 +84,15 @@ func fillRemaining(st *State) {
 	}
 }
 
-// chooseRoom returns the best feasible room for the still-unplaced seat i, or -1: best-fit —
-// the fullest room that still has space (packs shared rooms tight before opening a new one),
-// then, among equally-full (e.g. still-empty) rooms, the largest; ties broken by room index.
+// chooseRoom returns the best feasible room for the still-unplaced seat i, or -1. A Normal
+// seat prefers, in this order:
+//  1. a room its exam already uses (the fullest one first — keep filling it);
+//  2. an empty room (no other exam in this slot): the smallest one that takes all of the
+//     exam's remaining students plus its free-seat buffer, else the largest one;
+//  3. a room another exam already uses (the fullest one first) — only when rooms run short.
+//
+// Together with the round-robin seat order this gives every exam of a slot rooms of its own
+// as long as there are enough, instead of interleaving all exams over the same rooms.
 // An NTA-alone seat takes the room with the lowest room preference cost instead (smallest
 // fitting room, booked T-building before the own fallback).
 func (st *State) chooseRoom(i int) int {
@@ -94,17 +100,65 @@ func (st *State) chooseRoom(i int) int {
 	if p.Seats[i].Kind == NTAAlone {
 		return st.chooseAloneRoom(i)
 	}
-	best, bestScore := -1, [2]int{}
+	e := p.Seats[i].Exam
+	s := p.Exams[e].Slot
+	need := st.unplacedNormalOf(e) + freeSeatsBuffer(p.Exams[e].NormalCount)
+
+	own, empty, other := -1, -1, -1
 	for _, r := range st.allowedRooms(i) {
 		if !st.feasible(i, r) {
 			continue
 		}
-		score := [2]int{st.cellUsed[r][p.Exams[p.Seats[i].Exam].Slot], p.Rooms[r].Seats}
-		if best < 0 || less2(bestScore, score) {
-			best, bestScore = r, score
+		used, roomCap := st.cellUsed[r][s], p.capacity(r, s)
+		switch {
+		case st.examRoom[e][r] > 0:
+			if own < 0 || used > st.cellUsed[own][s] {
+				own = r
+			}
+		case used == 0:
+			if empty < 0 || betterEmpty(roomCap, p.capacity(empty, s), need) {
+				empty = r
+			}
+		default:
+			if other < 0 || less2([2]int{st.cellUsed[other][s], p.Rooms[other].Seats}, [2]int{used, p.Rooms[r].Seats}) {
+				other = r
+			}
 		}
 	}
-	return best
+	switch {
+	case own >= 0:
+		return own
+	case empty >= 0:
+		return empty
+	default:
+		return other
+	}
+}
+
+// betterEmpty reports whether an empty room of capacity a is a better first room for an exam
+// that still needs `need` seats than one of capacity b: a room that takes them all beats one
+// that does not; among those that do, the smaller one (less waste); among those that do not,
+// the larger one (fewer further rooms).
+func betterEmpty(a, b, need int) bool {
+	fitA, fitB := a >= need, b >= need
+	if fitA != fitB {
+		return fitA
+	}
+	if fitA {
+		return a < b
+	}
+	return a > b
+}
+
+// unplacedNormalOf counts the exam's movable Normal seats that have no room yet.
+func (st *State) unplacedNormalOf(e int) int {
+	n := 0
+	for _, k := range st.P.seatsOfExam[e] {
+		if st.P.Seats[k].Kind == Normal && st.roomOf[k] < 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // chooseAloneRoom returns the feasible room with the lowest room preference cost for the
@@ -133,7 +187,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			allowedRoomC{}, capacityC{}, ntaAloneC{}, prePlannedC{}, overrunC{}, summerCooldownC{}, exahmWindowC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			placementC{}, bufferC{}, splitC{}, compactionC{}, sebRbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
+			placementC{}, bufferC{}, splitC{}, shareC{}, compactionC{}, sebRbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
 		},
 	}
 }
@@ -347,6 +401,16 @@ func (splitC) Cost(st *State) (float64, []optimize.Violation) {
 		total += st.P.W.Split * float64(extraRooms(st.examRooms[e]))
 	}
 	return total, nil
+}
+
+type shareC struct{}
+
+func (shareC) Info() optimize.Info {
+	return optimize.Info{Name: "room-share", Title: "Jede Prüfung im eigenen Raum", Kind: optimize.KindSoft, Tier: 21,
+		Description: "Jede Prüfung soll eigene Räume bekommen. Sitzt eine zweite Prüfung zur selben Zeit im selben Raum, wird das bestraft – stärker als ein zusätzlicher Raum für die Prüfung. Geteilt wird nur, wenn die Räume knapp sind."}
+}
+func (shareC) Cost(st *State) (float64, []optimize.Violation) {
+	return st.P.W.Share * float64(st.shared), nil
 }
 
 type compactionC struct{}

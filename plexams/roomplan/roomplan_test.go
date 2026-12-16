@@ -408,8 +408,8 @@ func TestNtaAlonePrefersSmallestRoom(t *testing.T) {
 func TestRegistryDescribeCoversAll(t *testing.T) {
 	p := buildScenario(true)
 	infos := p.Registry().Describe()
-	if len(infos) != 16 { // 7 hard + 9 soft
-		t.Fatalf("expected 16 constraints, got %d", len(infos))
+	if len(infos) != 17 { // 7 hard + 10 soft
+		t.Fatalf("expected 17 constraints, got %d", len(infos))
 	}
 	seen := map[string]bool{}
 	for _, in := range infos {
@@ -455,6 +455,44 @@ func TestSolveKeepsExamsTogether(t *testing.T) {
 			if got := st.examRooms[e]; got != want[e] {
 				t.Errorf("seed %d: exam %d (%d students) in %d rooms, want %d", seed, exams[e].Ancode, counts[e], got, want[e])
 			}
+		}
+	}
+}
+
+// TestSolveGivesExamsOwnRooms reproduces a production slot: three exams of ~50 students
+// at the same time with rooms just sufficient. The old construction interleaved them
+// round-robin over the same six rooms, and SA could not untangle that (every single-seat
+// swap is cost-neutral). Each exam must end up in rooms of its own.
+func TestSolveGivesExamsOwnRooms(t *testing.T) {
+	rooms := []Room{
+		{Name: "R0.007", Seats: 24, OwnRoom: true}, {Name: "R0.009", Seats: 25, OwnRoom: true},
+		{Name: "R0.010", Seats: 23, OwnRoom: true}, {Name: "R0.011", Seats: 25, OwnRoom: true},
+		{Name: "R1.008", Seats: 26, OwnRoom: true}, {Name: "R2.007", Seats: 27, OwnRoom: true},
+		{Name: "R1.007", Seats: 23, OwnRoom: true}, {Name: "R0.012", Seats: 20, OwnRoom: true},
+	}
+	// 193 seats for 153 students: enough for own rooms including every free-seat buffer
+	// (e.g. 26+27 | 25+25+20 | 24+23+23), but no room to spare beyond that.
+	all := []int{0, 1, 2, 3, 4, 5, 6, 7}
+	counts := []int{51, 49, 53}
+	var exams []Exam
+	var seats []Seat
+	for e, n := range counts {
+		exams = append(exams, Exam{Ancode: 120 + e, Slot: 0, NormalCount: n, AllowedNormal: all, AllowedAlone: all})
+		for k := 0; k < n; k++ {
+			seats = append(seats, Seat{Exam: e, Mtknr: fmt.Sprintf("%d-%d", e, k), Kind: Normal})
+		}
+	}
+	p := NewProblem([]Slot{{Start: at(6, 15)}}, rooms, exams, seats, DefaultWeights())
+	for _, seed := range []int64{1, 2, 3} {
+		opts := optimize.DefaultOptions()
+		opts.Seed = seed
+		opts.Iterations = 200_000
+		st, _ := Solve(p, opts, false)
+		if st.UnplacedCount() != 0 {
+			t.Fatalf("seed %d: %d seats unplaced", seed, st.UnplacedCount())
+		}
+		if st.shared != 0 {
+			t.Errorf("seed %d: %d exams share a room, want 0", seed, st.shared)
 		}
 	}
 }

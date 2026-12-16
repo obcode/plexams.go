@@ -94,8 +94,11 @@ type Weights struct {
 	Buffer     float64 // per seat the free-seat buffer of an exam falls short
 	Split      float64 // per extra room an exam is split across (keep it together)
 	Compaction float64 // per distinct room used overall (request/open fewer rooms)
-	HeatFloor  float64 // summer: per (heat level × lateness × seat) in an own room
-	Churn      float64 // per seat whose room differs from the previous plan (warm start)
+	// Share penalizes, per (room, slot) cell, every exam beyond the first sitting in it: each
+	// exam should get rooms of its own; two exams in one room only when rooms run short.
+	Share     float64
+	HeatFloor float64 // summer: per (heat level × lateness × seat) in an own room
+	Churn     float64 // per seat whose room differs from the previous plan (warm start)
 
 	// SebAvoidExahm penalizes, per seat, a SEB (non-EXaHM) exam placed in an EXaHM-capable
 	// room, so SEB exams prefer plain SEB rooms (R-building) and leave the scarce booked
@@ -123,6 +126,7 @@ func DefaultWeights() Weights {
 		Buffer:           50,
 		Split:            30,
 		Compaction:       20,
+		Share:            100, // above Split+Compaction and two buffer seats: an own room first
 		HeatFloor:        5,
 		Churn:            0,  // off by default; warm-start construction already limits churn
 		SebAvoidExahm:    40, // keep booked EXaHM rooms free for EXaHM: push SEB to R-building

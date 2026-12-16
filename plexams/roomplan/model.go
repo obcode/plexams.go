@@ -23,6 +23,8 @@ type State struct {
 	examRoom  [][]int // [exam][room] seats of the exam in the room
 	examRooms []int   // [exam] number of distinct rooms the exam uses
 	roomAny   []int   // [room] total seats across all slots (for the distinct-room count)
+	cellExams [][]int // [room][slot] number of distinct exams with seats in this cell
+	shared    int     // sum over cells of max(0, cellExams-1): exams sharing a room
 
 	distinctRooms int // rooms with any use (compaction)
 
@@ -63,6 +65,8 @@ func (st *State) rebuild() {
 	st.examRoom = make2D(len(p.Exams), len(p.Rooms))
 	st.examRooms = make([]int, len(p.Exams))
 	st.roomAny = make([]int, len(p.Rooms))
+	st.cellExams = make2D(len(p.Rooms), len(p.Slots))
+	st.shared = 0
 	st.distinctRooms = 0
 
 	for i := range st.roomOf {
@@ -110,6 +114,10 @@ func (st *State) structuralAdd(i, r int) {
 	}
 	if st.examRoom[e][r] == 0 {
 		st.examRooms[e]++
+		if st.cellExams[r][s] > 0 {
+			st.shared++
+		}
+		st.cellExams[r][s]++
 	}
 	st.examRoom[e][r]++
 	if st.roomAny[r] == 0 {
@@ -130,6 +138,10 @@ func (st *State) structuralRemove(i, r int) {
 	st.examRoom[e][r]--
 	if st.examRoom[e][r] == 0 {
 		st.examRooms[e]--
+		st.cellExams[r][s]--
+		if st.cellExams[r][s] > 0 {
+			st.shared--
+		}
 	}
 	st.roomAny[r]--
 	if st.roomAny[r] == 0 {
@@ -487,7 +499,8 @@ func (st *State) allowedRooms(i int) []int {
 
 // Cost is the maintained total soft objective (O(1)).
 func (st *State) Cost() float64 {
-	return st.P.W.Unplaced*float64(st.nUnplaced) + st.bufferTotal + st.splitTotal + st.compactTotal + st.heatTotal + st.churnTotal + st.prefTotal
+	return st.P.W.Unplaced*float64(st.nUnplaced) + st.bufferTotal + st.splitTotal + st.compactTotal + st.heatTotal + st.churnTotal + st.prefTotal +
+		st.P.W.Share*float64(st.shared)
 }
 
 func (st *State) Snapshot() any {

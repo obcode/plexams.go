@@ -71,3 +71,11 @@ T-building EXaHM/SEB, scarce), exam-room pairs 233 → 216. Test `TestSolveGives
 Evaluation harness: a throwaway `_test.go` in package `plexams` calling
 `buildRoomPlanProblem` + `roomplan.Solve` against a restored prod DB (`NewPlexams` with the
 db URI) — quicker than a second backend.
+
+**seb-rbau ≈ 21 760 is constant noise (found 2026-12-16):** that cost is 40 × ~546 SEB seats
+the EXaHM/SEB phase (`examplan_roomsphase.go`, `AllocateTbau`) pinned as `generated`
+pre-planned rooms into T3 EXaHM rooms — fixed seats, so the room solver cannot move them.
+The two phases disagree on policy: the phase puts SEB into the T-building FIRST and only the
+overflow into R-building SEB rooms; `seb-rbau` in the room solver prefers R-building. The 8
+shared rooms left after the own-rooms change are all such pins too (e.g. two small SEB exams
+together in T3.023). Open question for Oliver/Michael: which policy is wanted.

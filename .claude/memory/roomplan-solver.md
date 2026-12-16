@@ -26,7 +26,7 @@ on Mongo port 27013 (2026-07-12).
   → lower floor, floor from `Rx.abc` name or optional `model.Room.Hitzewert` override) + `summer-cooldown`
   hard (own room never in two directly consecutive same-day slots). See [[slot-time-avoidance]].
 - 7 hard + 8 soft constraints, shown via new query `roomPlanConstraints` (reuses `OptimizerConstraint`).
-- **Room preferences (soft, keep booked T-Bau free for EXaHM):** `seb-rbau` (SEB exam prefers plain
+- **Room preferences (soft; `seb-rbau` REPLACED 2026-12-16 by `seb-tbau`, see end):** `seb-rbau` (SEB exam prefers plain
   R-Bau SEB rooms over booked EXaHM rooms) + `exahm-booked` (EXaHM exam incl. room-alone NTA prefers a
   booked T-Bau EXaHM room; an OWN R-Bau EXaHM room like the 1-seat NTA room **R1.011** is only a
   fallback when T3.021 isn't booked). `ValidateRoomsPerExam` emits an INFO hint when that fallback is
@@ -79,3 +79,12 @@ The two phases disagree on policy: the phase puts SEB into the T-building FIRST 
 overflow into R-building SEB rooms; `seb-rbau` in the room solver prefers R-building. The 8
 shared rooms left after the own-rooms change are all such pins too (e.g. two small SEB exams
 together in T3.023). Open question for Oliver/Michael: which policy is wanted.
+
+**Decision 2026-12-16 (Oliver): SEB lieber im T-Bau**, "wenn wir Räume haben — die sind
+besser/größer und der Support ist vor Ort; R-Bau ist schlechter". So `seb-rbau` was turned
+around into **`seb-tbau`** (`W.SebPreferTbau = 40` per SEB seat in an OWN room, i.e. R-building).
+EXaHM keeps priority in the T-building via the dominant unplaced penalty
+(`TestSebYieldsTbauToExahm`). This now agrees with the EXaHM/SEB phase. Prod 2026-12-16:
+SEB cost 21 760 → 3 920 = 98 seats of genuine overflow (121/241 at a time without T-building
+booking, 27 seats of 181 beyond the T-building). The 8 shared T-building rooms stay — they are
+the phase's pins and acceptable under this policy.

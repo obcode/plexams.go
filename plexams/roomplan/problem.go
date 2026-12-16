@@ -100,10 +100,11 @@ type Weights struct {
 	HeatFloor float64 // summer: per (heat level × lateness × seat) in an own room
 	Churn     float64 // per seat whose room differs from the previous plan (warm start)
 
-	// SebAvoidExahm penalizes, per seat, a SEB (non-EXaHM) exam placed in an EXaHM-capable
-	// room, so SEB exams prefer plain SEB rooms (R-building) and leave the scarce booked
-	// T-building EXaHM rooms for the exams that actually require EXaHM.
-	SebAvoidExahm float64
+	// SebPreferTbau penalizes, per seat, a SEB (non-EXaHM) exam placed in an OWN room
+	// (R-building) instead of a booked T-building room: the T-building rooms are bigger and
+	// better, with support on site, so SEB goes there as long as there is room. EXaHM exams
+	// still come first there, because an unplaced EXaHM seat costs far more.
+	SebPreferTbau float64
 	// OwnExahmFallback penalizes, per seat, an EXaHM exam placed in an OWN (R-building) EXaHM
 	// room instead of a booked one — so an own EXaHM room (e.g. the 1-seat NTA room R1.011)
 	// is used only as a fallback when no booked T-building EXaHM room is available.
@@ -129,7 +130,7 @@ func DefaultWeights() Weights {
 		Share:            100, // above Split+Compaction and two buffer seats: an own room first
 		HeatFloor:        5,
 		Churn:            0,  // off by default; warm-start construction already limits churn
-		SebAvoidExahm:    40, // keep booked EXaHM rooms free for EXaHM: push SEB to R-building
+		SebPreferTbau:    40, // SEB into the booked T-building rooms; R-building only as overflow
 		OwnExahmFallback: 40, // prefer a booked EXaHM room; own R-building EXaHM room only as fallback
 		NtaAloneOversize: 1,  // NTA alone: smallest fitting room first (capped below OwnExahmFallback)
 		HeatBaselineHour: 10,
@@ -319,16 +320,16 @@ func (p *Problem) heatCostOf(i, r int) float64 {
 	return p.W.HeatFloor * float64(room.HeatLevel) * p.slotLateness[p.Exams[p.Seats[i].Exam].Slot]
 }
 
-// sebAvoidCostOf is the SEB-in-EXaHM-room penalty for placing seat i into room r: W.SebAvoidExahm
-// when the seat's exam is SEB (and not EXaHM) and r is an EXaHM-capable room. Keeps the booked
-// T-building EXaHM rooms free for EXaHM exams (SEB can also run in plain R-building SEB rooms).
-func (p *Problem) sebAvoidCostOf(i, r int) float64 {
-	if r < 0 || p.W.SebAvoidExahm == 0 {
+// sebTbauCostOf is the SEB-in-R-building penalty for placing seat i into room r:
+// W.SebPreferTbau when the seat's exam is SEB (and not EXaHM) and r is an own (R-building)
+// room rather than a booked T-building room.
+func (p *Problem) sebTbauCostOf(i, r int) float64 {
+	if r < 0 || p.W.SebPreferTbau == 0 {
 		return 0
 	}
 	e := p.Seats[i].Exam
-	if p.Exams[e].Seb && !p.Exams[e].Exahm && p.Rooms[r].Exahm {
-		return p.W.SebAvoidExahm
+	if p.Exams[e].Seb && !p.Exams[e].Exahm && p.Rooms[r].OwnRoom {
+		return p.W.SebPreferTbau
 	}
 	return 0
 }
@@ -365,7 +366,7 @@ func (p *Problem) ntaAloneCostOf(i, r int) float64 {
 // prefCostOf sums the per-seat room preferences (SEB-avoid-EXaHM, own-EXaHM fallback,
 // NTA-alone oversize) — the incremental prefTotal of the state.
 func (p *Problem) prefCostOf(i, r int) float64 {
-	return p.sebAvoidCostOf(i, r) + p.ownExahmCostOf(i, r) + p.ntaAloneCostOf(i, r)
+	return p.sebTbauCostOf(i, r) + p.ownExahmCostOf(i, r) + p.ntaAloneCostOf(i, r)
 }
 
 // FloorFromName extracts the R-building floor from a room name of the form "Rx.abc"

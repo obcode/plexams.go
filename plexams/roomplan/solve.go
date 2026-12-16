@@ -187,7 +187,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			allowedRoomC{}, capacityC{}, ntaAloneC{}, prePlannedC{}, overrunC{}, summerCooldownC{}, exahmWindowC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			placementC{}, bufferC{}, splitC{}, shareC{}, compactionC{}, sebRbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
+			placementC{}, bufferC{}, splitC{}, shareC{}, compactionC{}, sebTbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
 		},
 	}
 }
@@ -423,16 +423,16 @@ func (compactionC) Cost(st *State) (float64, []optimize.Violation) {
 	return st.P.W.Compaction * float64(st.distinctRooms), nil
 }
 
-type sebRbauC struct{}
+type sebTbauC struct{}
 
-func (sebRbauC) Info() optimize.Info {
-	return optimize.Info{Name: "seb-rbau", Title: "SEB möglichst im R-Bau", Kind: optimize.KindSoft, Tier: 15,
-		Description: "SEB-Prüfungen bevorzugt in normale SEB-Räume (R-Bau) legen und die knappen gebuchten T-Bau-EXaHM-Räume für echte EXaHM-Prüfungen frei halten. Reichen die R-Bau-SEB-Räume nicht, darf SEB weiter in den T-Bau."}
+func (sebTbauC) Info() optimize.Info {
+	return optimize.Info{Name: "seb-tbau", Title: "SEB möglichst im T-Bau", Kind: optimize.KindSoft, Tier: 15,
+		Description: "SEB-Prüfungen bevorzugt in die gebuchten T-Bau-Räume legen: Die sind größer und besser, und der Support ist vor Ort. Die SEB-Räume im R-Bau sind nur der Überlauf, wenn der T-Bau voll ist. EXaHM-Prüfungen haben im T-Bau immer Vorrang."}
 }
-func (sebRbauC) Cost(st *State) (float64, []optimize.Violation) {
+func (sebTbauC) Cost(st *State) (float64, []optimize.Violation) {
 	var total float64
 	for i := range st.roomOf {
-		total += st.P.sebAvoidCostOf(i, st.roomOf[i])
+		total += st.P.sebTbauCostOf(i, st.roomOf[i])
 	}
 	return total, nil
 }

@@ -316,13 +316,14 @@ func TestRoomTurnaround(t *testing.T) {
 	}
 }
 
-// TestRoomPreferences: SEB exams prefer plain SEB rooms (R-Bau) over booked EXaHM rooms, and
-// EXaHM exams prefer a booked EXaHM room over an own (R-Bau) fallback EXaHM room (e.g. R1.011).
+// TestRoomPreferences: SEB exams prefer a booked T-building room over an R-building SEB room
+// (bigger, support on site), and EXaHM exams prefer a booked EXaHM room over an own (R-Bau)
+// fallback EXaHM room (e.g. R1.011).
 func TestRoomPreferences(t *testing.T) {
 	rooms := []Room{
-		{Name: "T3.001", Seats: 4, OwnRoom: false, Exahm: true, Seb: true}, // 0: booked EXaHM/SEB
-		{Name: "R1.009", Seats: 4, OwnRoom: true, Seb: true},               // 1: R-Bau SEB (own)
-		{Name: "R1.011", Seats: 1, OwnRoom: true, Exahm: true},             // 2: own EXaHM fallback
+		{Name: "T3.001", Seats: 30, OwnRoom: false, Exahm: true, Seb: true}, // 0: booked EXaHM/SEB
+		{Name: "R1.009", Seats: 8, OwnRoom: true, Seb: true},                // 1: R-Bau SEB (own)
+		{Name: "R1.011", Seats: 1, OwnRoom: true, Exahm: true},              // 2: own EXaHM fallback
 	}
 	slots := []Slot{{Start: at(6, 9)}}
 	exams := []Exam{
@@ -340,8 +341,8 @@ func TestRoomPreferences(t *testing.T) {
 	st, _ := Solve(p, opts, false)
 
 	for _, a := range st.Assignments() {
-		if a.Ancode == 1 && a.Room == "T3.001" {
-			t.Errorf("SEB exam went into the booked EXaHM room instead of R-Bau: %s", a.Room)
+		if a.Ancode == 1 && a.Room != "T3.001" {
+			t.Errorf("SEB exam went into the R-Bau room %s although the booked T3.001 has room", a.Room)
 		}
 		if a.Ancode == 2 && a.Room != "T3.001" {
 			t.Errorf("EXaHM exam used the own fallback room %s instead of the booked T3.001", a.Room)
@@ -350,6 +351,41 @@ func TestRoomPreferences(t *testing.T) {
 	// incremental cost must still equal the full recompute with the preference terms active.
 	if got, want := st.Cost(), recomputeSoftCost(p, st); math.Abs(got-want) > 1e-6 {
 		t.Fatalf("incremental cost %.4f != recompute %.4f", got, want)
+	}
+}
+
+// TestSebYieldsTbauToExahm: when the booked T-building room is needed for an EXaHM exam, the
+// SEB exam moves to the R-building SEB room — preferring the T-building never costs EXaHM a seat.
+func TestSebYieldsTbauToExahm(t *testing.T) {
+	rooms := []Room{
+		{Name: "T3.001", Seats: 6, OwnRoom: false, Exahm: true, Seb: true}, // 0: booked EXaHM/SEB
+		{Name: "R1.009", Seats: 8, OwnRoom: true, Seb: true},               // 1: R-Bau SEB (own)
+	}
+	exams := []Exam{
+		{Ancode: 1, Slot: 0, Seb: true, NormalCount: 3, AllowedNormal: []int{0, 1}, AllowedAlone: []int{0, 1}}, // SEB
+		{Ancode: 2, Slot: 0, Exahm: true, NormalCount: 5, AllowedNormal: []int{0}, AllowedAlone: []int{0}},     // EXaHM
+	}
+	var seats []Seat
+	for k := 0; k < 3; k++ {
+		seats = append(seats, Seat{Exam: 0, Mtknr: fmt.Sprintf("s%d", k), Kind: Normal})
+	}
+	for k := 0; k < 5; k++ {
+		seats = append(seats, Seat{Exam: 1, Mtknr: fmt.Sprintf("e%d", k), Kind: Normal})
+	}
+	p := NewProblem([]Slot{{Start: at(6, 9)}}, rooms, exams, seats, DefaultWeights())
+	for _, seed := range []int64{1, 2, 3} {
+		opts := optimize.DefaultOptions()
+		opts.Iterations = 20000
+		opts.Seed = seed
+		st, _ := Solve(p, opts, false)
+		if st.UnplacedCount() != 0 {
+			t.Fatalf("seed %d: %d seats unplaced", seed, st.UnplacedCount())
+		}
+		for _, a := range st.Assignments() {
+			if a.Ancode == 1 && a.Room != "R1.009" {
+				t.Errorf("seed %d: SEB exam in %s, want R1.009 (T3.001 is needed for EXaHM)", seed, a.Room)
+			}
+		}
 	}
 }
 

@@ -605,13 +605,24 @@ func moveToEnrolmentPrograms(exams []*model.EnhancedPrimussExam, zpaAncode int, 
 // examForMail returns a copy of the exam for the registration mail to the
 // examiner, where every student enrolled in a program without its own Sammelliste
 // for this exam, another faculty's included (e.g. RS), is listed under that
-// program. The stored exam is not changed.
+// program. A student the ZPA knows only with a placeholder address (another
+// faculty's student, e.g. DI, comes as dummy@cs.hm.edu without a gender) is
+// shown as not in the ZPA, so the mail does not offer the placeholder as a
+// contact. The stored exam is not changed.
 func examForMail(exam *model.AssembledExam) *model.AssembledExam {
 	mail := *exam
 	mail.PrimussExams = make([]*model.EnhancedPrimussExam, 0, len(exam.PrimussExams))
 	for _, pe := range exam.PrimussExams {
 		c := *pe
-		c.StudentRegs = append([]*model.EnhancedStudentReg(nil), pe.StudentRegs...)
+		c.StudentRegs = make([]*model.EnhancedStudentReg, 0, len(pe.StudentRegs))
+		for _, reg := range pe.StudentRegs {
+			if reg.ZpaStudent != nil && isPlaceholderEmail(reg.ZpaStudent.Email) {
+				r := *reg
+				r.ZpaStudent = nil
+				reg = &r
+			}
+			c.StudentRegs = append(c.StudentRegs, reg)
+		}
 		c.Ntas = append([]*model.NTA(nil), pe.Ntas...)
 		mail.PrimussExams = append(mail.PrimussExams, &c)
 	}
@@ -634,4 +645,11 @@ func (p *Plexams) fetchMissingZPAStudentsForGeneration(ctx context.Context) *mod
 		log.Info().Int("asked", asked).Int("added", added).Int("unknownToZPA", unknown).Msg("fetched missing students from the ZPA")
 	}
 	return res
+}
+
+// isPlaceholderEmail reports whether a ZPA student's address is no real contact:
+// empty, or the ZPA's placeholder dummy@… for students it does not manage.
+func isPlaceholderEmail(addr string) bool {
+	local, _, _ := strings.Cut(strings.TrimSpace(addr), "@")
+	return local == "" || strings.EqualFold(local, "dummy")
 }

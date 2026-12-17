@@ -114,3 +114,38 @@ func TestExamForMailListsOtherFacultiesSeparately(t *testing.T) {
 		t.Error("the stored exam must not change")
 	}
 }
+
+func TestExamForMailDropsPlaceholderAddresses(t *testing.T) {
+	stored := &model.ZPAStudent{Email: "dummy@cs.hm.edu"}
+	ifx := &model.EnhancedPrimussExam{
+		Exam: &model.PrimussExam{Program: "IF"},
+		StudentRegs: []*model.EnhancedStudentReg{
+			{Mtknr: "1", Program: "IF", ZpaStudent: &model.ZPAStudent{Email: "a@hm.edu", Gender: "w"}},
+			{Mtknr: "2", Program: "DI", ZpaStudent: stored},
+		},
+	}
+	exam := &model.AssembledExam{Ancode: 1, PrimussExams: []*model.EnhancedPrimussExam{ifx}}
+
+	mail := examForMail(exam)
+
+	if len(mail.PrimussExams) != 2 {
+		t.Fatalf("want a DI section: %+v", mail.PrimussExams)
+	}
+	if mail.PrimussExams[0].StudentRegs[0].ZpaStudent == nil {
+		t.Error("a real address must stay")
+	}
+	if mail.PrimussExams[1].StudentRegs[0].ZpaStudent != nil {
+		t.Error("a placeholder address must read as not in the ZPA")
+	}
+	if ifx.StudentRegs[1].ZpaStudent != stored {
+		t.Error("the stored registration must not change")
+	}
+}
+
+func TestIsPlaceholderEmail(t *testing.T) {
+	for addr, want := range map[string]bool{"": true, "dummy@cs.hm.edu": true, "Dummy@hm.edu": true, "a.dummy@hm.edu": false, "anna@hm.edu": false} {
+		if got := isPlaceholderEmail(addr); got != want {
+			t.Errorf("%q: got %v", addr, got)
+		}
+	}
+}

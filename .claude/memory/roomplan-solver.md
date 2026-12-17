@@ -101,3 +101,21 @@ last "Aufbereitete Prüfungen → Generieren" is silently missing — `GenerateR
 warns (`warnIfAssembledExamsStale`). Setting constraints for a local test: use the
 `addConstraints` mutation, a raw `exam_room_constraint` insert is not read without an
 `exam_constraint` row.
+
+**"knapp belegt" warnings after the own-rooms change (2026-12-17, Michael):** the validator's
+free-seat reserve used to be met *for free* by rooms shared with other exams (a shared room's
+free seats count fully for every exam in it). With fewer shared rooms the reserve fell short
+— the opposite of Michael's guess "more exams per room". Root cause: **the annealing never
+beats the construction on real data** (StartTemp 20 000 vs. move deltas of tens of points;
+all seeds gave the identical result), and the random single-seat moves practically never
+hit "one seat of exactly this exam into a room it does not use yet". Fixes:
+- `proposeBufferRoom` (5 % of proposals): picks an exam with `bufferByExam > 0` and opens a
+  further allowed room for one of its seats (`TestProposeBufferRoom`).
+- `Solve` runs a **greedy polish** (`StrictImprove`) after the annealing; that pass is what
+  actually improves the plan. Prod copy: buffer cost 1 350 → 850 (rest = pinned T-building
+  seats), total 10 287 → 10 027.
+- Validator false positive: a follower (`sameTimeAndRoomAs`, 0 students) counted as a second
+  exam in its host's room → `ValidateRoomsEnoughSeats` skips followers in the shared check.
+Still open: **solver/validator mismatch for shared rooms** — the solver counts a shared
+room's free seats for each exam, the validator demands the SUM of both reserves (prod case
+two exams on 21.01 15:00 in one R0 room). One of the two must change; ask Oliver.

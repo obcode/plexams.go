@@ -365,8 +365,9 @@ func (st *State) bufferPenaltyOf(e int) float64 {
 }
 
 // Propose applies a random hard-feasible move and returns its undo, or nil to skip this
-// step. Moves: merge all seats of an exam from one room into another (25%), relocate one
-// seat (55%; half of them into a room the exam already uses), swap two seats (20%).
+// step. Moves: open a further room for an exam short of its free-seat buffer (5%), merge
+// all seats of an exam from one room into another (20%), relocate one seat (55%; half of
+// them into a room the exam already uses), swap two seats (20%).
 //
 // Single-seat relocations alone hardly ever pull a scattered exam back together: every
 // step but the last is cost-neutral (the exam keeps the room until its last seat leaves),
@@ -378,6 +379,9 @@ func (st *State) Propose(rng *rand.Rand) func() {
 		return nil
 	}
 	roll := rng.Float64()
+	if roll < 0.05 {
+		return st.proposeBufferRoom(rng)
+	}
 	if roll < 0.25 {
 		return st.proposeMerge(rng)
 	}
@@ -423,6 +427,44 @@ func (st *State) Propose(rng *rand.Rand) func() {
 		undoJ()
 		undoI()
 	}
+}
+
+// proposeBufferRoom moves one seat of an exam whose free-seat buffer falls short into a
+// room the exam does not use yet. Opening a room for one student brings that room's free
+// seats into the exam's buffer at once -- a clear gain the random single-seat moves hardly
+// ever find: they would have to pick a seat of exactly this exam and exactly such a room.
+// Without this move the buffer used to come from rooms shared with other exams.
+func (st *State) proposeBufferRoom(rng *rand.Rand) func() {
+	p := st.P
+	var short []int
+	for e := range p.Exams {
+		if st.bufferByExam[e] > 0 {
+			short = append(short, e)
+		}
+	}
+	if len(short) == 0 {
+		return nil
+	}
+	e := short[rng.Intn(len(short))]
+	var movable []int
+	for _, i := range p.seatsOfExam[e] {
+		if !p.Seats[i].Fixed && p.Seats[i].Kind == Normal && st.roomOf[i] >= 0 {
+			movable = append(movable, i)
+		}
+	}
+	if len(movable) == 0 {
+		return nil
+	}
+	i := movable[rng.Intn(len(movable))]
+	allowed := p.Exams[e].AllowedNormal
+	if len(allowed) == 0 {
+		return nil
+	}
+	r := allowed[rng.Intn(len(allowed))]
+	if st.examRoom[e][r] > 0 || !st.feasible(i, r) {
+		return nil
+	}
+	return st.moveSeat(i, r)
 }
 
 // usedRoomsOf returns the rooms (other than its own) in which the exam of the Normal seat i

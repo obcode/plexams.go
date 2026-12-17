@@ -554,3 +554,64 @@ func TestAssignmentsCountBufferSeats(t *testing.T) {
 		t.Errorf("got %d students + %d buffer seats, want 4 + 1", len(as[0].Mtknrs), as[0].BufferSeats)
 	}
 }
+
+// TestProposeBufferRoom: in the first slot 50 students fill two 25-seat rooms exactly, so
+// the construction leaves no free seat. The buffer move must open the third room for the
+// exam -- on the production data the random single-seat moves never found that step, and
+// the buffer only ever came from rooms shared with other exams. The Solve check guards
+// the end-to-end result.
+func TestProposeBufferRoom(t *testing.T) {
+	rooms := []Room{
+		{Name: "R0.009", Seats: 25, OwnRoom: true}, {Name: "R0.011", Seats: 25, OwnRoom: true},
+		{Name: "R1.007", Seats: 23, OwnRoom: true}, {Name: "R2.007", Seats: 60, OwnRoom: true},
+	}
+	var slots []Slot
+	var exams []Exam
+	var seats []Seat
+	addExam := func(ancode, slot, n int, allowed []int) {
+		e := len(exams)
+		exams = append(exams, Exam{Ancode: ancode, Slot: slot, NormalCount: n, AllowedNormal: allowed, AllowedAlone: allowed})
+		for k := 0; k < n; k++ {
+			seats = append(seats, Seat{Exam: e, Mtknr: fmt.Sprintf("%d-%d", ancode, k), Kind: Normal})
+		}
+	}
+	for s := 0; s < 41; s++ {
+		slots = append(slots, Slot{Start: time.Date(2027, 1, 18+s/3, 8+3*(s%3), 30, 0, 0, time.Local)})
+	}
+	addExam(186, 0, 50, []int{0, 1, 2})
+	for s := 1; s < 41; s++ {
+		addExam(1000+s, s, 50, []int{0, 1, 2, 3}) // fits the 60-seat room with buffer
+	}
+	p := NewProblem(slots, rooms, exams, seats, DefaultWeights())
+	st := construct(p)
+	before := st.bufferPenaltyOf(0)
+	if before == 0 {
+		t.Fatalf("scenario broken: the construction already keeps the buffer")
+	}
+	if st.examRooms[0] != 2 {
+		t.Fatalf("construction uses %d rooms, want 2", st.examRooms[0])
+	}
+	rng := rand.New(rand.NewSource(1))
+	var undo func()
+	for k := 0; k < 100 && undo == nil; k++ {
+		undo = st.proposeBufferRoom(rng)
+	}
+	if undo == nil {
+		t.Fatalf("no buffer move proposed")
+	}
+	if st.examRooms[0] != 3 || st.bufferPenaltyOf(0) != 0 {
+		t.Errorf("after the move: %d rooms, buffer penalty %.0f; want 3 rooms, 0", st.examRooms[0], st.bufferPenaltyOf(0))
+	}
+	undo()
+	if st.bufferPenaltyOf(0) != before {
+		t.Errorf("undo did not restore the buffer penalty")
+	}
+	for _, seed := range []int64{1, 2, 3} {
+		opts := optimize.DefaultOptions()
+		opts.Seed = seed
+		res, _ := Solve(p, opts, false)
+		if pen := res.bufferPenaltyOf(0); pen != 0 {
+			t.Errorf("seed %d: free-seat buffer still short (penalty %.0f)", seed, pen)
+		}
+	}
+}

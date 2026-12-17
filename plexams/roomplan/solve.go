@@ -8,10 +8,16 @@ import (
 	"github.com/obcode/plexams.go/plexams/optimize"
 )
 
-// Solve builds a hard-feasible start assignment and improves it with simulated annealing.
+// Solve builds a hard-feasible start assignment and improves it with simulated annealing,
+// followed by a greedy polish (only strictly improving moves) from the best state found.
 // With warmStart the start is the exams' current room plan (Problem.PrevRoom) so a re-run
 // only refines and keeps churn low; otherwise it is a fresh greedy construction. The
 // returned State is left at the best assignment found.
+//
+// The polish is what actually improves the construction on real data: the annealing walks
+// at temperatures far above the typical move delta (tens of points) and, on the 2026-WS
+// production data, never got back below the cost of its start. The greedy pass takes the
+// clear gains directly, e.g. opening a further room for an exam short of its buffer.
 func Solve(p *Problem, opts optimize.Options, warmStart bool) (*State, optimize.Result) {
 	var st *State
 	if warmStart {
@@ -20,7 +26,16 @@ func Solve(p *Problem, opts optimize.Options, warmStart bool) (*State, optimize.
 		st = construct(p)
 	}
 	res := optimize.Anneal(st, opts)
-	return st, res
+	if opts.StrictImprove {
+		return st, res // already a greedy search
+	}
+	polish := opts
+	polish.StrictImprove = true
+	polish.Rng = nil
+	polish.Seed = opts.Seed + 1
+	pres := optimize.Anneal(st, polish)
+	pres.Iterations += res.Iterations
+	return st, pres
 }
 
 // construct greedily fills every movable seat, larger exams first, each into the best

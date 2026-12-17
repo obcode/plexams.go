@@ -202,3 +202,31 @@ func TestGeneratorSkipsFollowersAndPlansExamsWithoutRegsOnRequest(t *testing.T) 
 		t.Errorf("units = %v, want 102 with planWithoutRegs", in)
 	}
 }
+
+// A student registered at both the follower and its host writes once, with the host, and
+// has the seat there; only a student registered at the follower alone gets no seat.
+func TestSplitFollowerRegs(t *testing.T) {
+	section := func(mtknrs ...string) []*model.EnhancedPrimussExam {
+		regs := make([]*model.EnhancedStudentReg, 0, len(mtknrs))
+		for _, m := range mtknrs {
+			regs = append(regs, &model.EnhancedStudentReg{Mtknr: m})
+		}
+		return []*model.EnhancedPrimussExam{{StudentRegs: regs}}
+	}
+	host := section("01", "02", "03")
+
+	atHost, own := splitFollowerRegs(section("03", "01"), host)
+	if len(own) != 0 || len(atHost) != 2 || atHost[0] != "01" || atHost[1] != "03" {
+		t.Errorf("all at host: atHost=%v own=%v, want [01 03] []", atHost, own)
+	}
+
+	atHost, own = splitFollowerRegs(section("02", "09"), host)
+	if len(atHost) != 1 || atHost[0] != "02" || len(own) != 1 || own[0] != "09" {
+		t.Errorf("mixed: atHost=%v own=%v, want [02] [09]", atHost, own)
+	}
+
+	atHost, own = splitFollowerRegs(nil, host)
+	if len(atHost) != 0 || len(own) != 0 {
+		t.Errorf("no registrations: atHost=%v own=%v, want both empty", atHost, own)
+	}
+}

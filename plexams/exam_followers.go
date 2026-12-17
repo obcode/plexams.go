@@ -25,6 +25,38 @@ func followedHost(c *model.Constraints) (int, bool) {
 	return *c.SameTimeAndRoomAs, true
 }
 
+// regMtknrs returns the Mtknrs registered in the given Primuss sections.
+func regMtknrs(primussExams []*model.EnhancedPrimussExam) map[string]bool {
+	m := make(map[string]bool)
+	for _, pe := range primussExams {
+		if pe == nil {
+			continue
+		}
+		for _, r := range pe.StudentRegs {
+			m[r.Mtknr] = true
+		}
+	}
+	return m
+}
+
+// splitFollowerRegs splits a follower's registrations into students who are registered at
+// its host as well -- they write with the host, in the same rooms at the same time, and
+// have their seat there -- and students registered only at the follower, who get no seat
+// (a follower is never seated by itself). Both sorted.
+func splitFollowerRegs(follower, host []*model.EnhancedPrimussExam) (atHost, own []string) {
+	hostRegs := regMtknrs(host)
+	for m := range regMtknrs(follower) {
+		if hostRegs[m] {
+			atHost = append(atHost, m)
+		} else {
+			own = append(own, m)
+		}
+	}
+	sort.Strings(atHost)
+	sort.Strings(own)
+	return atHost, own
+}
+
 // followersByHost maps each host ancode to its followers, sorted.
 func followersByHost(constraints map[int]*model.Constraints) map[int][]int {
 	byHost := make(map[int][]int)
@@ -211,7 +243,8 @@ func (p *Plexams) refuseFollower(ctx context.Context, ancode int) error {
 }
 
 // validateFollowers checks that every follower sits where its host sits: same time,
-// same ordinary rooms, and no registrations of its own (they would get no seat).
+// same ordinary rooms, and no registrations of its own (they would get no seat). A
+// student registered at both writes with the host and is only reported as info.
 func (p *Plexams) validateFollowers(ctx context.Context, v *validation, constraints map[int]*model.Constraints, names examNamer) error {
 	byHost := followersByHost(constraints)
 	if len(byHost) == 0 {
@@ -230,9 +263,9 @@ func (p *Plexams) validateFollowers(ctx context.Context, v *validation, constrai
 	if err != nil {
 		return err
 	}
-	regsByAncode := make(map[int]int, len(assembled))
+	primussByAncode := make(map[int][]*model.EnhancedPrimussExam, len(assembled))
 	for _, e := range assembled {
-		regsByAncode[e.Ancode] = e.StudentRegsCount
+		primussByAncode[e.Ancode] = e.PrimussExams
 	}
 	startOf := func(a int) *time.Time {
 		if e := entryByAncode[a]; e != nil {
@@ -255,10 +288,15 @@ func (p *Plexams) validateFollowers(ctx context.Context, v *validation, constrai
 		wantRooms := roomNameSet(followerRooms(hostRooms, 0, 0))
 		for _, f := range byHost[host] {
 			r := ref{Ancode: ptr(f), RelatedAncodes: []int{host}, Starttime: hostStart}
-			if n := regsByAncode[f]; n > 0 {
-				v.errorf(r.hint("Die Vorgabe „gleicher Termin und Raum wie“ ist für Prüfungen ohne Anmeldungen gedacht. Entweder die Vorgabe entfernen und die Prüfung normal planen, oder die Anmeldungen der anderen Prüfung zuordnen."),
-					"%s übernimmt Termin und Raum von %s, hat aber selbst %d Anmeldungen. Diese Studierenden bekommen keinen Platz.",
-					names.name(f), names.name(host), n)
+			atHost, own := splitFollowerRegs(primussByAncode[f], primussByAncode[host])
+			if len(own) > 0 {
+				v.errorf(r.hint("Die Vorgabe „gleicher Termin und Raum wie“ ist für Prüfungen gedacht, deren Studierende alle bei der anderen Prüfung angemeldet sind (oder die gar keine Anmeldungen hat). Entweder die Vorgabe entfernen und die Prüfung normal planen, oder die Anmeldungen der anderen Prüfung zuordnen."),
+					"%s übernimmt Termin und Raum von %s, hat aber %d Anmeldungen, die bei %s fehlen. Diese Studierenden bekommen keinen Platz.",
+					names.name(f), names.name(host), len(own), names.name(host))
+			}
+			if len(atHost) > 0 {
+				v.infof(r, "%d Studierende sind für %s und %s angemeldet. Sie schreiben einmal, zusammen mit %s, und haben dort ihren Platz.",
+					len(atHost), names.name(host), names.name(f), names.name(host))
 			}
 			if c := constraints[f]; c != nil && (len(c.SameSlot) > 0 || c.FixedDay != nil || c.FixedTime != nil ||
 				len(c.ExcludeDays) > 0 || len(c.PossibleDays) > 0) {

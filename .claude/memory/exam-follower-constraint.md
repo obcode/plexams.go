@@ -49,3 +49,15 @@ room, invigilation generation keys rooms by name → one invigilator per room), 
 
 Constraints CSV gained two trailing columns; `csvDataset.MinColumns` lets older files
 without them still import. GUI side: [[gui/exam-follower-constraint]].
+
+**Double registrations (2026-12-17, Michael, 352 EXaHM + 353 same exam other SPO):** the
+follower had 2 registrations, both also registered at the host. Three validators reported
+errors although those students do have a seat (with the host, same room, same time):
+`validateFollowers` ("hat selbst N Anmeldungen"), `ValidateConflicts` (same-slot conflict)
+and `ValidateRoomsPerExam` ("keinen Platz"). Now `splitFollowerRegs` separates students
+registered at the host too (→ info) from follower-only students (→ still an error, they
+really get no seat); host/follower is an allowed pair in the conflict check; a follower's
+students count as seated in the host's rooms. Michael had asked for a checkbox "doppelte
+Anmeldungen ignorieren" — not needed, the rule is always right. Michael's other attempts:
+`sameSlot` put the non-EXaHM exam into the R-building (separate room, as designed), and an
+allowed-rooms constraint T3.016 failed the hard rule (non-EXaHM/SEB exam in a booked EXaHM room).

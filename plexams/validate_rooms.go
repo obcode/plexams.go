@@ -502,6 +502,13 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 		roomsAt[key] = append(roomsAt[key], pr)
 	}
 
+	// a follower (sameTimeAndRoomAs) is never seated by itself: a student registered at its
+	// host as well has the seat there, in the same room at the same time.
+	examByAncode := make(map[int]*model.PlannedExam, len(exams))
+	for _, exam := range exams {
+		examByAncode[exam.Ancode] = exam
+	}
+
 	for _, exam := range exams {
 		if exam.PlanEntry == nil {
 			continue
@@ -525,6 +532,11 @@ func (p *Plexams) ValidateRoomsPerExam(reporter Reporter) (*model.ValidationRepo
 		allStudentsInRooms := make([]string, 0)
 		for _, room := range exam.PlannedRooms {
 			allStudentsInRooms = append(allStudentsInRooms, room.StudentsInRoom...)
+		}
+		if host, ok := followedHost(exam.Constraints); ok && examByAncode[host] != nil {
+			for _, room := range examByAncode[host].PlannedRooms {
+				allStudentsInRooms = append(allStudentsInRooms, room.StudentsInRoom...)
+			}
 		}
 
 		for _, studentReg := range allStudentRegs {

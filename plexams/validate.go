@@ -245,9 +245,9 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 	examNames := p.newExamNamer(ctx, planAncodeEntries)
 
 	// Pair-level allowances: exam pairs the user permits to share a slot, so any same-slot
-	// (or closer) proximity between them is not a problem, only info. Two sources: the
-	// sameSlot constraint (exams that MUST run together) and the canShareSlot
-	// ("canBeSameSlot") declarations. Keyed by the normalized (ancode1 < ancode2) pair;
+	// (or closer) proximity between them is not a problem, only info. Three sources: a
+	// follower and its host (sameTimeAndRoomAs), the sameSlot constraint (exams that MUST
+	// run together) and the canShareSlot ("canBeSameSlot") declarations. Keyed by the normalized (ancode1 < ancode2) pair;
 	// conflictingAncodes are already built in that order.
 	sameSlotConstraintPairs := set.NewSet[[2]int]()
 	canSharePairs := set.NewSet[[2]int]()
@@ -265,6 +265,14 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 			sameSlotConstraintPairs.Add(normPair(a, other))
 		}
 	}
+	// a follower (sameTimeAndRoomAs) and its host are one sitting: a student registered at
+	// both writes once, with the host, in the same room.
+	followerPairs := set.NewSet[[2]int]()
+	for host, followers := range followersByHost(cmap) {
+		for _, f := range followers {
+			followerPairs.Add(normPair(host, f))
+		}
+	}
 	if pairs, err := p.dbClient.CanShareSlotPairs(ctx); err != nil {
 		log.Error().Err(err).Msg("cannot get canShareSlot pairs")
 	} else {
@@ -277,6 +285,8 @@ func (p *Plexams) ValidateConflicts(onlyPlannedByMe bool, ancode int, reporter R
 	allowedReason := func(ca conflictingAncodes) (string, bool) {
 		key := normPair(ca.ancode1, ca.ancode2)
 		switch {
+		case followerPairs.Contains(key):
+			return "Vorgabe „gleicher Termin und Raum wie“, sie schreiben einmal", true
 		case sameSlotConstraintPairs.Contains(key):
 			return "Vorgabe „zur selben Zeit wie“", true
 		case canSharePairs.Contains(key):

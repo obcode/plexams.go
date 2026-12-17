@@ -202,7 +202,7 @@ func (p *Problem) Registry() optimize.Registry[*State] {
 			allowedRoomC{}, capacityC{}, ntaAloneC{}, prePlannedC{}, overrunC{}, summerCooldownC{}, exahmWindowC{},
 		},
 		Soft: []optimize.SoftConstraint[*State]{
-			placementC{}, bufferC{}, splitC{}, shareC{}, compactionC{}, sebTbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
+			placementC{}, bufferC{}, sharedBufferC{}, splitC{}, shareC{}, compactionC{}, sebTbauC{}, exahmBookedC{}, ntaAloneSmallC{}, heatFloorC{}, churnC{},
 		},
 	}
 }
@@ -400,6 +400,20 @@ func (bufferC) Cost(st *State) (float64, []optimize.Violation) {
 	var total float64
 	for e := range st.P.Exams {
 		total += st.bufferPenaltyOf(e)
+	}
+	return total, nil
+}
+
+type sharedBufferC struct{}
+
+func (sharedBufferC) Info() optimize.Info {
+	return optimize.Info{Name: "shared-buffer", Title: "Puffer im geteilten Raum", Kind: optimize.KindSoft, Tier: 20,
+		Description: "Teilen sich mehrere Prüfungen einen Raum, muss er freie Plätze für die Puffer aller dieser Prüfungen zusammen haben – dieselben freien Plätze zählen nicht für jede Prüfung einzeln."}
+}
+func (sharedBufferC) Cost(st *State) (float64, []optimize.Violation) {
+	var total float64
+	for s := range st.P.Slots {
+		total += st.sharedBufferPenaltyOf(s)
 	}
 	return total, nil
 }

@@ -30,7 +30,8 @@ type State struct {
 
 	// running soft-cost totals
 	bufferByExam []float64 // [exam] the exam's current free-seat-buffer penalty
-	bufferTotal  float64
+	bufferBySlot []float64 // [slot] the shared-room buffer penalty of the slot's cells
+	bufferTotal  float64   // sum of bufferByExam and bufferBySlot
 	heatTotal    float64
 	splitTotal   float64
 	compactTotal float64
@@ -44,6 +45,7 @@ func newState(p *Problem) *State {
 		P:            p,
 		roomOf:       make([]int, len(p.Seats)),
 		bufferByExam: make([]float64, len(p.Exams)),
+		bufferBySlot: make([]float64, len(p.Slots)),
 	}
 	for i := range st.roomOf {
 		if p.Seats[i].Fixed {
@@ -100,6 +102,10 @@ func (st *State) rebuild() {
 	for e := range p.Exams {
 		st.bufferByExam[e] = st.bufferPenaltyOf(e)
 		st.bufferTotal += st.bufferByExam[e]
+	}
+	for s := range p.Slots {
+		st.bufferBySlot[s] = st.sharedBufferPenaltyOf(s)
+		st.bufferTotal += st.bufferBySlot[s]
 	}
 }
 
@@ -256,11 +262,13 @@ func (st *State) moveSeat(i, newRoom int) func() {
 
 	// save scalars + the buffer values that will change: a move only changes cellUsed in the
 	// exam's own slot, so only exams sharing that slot can shift their free-seat buffer.
-	affExams := p.examsInSlot[p.Exams[e].Slot]
+	slot := p.Exams[e].Slot
+	affExams := p.examsInSlot[slot]
 	savedBuf := make([]float64, len(affExams))
 	for k, x := range affExams {
 		savedBuf[k] = st.bufferByExam[x]
 	}
+	savedSlotBuf := st.bufferBySlot[slot]
 	saved := costTotals{st.bufferTotal, st.heatTotal, st.splitTotal, st.compactTotal, st.churnTotal, st.prefTotal, st.nUnplaced}
 
 	beforeExtra := extraRooms(st.examRooms[e])
@@ -291,6 +299,9 @@ func (st *State) moveSeat(i, newRoom int) func() {
 		st.bufferByExam[x] = st.bufferPenaltyOf(x)
 		st.bufferTotal += st.bufferByExam[x]
 	}
+	st.bufferTotal -= st.bufferBySlot[slot]
+	st.bufferBySlot[slot] = st.sharedBufferPenaltyOf(slot)
+	st.bufferTotal += st.bufferBySlot[slot]
 
 	return func() {
 		if newRoom >= 0 {
@@ -310,6 +321,7 @@ func (st *State) moveSeat(i, newRoom int) func() {
 		for k, x := range affExams {
 			st.bufferByExam[x] = savedBuf[k]
 		}
+		st.bufferBySlot[slot] = savedSlotBuf
 	}
 }
 
@@ -362,6 +374,34 @@ func (st *State) bufferPenaltyOf(e int) float64 {
 		return 0
 	}
 	return p.W.Buffer * float64(need-free)
+}
+
+// sharedBufferPenaltyOf is the shared-room part of the free-seat buffer in slot s: a room
+// used by several exams must keep free seats for the SUM of their buffers. bufferPenaltyOf
+// alone counts a shared room's free seats once per exam in it, so sharing a room looked
+// like a cheap way to a buffer -- and the validation (ValidateRoomsEnoughSeats, which
+// demands the sum) warned about exactly these rooms. W.Buffer per seat short.
+func (st *State) sharedBufferPenaltyOf(s int) float64 {
+	p := st.P
+	if p.W.Buffer == 0 {
+		return 0
+	}
+	var pen float64
+	for r := range p.Rooms {
+		if st.cellExams[r][s] < 2 || st.cellAlone[r][s] > 0 {
+			continue
+		}
+		need := 0
+		for _, x := range p.examsInSlot[s] {
+			if st.examRoom[x][r] > 0 {
+				need += freeSeatsBuffer(p.Exams[x].NormalCount)
+			}
+		}
+		if free := p.capacity(r, s) - st.cellUsed[r][s]; free < need {
+			pen += p.W.Buffer * float64(need-max(free, 0))
+		}
+	}
+	return pen
 }
 
 // Propose applies a random hard-feasible move and returns its undo, or nil to skip this

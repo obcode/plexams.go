@@ -444,8 +444,8 @@ func TestNtaAlonePrefersSmallestRoom(t *testing.T) {
 func TestRegistryDescribeCoversAll(t *testing.T) {
 	p := buildScenario(true)
 	infos := p.Registry().Describe()
-	if len(infos) != 17 { // 7 hard + 10 soft
-		t.Fatalf("expected 17 constraints, got %d", len(infos))
+	if len(infos) != 18 { // 7 hard + 11 soft
+		t.Fatalf("expected 18 constraints, got %d", len(infos))
 	}
 	seen := map[string]bool{}
 	for _, in := range infos {
@@ -612,6 +612,37 @@ func TestProposeBufferRoom(t *testing.T) {
 		res, _ := Solve(p, opts, false)
 		if pen := res.bufferPenaltyOf(0); pen != 0 {
 			t.Errorf("seed %d: free-seat buffer still short (penalty %.0f)", seed, pen)
+		}
+	}
+}
+
+// TestSharedRoomNeedsTheSumOfBuffers: two exams of 14 in one 30-seat room leave 2 free
+// seats. Each exam alone would count them as its buffer of 2; together they need 4, as
+// the validation (ValidateRoomsEnoughSeats) demands.
+func TestSharedRoomNeedsTheSumOfBuffers(t *testing.T) {
+	for _, tc := range []struct {
+		students int
+		want     float64
+	}{{14, 2 * 50}, {13, 0}} {
+		slots := []Slot{{Start: time.Date(2027, 1, 18, 8, 30, 0, 0, time.Local)}}
+		rooms := []Room{{Name: "R1.046", Seats: 30, OwnRoom: true}}
+		var exams []Exam
+		var seats []Seat
+		for e, ancode := range []int{120, 128} {
+			exams = append(exams, Exam{Ancode: ancode, Slot: 0, NormalCount: tc.students, AllowedNormal: []int{0}})
+			for k := 0; k < tc.students; k++ {
+				seats = append(seats, Seat{Exam: e, Mtknr: fmt.Sprintf("%d-%d", ancode, k), Kind: Normal})
+			}
+		}
+		st := construct(NewProblem(slots, rooms, exams, seats, DefaultWeights()))
+		if st.UnplacedCount() != 0 {
+			t.Fatalf("%d students each: not everyone placed", tc.students)
+		}
+		if got := st.bufferPenaltyOf(0) + st.bufferPenaltyOf(1); got != 0 {
+			t.Errorf("%d students each: per-exam buffer penalty %.0f, want 0", tc.students, got)
+		}
+		if got := st.sharedBufferPenaltyOf(0); got != tc.want {
+			t.Errorf("%d students each: shared buffer penalty %.0f, want %.0f", tc.students, got, tc.want)
 		}
 	}
 }

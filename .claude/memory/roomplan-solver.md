@@ -116,6 +116,11 @@ hit "one seat of exactly this exam into a room it does not use yet". Fixes:
   seats), total 10 287 → 10 027.
 - Validator false positive: a follower (`sameTimeAndRoomAs`, 0 students) counted as a second
   exam in its host's room → `ValidateRoomsEnoughSeats` skips followers in the shared check.
-Still open: **solver/validator mismatch for shared rooms** — the solver counts a shared
-room's free seats for each exam, the validator demands the SUM of both reserves (prod case
-two exams on 21.01 15:00 in one R0 room). One of the two must change; ask Oliver.
+**Shared rooms need the SUM of the buffers (decided 2026-12-17, Oliver):** the solver used to
+count a shared room's free seats once per exam in it, the validator demands the sum of the
+exams' buffers. The validator's view won (late registrations can hit both exams at once).
+New soft term `shared-buffer` (`sharedBufferPenaltyOf(slot)`, W.Buffer per seat short,
+kept in `bufferBySlot` and folded into `bufferTotal`). Prod copy afterwards: no shared room
+left except the fixed T-building pins of the EXaHM/SEB phase; the former shared-room warning
+(two exams in one R0 room on 21.01 15:00) became an honest per-exam warning for the larger
+exam -- that start time is simply full (193 seats, 184 students, 11 reserve seats needed).

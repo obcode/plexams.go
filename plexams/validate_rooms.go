@@ -424,6 +424,9 @@ func (p *Plexams) ValidateRoomsEnoughSeats(reporter Reporter) (*model.Validation
 		if exam.Constraints != nil && exam.Constraints.NotPlannedByMe {
 			continue
 		}
+		if _, ok := followedHost(exam.Constraints); ok {
+			continue // a follower is its host's sitting, not a second exam in the room
+		}
 		for _, r := range exam.PlannedRooms {
 			if r.Starttime == nil {
 				continue

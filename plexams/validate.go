@@ -708,7 +708,16 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 			pre, post := exahmRoomBuffers(constraint)
 			check := checkExahmBooking(annyRoomBookings, slot.Starttime,
 				time.Duration(dur.base)*time.Minute, time.Duration(longest)*time.Minute, pre, post)
-			if !check.covered {
+			if !check.covered && !constraint.RoomConstraints.Exahm {
+				// SEB alone also runs in the own SEB rooms of the R-building, which need no
+				// booking. The T-building is preferred (the room plan prefers it), so a missing
+				// booking is worth a warning, not an error.
+				v.warnf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Bei der Raumplanung darauf achten, dass genug SEB-Plätze im R-Bau frei sind. Oder in Anny einen Raum im T-Bau für die ganze Zeit buchen und die Buchungen neu laden – dort ist der Support vor Ort."),
+					"%s ist eine SEB-Prüfung am %s. Im T-Bau ist von %s bis %s (%d Minuten Vorlauf, %d Minuten Prüfung, %d Minuten Nachlauf) laut Anny kein Raum gebucht; sie muss deshalb in die SEB-Räume im R-Bau.",
+					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime),
+					check.windowFrom.Format("15:04"), check.windowUntil.Format("15:04"),
+					int(pre.Minutes()), dur.base, int(post.Minutes()))
+			} else if !check.covered {
 				v.errorf(ref{Ancode: ptr(constraint.Ancode), Starttime: &slot.Starttime}.hint("Die Prüfung im Prüfungsplan in eine Zeit legen, für die ein Raum im T-Bau gebucht ist, oder in Anny einen Raum für die ganze Zeit buchen und die Buchungen neu laden."),
 					"%s ist eine Rechnerprüfung (EXaHM/SEB) am %s. Dafür muss ein Raum im T-Bau von %s bis %s gebucht sein (%d Minuten Vorlauf, %d Minuten Prüfung, %d Minuten Nachlauf), in Anny ist das nicht abgedeckt.",
 					examNames.name(constraint.Ancode), slotLabelDE(slot.Starttime),

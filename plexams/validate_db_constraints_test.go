@@ -154,3 +154,25 @@ func TestValidateDBConstraintsSameSlotToDeselectedExam(t *testing.T) {
 	report, err := f.p.ValidateDBConstraints(newDiscardReporter())
 	expectFindings(t, report, err)
 }
+
+// A computer exam without a T-building booking in Anny: EXaHM can only run there (error),
+// SEB alone also in the own SEB rooms of the R-building (warning).
+func TestValidateConstraintsSebWithoutTbauBookingWarns(t *testing.T) {
+	f := newWinterVFix(t)
+	f.zpa([]*model.ZPAExam{zpaExam(100, "A", "IF"), zpaExam(101, "B", "IF"), zpaExam(102, "C", "IF")})
+	f.constraints(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true}})
+	f.constraints(101, &model.Constraints{RoomConstraints: &model.RoomConstraints{Seb: true}})
+	f.constraints(102, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true, Seb: true}})
+	for _, a := range []int{100, 101, 102} {
+		f.plan(a, f.at(2027, 1, 22, 10, 0), false)
+	}
+	if err := f.pg.SetPlanningCondition(f.ctx, condExamScheduleGenerated, true); err != nil {
+		t.Fatal(err)
+	}
+	report, err := f.p.ValidateConstraints(newDiscardReporter())
+	expectFindings(t, report, err,
+		errAt(100, "ist eine Rechnerprüfung (EXaHM/SEB)"),
+		warnAt(101, "ist eine SEB-Prüfung"),
+		errAt(102, "ist eine Rechnerprüfung (EXaHM/SEB)"),
+	)
+}

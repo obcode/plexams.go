@@ -37,3 +37,10 @@ Done 2026-07-08 (branch feat/exahm-time-windows merged to main @ cb9476b). Fixes
 **Follow-up 7 (2026-07-09, main @ 27b2374):** (a) New read-only GUI query `preplanConstraints: [PreplanRule!]!` (`PreplanRule{kind:HARD|SOFT,title,description}`, German, built from solver constants) in `graph/preplan_constraints.graphqls` + `plexams/preplan_rules.go` — lists the hard/soft Vorplanung rules for display. (b) Decision: do NOT auto-place SEB into R-Bau (keep warning) and do NOT assign concrete R-rooms in preplan; instead leftover exams should be the SMALLEST ("je kleiner desto besser"). Lowered `preplanSmallSebDrop` 2000→500 so the seats² term dominates the drop cost → solver keeps large/coupled placed and leaves several small SEB over. NB there is NO room-level assignment in preplan (pure aggregate seats); a room-count penalty / R-Bau auto-planning was explicitly declined.
 
 Still open: Issue 3 (informational — small movable exams parallel to EXaHM could be relocated; solver calibration, low prio). Possible refinement: solver leaves 1 large SEB unplaced when bookings genuinely too few (honest "book more").
+
+**SEB alone without a T-building booking is a warning (2026-12-17, Michael):** the plan
+validation (`ValidateConstraints`) used to report every uncovered EXaHM/SEB exam as an error.
+SEB alone also runs in the own SEB rooms of the R-building (no booking needed; the exam-plan
+generator already counts them via `nonAnnySebSeats`), so it is now a WARNING with the hint to
+keep enough SEB seats free in the room plan. EXaHM (also EXaHM+SEB) stays an error. The room
+validation was never affected: it only checks rooms that need a request.

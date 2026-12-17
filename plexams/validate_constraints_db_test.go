@@ -328,7 +328,7 @@ func TestValidateConstraintsExahmAnnyBooking(t *testing.T) {
 		book := annyFixture(t, f)
 		f.exam(100, 90)
 		f.commit()
-		f.constrain(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Seb: true}})
+		f.constrain(100, &model.Constraints{RoomConstraints: &model.RoomConstraints{Exahm: true}})
 		f.place(100, bt(2027, 1, 26, 10, 30))
 		book(bt(2027, 1, 27, 10, 0), bt(2027, 1, 27, 12, 30)) // the next day
 		r := runConstraints(t, f)
@@ -362,9 +362,9 @@ func TestValidateConstraintsExahmAnnyBooking(t *testing.T) {
 	window("60 min, booking covers it", 60, exahm, bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 0), 0, "")
 	window("60 min, booking covers only the exam", 60, exahm, bt(2027, 1, 26, 10, 30), bt(2027, 1, 26, 11, 30), 1, "")
 	pre60 := 60
-	window("own Vorlauf of 60 min, booking from 10:00", 90, &model.RoomConstraints{Seb: true, PreExamMinutes: &pre60},
+	window("own Vorlauf of 60 min, booking from 10:00", 90, &model.RoomConstraints{Exahm: true, PreExamMinutes: &pre60},
 		bt(2027, 1, 26, 10, 0), bt(2027, 1, 26, 12, 30), 1, "von 09:30 bis 12:30")
-	window("own Vorlauf of 60 min, booking from 09:30", 90, &model.RoomConstraints{Seb: true, PreExamMinutes: &pre60},
+	window("own Vorlauf of 60 min, booking from 09:30", 90, &model.RoomConstraints{Exahm: true, PreExamMinutes: &pre60},
 		bt(2027, 1, 26, 9, 30), bt(2027, 1, 26, 12, 30), 0, "")
 }
 

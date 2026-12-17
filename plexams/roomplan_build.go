@@ -376,6 +376,7 @@ func (p *Plexams) GenerateRoomPlan(ctx context.Context, dryRun bool, seed int64,
 		return nil, err
 	}
 	reporter.Step("Prüfungen, Studierende und Räume werden zusammengestellt …")
+	p.warnIfAssembledExamsStale(ctx, reporter)
 	prob, err := p.buildRoomPlanProblem(ctx)
 	if err != nil {
 		reporter.StopProgressFail("Die Daten für die Raumplanung konnten nicht zusammengestellt werden.")
@@ -456,7 +457,7 @@ func (p *Plexams) assignmentsToPlannedRooms(assignments []roomplan.RoomAssignmen
 		start := a.Start
 		pr := &model.PlannedRoom{
 			Starttime: &start, RoomName: a.Room, Ancode: a.Ancode, Duration: a.Duration,
-			StudentsInRoom: a.Mtknrs, HandicapRoomAlone: a.Alone,
+			StudentsInRoom: a.Mtknrs, HandicapRoomAlone: a.Alone, BufferSeats: a.BufferSeats,
 			PrePlanned: prePlanned[[2]string{fmt.Sprint(a.Ancode), a.Room}],
 		}
 		if room := roomInfo[a.Room]; room != nil {
@@ -571,4 +572,21 @@ func summerNote(summer bool) string {
 func (p *Plexams) RoomPlanConstraints() []optimize.Info {
 	prob := &roomplan.Problem{W: roomplan.DefaultWeights()}
 	return prob.Registry().Describe()
+}
+
+// warnIfAssembledExamsStale warns when the room plan is about to be generated from stale
+// assembled exams: it reads exams, registrations and constraints (e.g. a Platz-Puffer just
+// entered) from that cache, so a change made since the last "Generieren" is silently missing.
+func (p *Plexams) warnIfAssembledExamsStale(ctx context.Context, reporter Reporter) {
+	state, err := p.AssembledExamsState(ctx)
+	if err != nil || state == nil || !state.Dirty {
+		return
+	}
+	reason := ""
+	if state.Reason != nil && *state.Reason != "" {
+		reason = fmt.Sprintf(" (zuletzt geändert: %s)", *state.Reason)
+	}
+	reporter.Warnf("Die aufbereiteten Prüfungen sind veraltet%s. Die Raumplanung arbeitet mit dem alten Stand; "+
+		"Änderungen seitdem, z. B. ein neuer Platz-Puffer, fehlen in diesem Lauf. Erst unter "+
+		"„Aufbereitete Prüfungen“ neu generieren, dann die Räume.", reason)
 }

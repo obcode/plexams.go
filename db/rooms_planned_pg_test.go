@@ -100,6 +100,44 @@ func TestAnEmptyRoomHasAnEmptyStudentList(t *testing.T) {
 	}
 }
 
+// The free-seat buffer (Platz-Puffer) seated in a room survives a replace and is read
+// back through the view, at every read path.
+func TestBufferSeatsSurviveAReplace(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	seedExamFixtures(t, pg, 225)
+	exec(t, pg, `insert into room (name, seats) values ('R1.046', 60)`)
+	start := berlin(t, "2027-01-20 08:30")
+	if _, err := pg.AddExamToSlot(ctx, &model.PlanEntry{Ancode: 225, Starttime: &start}); err != nil {
+		t.Fatalf("AddExamToSlot: %v", err)
+	}
+	if err := pg.ReplacePlannedRooms(ctx, []*model.PlannedRoom{
+		{Ancode: 225, RoomName: "R1.046", Duration: 90, StudentsInRoom: []string{"00000001"}, BufferSeats: 2},
+	}); err != nil {
+		t.Fatalf("ReplacePlannedRooms: %v", err)
+	}
+
+	byAncode, err := pg.PlannedRoomsForAncode(ctx, 225)
+	if err != nil {
+		t.Fatalf("PlannedRoomsForAncode: %v", err)
+	}
+	at, err := pg.PlannedRoomsAt(ctx, start)
+	if err != nil {
+		t.Fatalf("PlannedRoomsAt: %v", err)
+	}
+	all, err := pg.PlannedRooms(ctx)
+	if err != nil {
+		t.Fatalf("PlannedRooms: %v", err)
+	}
+	for name, rooms := range map[string][]*model.PlannedRoom{"ForAncode": byAncode, "At": at, "All": all} {
+		if len(rooms) != 1 || rooms[0].BufferSeats != 2 {
+			t.Errorf("%s: got %d rooms, want 1 with BufferSeats 2", name, len(rooms))
+			continue
+		}
+	}
+}
+
 // A duration of 0 is real data, not a defect: the room generator copies the
 // exam's MaxDuration verbatim, and 2026-SS has a pre-planned room for an exam
 // whose duration nobody set. A `duration_min > 0` check would have made room

@@ -1304,6 +1304,7 @@ type ComplexityRoot struct {
 
 	PlannedRoom struct {
 		Ancode            func(childComplexity int) int
+		BufferSeats       func(childComplexity int) int
 		Duration          func(childComplexity int) int
 		Handicap          func(childComplexity int) int
 		HandicapRoomAlone func(childComplexity int) int
@@ -8803,6 +8804,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PlannedRoom.Ancode(childComplexity), true
+	case "PlannedRoom.bufferSeats":
+		if e.ComplexityRoot.PlannedRoom.BufferSeats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlannedRoom.BufferSeats(childComplexity), true
 	case "PlannedRoom.duration":
 		if e.ComplexityRoot.PlannedRoom.Duration == nil {
 			break
@@ -17285,6 +17292,8 @@ type PlannedRoom {
   studentsInRoom: [String!]!
   ntaMtknr: String
   prePlanned: Boolean!
+  "Seats of the exam's free-seat buffer (Platz-Puffer) in this room: taken, but no student sits there."
+  bufferSeats: Int!
 }
 
 "Students of an exam that could not be assigned a real room in their slot during room generation (kept out of the planned rooms)."
@@ -20817,6 +20826,8 @@ func (ec *executionContext) childFields_PlannedRoom(ctx context.Context, field g
 		return ec.fieldContext_PlannedRoom_ntaMtknr(ctx, field)
 	case "prePlanned":
 		return ec.fieldContext_PlannedRoom_prePlanned(ctx, field)
+	case "bufferSeats":
+		return ec.fieldContext_PlannedRoom_bufferSeats(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PlannedRoom", field.Name)
 }
@@ -51001,6 +51012,29 @@ func (ec *executionContext) _PlannedRoom_prePlanned(ctx context.Context, field g
 }
 func (ec *executionContext) fieldContext_PlannedRoom_prePlanned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("PlannedRoom", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _PlannedRoom_bufferSeats(ctx context.Context, field graphql.CollectedField, obj *model.PlannedRoom) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlannedRoom_bufferSeats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BufferSeats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlannedRoom_bufferSeats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlannedRoom", field, false, false, "Int")
 }
 
 func (ec *executionContext) _PlanningCondition_key(ctx context.Context, field graphql.CollectedField, obj *model.PlanningCondition) (ret graphql.Marshaler) {
@@ -82846,6 +82880,11 @@ func (ec *executionContext) _PlannedRoom(ctx context.Context, sel ast.SelectionS
 			}
 		case "prePlanned":
 			out.Values[i] = ec._PlannedRoom_prePlanned(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "bufferSeats":
+			out.Values[i] = ec._PlannedRoom_bufferSeats(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}

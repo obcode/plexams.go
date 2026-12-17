@@ -88,3 +88,16 @@ EXaHM keeps priority in the T-building via the dominant unplaced penalty
 SEB cost 21 760 → 3 920 = 98 seats of genuine overflow (121/241 at a time without T-building
 booking, 27 seats of 181 beyond the T-building). The 8 shared T-building rooms stay — they are
 the phase's pins and acceptable under this policy.
+
+**Platz-Puffer visible (2026-12-17, Michael):** `additionalSeats` were always seated as
+placeholder seats (Normal, Mtknr "") but `Assignments()` dropped them, so the plan had no
+trace. Now `RoomAssignment.BufferSeats` → `planned_room.buffer_seats` (migration 00025,
+view `planned_room_v` recreated — it was `pr.*`, expanded at creation) → GraphQL
+`PlannedRoom.bufferSeats: Int!`. Counted as TAKEN in `roomsWithFreeSeatsAt` and the room
+over-capacity check, but as FREE in the per-exam reserve check (that is their purpose).
+Trap found on the way: the room plan reads exams **and constraints** from the
+assembled-exam cache; `addConstraints` only marks it dirty. A Platz-Puffer entered after the
+last "Aufbereitete Prüfungen → Generieren" is silently missing — `GenerateRoomPlan` now
+warns (`warnIfAssembledExamsStale`). Setting constraints for a local test: use the
+`addConstraints` mutation, a raw `exam_room_constraint` insert is not read without an
+`exam_constraint` row.

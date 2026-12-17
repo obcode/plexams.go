@@ -21,6 +21,9 @@ type PlannedRoom struct {
 	StudentsInRoom    []string   `json:"studentsInRoom" bson:"studentsinroom"`
 	NtaMtknr          *string    `json:"ntaMtknr,omitempty" bson:"ntamtknr,omitempty"`
 	PrePlanned        bool       `json:"prePlanned,omitempty" bson:"preplanned,omitempty"`
+	// BufferSeats is how many of the exam's free-seat-buffer placeholders (Platz-Puffer,
+	// additionalSeats) the room generator put into this room: seats taken, but no student.
+	BufferSeats int `json:"bufferSeats"`
 }
 
 // UnplacedExam records students of an exam that could not be assigned a real

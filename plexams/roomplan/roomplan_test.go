@@ -532,3 +532,25 @@ func TestSolveGivesExamsOwnRooms(t *testing.T) {
 		}
 	}
 }
+
+// TestAssignmentsCountBufferSeats: the free-seat-buffer placeholders (Normal seats without a
+// Mtknr) take seats but are no students; Assignments drops them from Mtknrs and counts them
+// per room, so the plan can show the buffer.
+func TestAssignmentsCountBufferSeats(t *testing.T) {
+	rooms := []Room{{Name: "R0.010", Seats: 23, OwnRoom: true}}
+	exams := []Exam{{Ancode: 383, Slot: 0, NormalCount: 5, AllowedNormal: []int{0}, AllowedAlone: []int{0}}}
+	seats := []Seat{
+		{Exam: 0, Mtknr: "a", Kind: Normal}, {Exam: 0, Mtknr: "b", Kind: Normal},
+		{Exam: 0, Mtknr: "c", Kind: Normal}, {Exam: 0, Mtknr: "d", Kind: Normal},
+		{Exam: 0, Kind: Normal}, // Platz-Puffer
+	}
+	p := NewProblem([]Slot{{Start: at(6, 15)}}, rooms, exams, seats, DefaultWeights())
+	st := construct(p)
+	as := st.Assignments()
+	if len(as) != 1 {
+		t.Fatalf("got %d assignments, want 1", len(as))
+	}
+	if len(as[0].Mtknrs) != 4 || as[0].BufferSeats != 1 {
+		t.Errorf("got %d students + %d buffer seats, want 4 + 1", len(as[0].Mtknrs), as[0].BufferSeats)
+	}
+}

@@ -103,8 +103,8 @@ select room_name from (
 -- name: InsertPlannedRoom :one
 insert into planned_room (
     semester_id, ancode, room_name, duration_min, handicap,
-    handicap_room_alone, reserve, nta_mtknr, pre_planned
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    handicap_room_alone, reserve, nta_mtknr, pre_planned, buffer_seats
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 returning id;
 
 -- name: InsertPlannedRoomStudent :exec

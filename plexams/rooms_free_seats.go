@@ -26,15 +26,17 @@ func (p *Plexams) RoomsWithFreeSeatsForSlot(ctx context.Context, starttime time.
 		return nil, err
 	}
 
-	// students placed per room, and per (room, ancode)
+	// seats taken per room, and per (room, ancode): the students plus the exam's
+	// free-seat-buffer seats (Platz-Puffer) the generator put there.
 	usedSeats := make(map[string]int)
 	byRoomExam := make(map[string]map[int]int)
 	for _, pr := range plannedRooms {
-		usedSeats[pr.RoomName] += len(pr.StudentsInRoom)
+		taken := len(pr.StudentsInRoom) + pr.BufferSeats
+		usedSeats[pr.RoomName] += taken
 		if byRoomExam[pr.RoomName] == nil {
 			byRoomExam[pr.RoomName] = make(map[int]int)
 		}
-		byRoomExam[pr.RoomName][pr.Ancode] += len(pr.StudentsInRoom)
+		byRoomExam[pr.RoomName][pr.Ancode] += taken
 	}
 
 	result := make([]*model.RoomWithFreeSeats, 0, len(slotRooms.RoomNames))

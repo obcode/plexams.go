@@ -535,6 +535,9 @@ type RoomAssignment struct {
 	Mtknrs   []string // students seated (sorted); empty entries (dummies) dropped
 	NtaMtknr string   // set for an NTA-alone room
 	Alone    bool     // NTA-alone room (HandicapRoomAlone)
+	// BufferSeats counts the exam's free-seat-buffer placeholders (Normal seats without
+	// a Mtknr) in this room: they take seats but are dropped from Mtknrs.
+	BufferSeats int
 }
 
 // Assignments returns the concrete room assignments, one per (exam, room) cell, sorted by
@@ -570,6 +573,8 @@ func (st *State) Assignments() []RoomAssignment {
 		}
 		if p.Seats[i].Mtknr != "" {
 			a.Mtknrs = append(a.Mtknrs, p.Seats[i].Mtknr)
+		} else if p.Seats[i].Kind == Normal {
+			a.BufferSeats++
 		}
 	}
 	sort.Slice(order, func(a, b int) bool {

@@ -31,6 +31,7 @@ func plannedRoomFromRow(row sqlc.ListPlannedRoomsRow) *model.PlannedRoom {
 		StudentsInRoom:    students,
 		NtaMtknr:          row.NtaMtknr,
 		PrePlanned:        row.PrePlanned,
+		BufferSeats:       row.BufferSeats,
 	}
 }
 
@@ -138,6 +139,7 @@ func (db *PG) ReplacePlannedRooms(ctx context.Context, plannedRooms []*model.Pla
 				Reserve:           room.Reserve,
 				NtaMtknr:          room.NtaMtknr,
 				PrePlanned:        room.PrePlanned,
+				BufferSeats:       room.BufferSeats,
 			})
 			if err != nil {
 				log.Error().Err(err).Int("ancode", room.Ancode).Str("room", room.RoomName).

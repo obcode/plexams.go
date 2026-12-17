@@ -133,7 +133,8 @@ func (p *Plexams) ValidateRoomsPerSlot(reporter Reporter) (*model.ValidationRepo
 
 			entry := seats[plannedRoom.RoomName]
 			seats[plannedRoom.RoomName] = roomSeats{
-				seatsPlanned: len(plannedRoom.StudentsInRoom) + entry.seatsPlanned,
+				// the buffer seats (Platz-Puffer) take seats as well
+				seatsPlanned: len(plannedRoom.StudentsInRoom) + plannedRoom.BufferSeats + entry.seatsPlanned,
 				seats:        roomInfo.Seats,
 			}
 		}

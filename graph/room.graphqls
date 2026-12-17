@@ -153,6 +153,8 @@ type PlannedRoom {
   studentsInRoom: [String!]!
   ntaMtknr: String
   prePlanned: Boolean!
+  "Seats of the exam's free-seat buffer (Platz-Puffer) in this room: taken, but no student sits there."
+  bufferSeats: Int!
 }
 
 "Students of an exam that could not be assigned a real room in their slot during room generation (kept out of the planned rooms)."

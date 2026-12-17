@@ -493,6 +493,7 @@ type PlannedRoom struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 }
 
 type PlannedRoomStudent struct {
@@ -511,6 +512,7 @@ type PlannedRoomV struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 	Starttime         *time.Time
 }
 

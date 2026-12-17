@@ -135,8 +135,8 @@ func (q *Queries) InsertGeneratedPrePlannedRoom(ctx context.Context, arg InsertG
 const insertPlannedRoom = `-- name: InsertPlannedRoom :one
 insert into planned_room (
     semester_id, ancode, room_name, duration_min, handicap,
-    handicap_room_alone, reserve, nta_mtknr, pre_planned
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    handicap_room_alone, reserve, nta_mtknr, pre_planned, buffer_seats
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 returning id
 `
 
@@ -150,6 +150,7 @@ type InsertPlannedRoomParams struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 }
 
 func (q *Queries) InsertPlannedRoom(ctx context.Context, arg InsertPlannedRoomParams) (int64, error) {
@@ -163,6 +164,7 @@ func (q *Queries) InsertPlannedRoom(ctx context.Context, arg InsertPlannedRoomPa
 		arg.Reserve,
 		arg.NtaMtknr,
 		arg.PrePlanned,
+		arg.BufferSeats,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -316,7 +318,7 @@ func (q *Queries) ListPlannedRoomNamesAt(ctx context.Context, arg ListPlannedRoo
 
 const listPlannedRooms = `-- name: ListPlannedRooms :many
 
-select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
+select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.buffer_seats, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
 from planned_room_v v
 left join lateral (
     select array_agg(prs.mtknr order by prs.mtknr) as mtknrs
@@ -337,6 +339,7 @@ type ListPlannedRoomsRow struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 	Starttime         *time.Time
 	Mtknrs            []string
 }
@@ -371,6 +374,7 @@ func (q *Queries) ListPlannedRooms(ctx context.Context, semesterID string) ([]Li
 			&i.Reserve,
 			&i.NtaMtknr,
 			&i.PrePlanned,
+			&i.BufferSeats,
 			&i.Starttime,
 			&i.Mtknrs,
 		); err != nil {
@@ -385,7 +389,7 @@ func (q *Queries) ListPlannedRooms(ctx context.Context, semesterID string) ([]Li
 }
 
 const listPlannedRoomsAt = `-- name: ListPlannedRoomsAt :many
-select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
+select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.buffer_seats, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
 from planned_room_v v
 left join lateral (
     select array_agg(prs.mtknr order by prs.mtknr) as mtknrs
@@ -411,6 +415,7 @@ type ListPlannedRoomsAtRow struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 	Starttime         *time.Time
 	Mtknrs            []string
 }
@@ -435,6 +440,7 @@ func (q *Queries) ListPlannedRoomsAt(ctx context.Context, arg ListPlannedRoomsAt
 			&i.Reserve,
 			&i.NtaMtknr,
 			&i.PrePlanned,
+			&i.BufferSeats,
 			&i.Starttime,
 			&i.Mtknrs,
 		); err != nil {
@@ -449,7 +455,7 @@ func (q *Queries) ListPlannedRoomsAt(ctx context.Context, arg ListPlannedRoomsAt
 }
 
 const listPlannedRoomsForAncode = `-- name: ListPlannedRoomsForAncode :many
-select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
+select v.id, v.semester_id, v.ancode, v.room_name, v.duration_min, v.handicap, v.handicap_room_alone, v.reserve, v.nta_mtknr, v.pre_planned, v.buffer_seats, v.starttime, coalesce(s.mtknrs, '{}')::text[] as mtknrs
 from planned_room_v v
 left join lateral (
     select array_agg(prs.mtknr order by prs.mtknr) as mtknrs
@@ -475,6 +481,7 @@ type ListPlannedRoomsForAncodeRow struct {
 	Reserve           bool
 	NtaMtknr          *string
 	PrePlanned        bool
+	BufferSeats       int
 	Starttime         *time.Time
 	Mtknrs            []string
 }
@@ -499,6 +506,7 @@ func (q *Queries) ListPlannedRoomsForAncode(ctx context.Context, arg ListPlanned
 			&i.Reserve,
 			&i.NtaMtknr,
 			&i.PrePlanned,
+			&i.BufferSeats,
 			&i.Starttime,
 			&i.Mtknrs,
 		); err != nil {

@@ -2,8 +2,10 @@ package plexams
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/logrusorgru/aurora"
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/apierr"
@@ -12,7 +14,14 @@ import (
 )
 
 func (p *Plexams) SendAssembledExamMail(ctx context.Context, ancode int, updated, run bool, reporter Reporter) error {
+	if err := p.requireFreshAssembledExams(ctx); err != nil {
+		return err
+	}
+
 	assembledExam, err := p.AssembledExam(ctx, ancode)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apierr.Newf(apierr.CodeNotFound, "Ancode %d ist keine aufbereitete Prüfung, dazu gibt es keine Anmeldedaten zu verschicken. Unter „Prüfungen auswählen & Vorgaben“ prüfen, ob sie geplant werden soll; wenn ja, unter „Aufbereitete Prüfungen“ neu generieren.", ancode)
+	}
 	if err != nil {
 		log.Error().Err(err).Int("ancode", ancode).Msg("cannot get assembled exam")
 		return err
@@ -35,11 +44,28 @@ func (p *Plexams) SendAssembledExamMail(ctx context.Context, ancode int, updated
 	if err != nil {
 		log.Error().Err(err).Int("ancode", assembledExam.Ancode).Msg("cannot send email")
 	}
+	return err
+}
+
+// requireFreshAssembledExams refuses while the cached assembled exams are stale: the
+// Primuss-data mails carry their registrations, and right after a Primuss import the
+// cache would still hold the old ones.
+func (p *Plexams) requireFreshAssembledExams(ctx context.Context) error {
+	state, err := p.AssembledExamsState(ctx)
+	if err != nil {
+		return err
+	}
+	if state != nil && state.Dirty {
+		return apierr.New(apierr.CodeInvalidInput, "Die aufbereiteten Prüfungen sind nicht mehr aktuell (z. B. nach einem Primuss-Import); die E-Mail würde die alten Anmeldedaten enthalten. Erst unter „Aufbereitete Prüfungen“ neu generieren, dann senden.")
+	}
 	return nil
 }
 
 func (p *Plexams) SendAssembledExamMails(ctx context.Context, emailAddresses, run bool, reporter Reporter) error {
 	if err := p.emailSendAllowed(ctx, condPrimussDataAllSent, run); err != nil {
+		return err
+	}
+	if err := p.requireFreshAssembledExams(ctx); err != nil {
 		return err
 	}
 	assembledExams, err := p.AssembledExams(ctx)

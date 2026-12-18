@@ -11,13 +11,24 @@ import (
 
 // ImportPrimussZip imports the Primuss Sammellisten XLSX from an uploaded ZIP; the
 // import logic lives in the plexams/primuss package.
+// The registrations and conflicts are inputs of the assembled exams, so a successful
+// import marks their cache stale (the upload is REST, not covered by the GraphQL
+// dirty middleware).
 func (p *Plexams) ImportPrimussZip(ctx context.Context, zipData []byte) (*primuss.ImportResult, error) {
-	return p.primuss.ImportZip(ctx, zipData)
+	res, err := p.primuss.ImportZip(ctx, zipData)
+	if err == nil {
+		p.MarkAssembledExamsDirty(ctx, "uploadPrimussZip")
+	}
+	return res, err
 }
 
 // ImportPrimussDir zips all .xlsx under dir and imports them like an uploaded ZIP.
 func (p *Plexams) ImportPrimussDir(ctx context.Context, dir string) (*primuss.ImportResult, error) {
-	return p.primuss.ImportDir(ctx, dir)
+	res, err := p.primuss.ImportDir(ctx, dir)
+	if err == nil {
+		p.MarkAssembledExamsDirty(ctx, "importPrimussDir")
+	}
+	return res, err
 }
 
 // ResetPrimussData deletes all imported Primuss Sammellisten collections (undoing an

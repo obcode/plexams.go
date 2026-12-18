@@ -76,11 +76,24 @@ func (p *Plexams) affectedZpaAncodes(ctx context.Context, result *primuss.Import
 		log.Error().Err(err).Msg("cannot map changed primuss ancodes to zpa exams")
 		return []int{}
 	}
+	// Only exams we plan get Primuss-data mails; a ZPA exam not to plan has no
+	// assembled exam, and sending for it fails.
+	toPlanExams, err := p.GetZpaExamsToPlan(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("cannot get zpa exams to plan")
+		return []int{}
+	}
+	toPlan := make(map[int]bool, len(toPlanExams))
+	for _, e := range toPlanExams {
+		toPlan[e.AnCode] = true
+	}
 	set := make(map[int]bool)
 	for _, pr := range result.Programs {
 		for _, ancode := range pr.ChangedAncodes {
 			for _, zpaAncode := range zpaByPrimuss[primussKey{pr.Program, ancode}] {
-				set[zpaAncode] = true
+				if toPlan[zpaAncode] {
+					set[zpaAncode] = true
+				}
 			}
 		}
 	}

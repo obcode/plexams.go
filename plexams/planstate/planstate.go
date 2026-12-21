@@ -82,7 +82,10 @@ func (m *Machine) State(ctx context.Context) (*model.PlanningState, error) {
 		phases = append(phases, phase)
 	}
 
+	// Several conditions can lock the same area (draft sent, plan published); each area
+	// is reported once.
 	blocked := make([]model.PlanningGate, 0)
+	isBlocked := make(map[model.PlanningGate]bool)
 	for _, cd := range m.conds {
 		isDone := done[cd.Key]
 		if cd.Compute != nil {
@@ -104,7 +107,8 @@ func (m *Machine) State(ctx context.Context) (*model.PlanningState, error) {
 		if cd.Gate != "" {
 			gate := cd.Gate
 			cond.Gate = &gate
-			if cond.Done {
+			if cond.Done && !isBlocked[gate] {
+				isBlocked[gate] = true
 				blocked = append(blocked, gate)
 			}
 		}

@@ -80,6 +80,20 @@ func TestStateBlocksAreaWhenGateConditionSet(t *testing.T) {
 	}
 }
 
+func TestStateReportsEachBlockedAreaOnce(t *testing.T) {
+	conds := append([]CondDef{
+		{Key: "draft", Title: "Draft sent", Phase: "p1", Gate: model.PlanningGateExams},
+	}, testConds...)
+	m := New(newFakeDB("draft", "published"), testPhases, conds)
+	st, err := m.State(context.Background())
+	if err != nil {
+		t.Fatalf("State: %v", err)
+	}
+	if len(st.BlockedAreas) != 1 || st.BlockedAreas[0] != model.PlanningGateExams {
+		t.Errorf("got blocked %v, want [%s]", st.BlockedAreas, model.PlanningGateExams)
+	}
+}
+
 func TestSetConditionUnknownKey(t *testing.T) {
 	m := New(newFakeDB(), testPhases, testConds)
 	if _, err := m.SetCondition(context.Background(), "nope", true); err == nil {

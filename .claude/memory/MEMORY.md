@@ -73,3 +73,4 @@
 - [exam time change undo](exam-time-change-undo.md) — manual moves recorded with old/new time in `exam_time_change`, undo from /plan/exams; rules and what is not recorded (2026-12-13)
 - [correction load](correction-load.md) — Korrekturlast terms in the Terminplan solver (per examer pairs, large exams at the end), per-member loads, calibration 2026-WS, why LA stays late (2026-12-13)
 - [ZPA plan changes](zpa-plan-changes.md) — uploads recorded in zpa_plan_upload; zpaPlanChanges diffs against one (default first = preliminary plan); shared exam rule `zpaUploadStart`; 2026-WS base from the ZPA mirror in migration 00024 (2026-12-13)
+- [exam means check](exam-means-check.md) — ZPA aids vs. EXaHM/SEB marking (2026-12-22): meanscheck rules, marking = constraints only, decisions stored with fingerprint, phase-0 step examMeansChecked, inquiry mail, nightly "aids arrived" notice

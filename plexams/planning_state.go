@@ -26,6 +26,7 @@ const (
 	condSebExahmPreplanned        = "sebExahmPreplanned"
 	condZPAImported               = "zpaImported"
 	condSebExahmZpaConnected      = "sebExahmZpaConnected"
+	condExamMeansChecked          = "examMeansChecked"
 	condZPAExamsSelected          = "zpaExamsSelected"
 	condJointImported             = "mucDaiImported"
 	condPrimussImported           = "primussImported"
@@ -78,6 +79,7 @@ var planningConditionDefs = []planstate.CondDef{
 	{Key: condSebExahmPreplanned, Title: "SEB/EXaHM-Vorplanung erzeugt", Phase: "phaseMinus1"},
 	{Key: condZPAImported, Title: "Prüfungen aus ZPA importiert", Phase: "phase0"},
 	{Key: condSebExahmZpaConnected, Title: "EXaHM/SEB-Vorplanung mit ZPA-Prüfungen verknüpft", Phase: "phase0"},
+	{Key: condExamMeansChecked, Title: "Hilfsmittel mit EXaHM/SEB abgeglichen", Phase: "phase0"},
 	{Key: condJointImported, Title: "Prüfungen gemeinsamer Studiengänge importiert & verknüpft", Phase: "phase0"},
 	{Key: condZPAExamsSelected, Title: "ZPA-Prüfungen für die Planung ausgewählt", Phase: "phase0"},
 	{Key: condExamPlanningInfoSent, Title: "Prüfungsplanungs-Info an Prüfende verschickt", Phase: "phase0"},
@@ -125,6 +127,8 @@ func (p *Plexams) planningConditions() []planstate.CondDef {
 		switch conds[i].Key {
 		case condOtherFKExamsScheduled:
 			conds[i].Compute = p.otherFacultyExamsScheduled
+		case condExamMeansChecked:
+			conds[i].Compute = p.examMeansChecked
 		}
 	}
 	return conds

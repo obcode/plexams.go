@@ -381,6 +381,39 @@ type ComplexityRoot struct {
 		Duration func(childComplexity int) int
 	}
 
+	ExamMeansAcceptance struct {
+		At    func(childComplexity int) int
+		By    func(childComplexity int) int
+		Note  func(childComplexity int) int
+		Stale func(childComplexity int) int
+	}
+
+	ExamMeansCheck struct {
+		Acceptance    func(childComplexity int) int
+		Ancode        func(childComplexity int) int
+		Detected      func(childComplexity int) int
+		Deviation     func(childComplexity int) int
+		Exahm         func(childComplexity int) int
+		Hits          func(childComplexity int) int
+		InquirySentAt func(childComplexity int) int
+		InquirySentBy func(childComplexity int) int
+		Marked        func(childComplexity int) int
+		Message       func(childComplexity int) int
+		Open          func(childComplexity int) int
+		Planned       func(childComplexity int) int
+		PreplanKind   func(childComplexity int) int
+		Seb           func(childComplexity int) int
+		Status        func(childComplexity int) int
+		ZpaExam       func(childComplexity int) int
+	}
+
+	ExamMeansCheckOverview struct {
+		ExamsTotal     func(childComplexity int) int
+		ExamsWithMeans func(childComplexity int) int
+		Items          func(childComplexity int) int
+		Open           func(childComplexity int) int
+	}
+
 	ExamPair struct {
 		Ancode1     func(childComplexity int) int
 		Ancode2     func(childComplexity int) int
@@ -394,6 +427,7 @@ type ComplexityRoot struct {
 		Ancode      func(childComplexity int) int
 		Constraints func(childComplexity int) int
 		ExamType    func(childComplexity int) int
+		MeansHint   func(childComplexity int) int
 		Module      func(childComplexity int) int
 	}
 
@@ -959,137 +993,139 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
-		AddConstraints                func(childComplexity int, ancode int, constraints model.ConstraintsInput) int
-		AddJiraComment                func(childComplexity int, key string, body string) int
-		AddNta                        func(childComplexity int, input model.NTAInput) int
-		AddNtaRoomAloneWaiver         func(childComplexity int, mtknr string, ancode int, reason string) int
-		AddPreplanExam                func(childComplexity int, input model.PreplanExamInput) int
-		AddPrimussAncode              func(childComplexity int, zpaAncode int, program string, primussAncode int) int
-		AddRoom                       func(childComplexity int, input model.RoomInput) int
-		AddRoomRequest                func(childComplexity int, room string, starttime time.Time, from time.Time, until time.Time) int
-		AddStudentReg                 func(childComplexity int, program string, ancode int, mtknr string) int
-		AddTodoComment                func(childComplexity int, todoID int, body string) int
-		AddTodoLink                   func(childComplexity int, todoID int, link model.TodoLinkInput) int
-		AddZpaExamToPlan              func(childComplexity int, ancode int) int
-		AdoptJointExam                func(childComplexity int, ancode int, program string, primussAncode int) int
-		ApplyNTAList                  func(childComplexity int, items []*model.NTAListApplyItem) int
-		ApplyRoomRequestsPreview      func(childComplexity int, force bool) int
-		BlockRoomAt                   func(childComplexity int, room string, starttime time.Time, reason *string) int
-		BlockRoomAtTimes              func(childComplexity int, room string, starttimes []*time.Time, reason *string) int
-		CarryOverTodos                func(childComplexity int, fromSemester string) int
-		ClearEmailAttachments         func(childComplexity int, kind string) int
-		CloseInquiry                  func(childComplexity int, kind model.InquiryKind) int
-		ConnectPreplanExamToAncode    func(childComplexity int, id int, ancode int) int
-		CreateJiraIssue               func(childComplexity int, project *string, issueType *string, summary string, description *string) int
-		CreateSemester                func(childComplexity int, semester string, input model.SemesterConfigInputData) int
-		CreateTodo                    func(childComplexity int, input model.TodoInput) int
-		DeleteAdditionalExam          func(childComplexity int, ancode int) int
-		DeleteInvigilatorConstraints  func(childComplexity int, teacherID int) int
-		DeleteJointExams              func(childComplexity int, program *string) int
-		DeletePreplanExam             func(childComplexity int, id int) int
-		DeleteSpecialInterest         func(childComplexity int, name string) int
-		DeleteStudyProgram            func(childComplexity int, shortname string) int
-		DeleteTodo                    func(childComplexity int, id int) int
-		DisconnectPreplanExam         func(childComplexity int, id int) int
-		DisconnectPrimussAncode       func(childComplexity int, zpaAncode int, program string) int
-		Exahm                         func(childComplexity int, ancode int) int
-		FixExamRoomsPhase             func(childComplexity int) int
-		FixExamTime                   func(childComplexity int, ancode int, starttime time.Time) int
-		GenerateAssembledExams        func(childComplexity int) int
-		GeneratePreparation           func(childComplexity int) int
-		GeneratePreplanAssignment     func(childComplexity int, keepAssigned *bool) int
-		GenerateStudentRegs           func(childComplexity int) int
-		ImportJointExams              func(childComplexity int, csv string) int
-		Lab                           func(childComplexity int, ancode int) int
-		MarkInquiryActivitySeen       func(childComplexity int, upTo int) int
-		NotPlannedByMe                func(childComplexity int, ancode int, inFk *string) int
-		Online                        func(childComplexity int, ancode int) int
-		OpenInquiry                   func(childComplexity int, kind model.InquiryKind) int
-		PrePlanInvigilation           func(childComplexity int, invigilatorID int, starttime time.Time, roomName *string) int
-		PrePlanInvigilationAt         func(childComplexity int, starttime time.Time, roomName *string) int
-		PrePlanRoom                   func(childComplexity int, ancode int, roomName string, reserve bool, mtknr *string, seats *int) int
-		ReapplyInquirySubmission      func(childComplexity int, id int) int
-		RecordZPAPlanFromZpa          func(childComplexity int) int
-		RemoveExamDuration            func(childComplexity int, ancode int) int
-		RemoveExamsCanShareSlot       func(childComplexity int, ancode1 int, ancode2 int) int
-		RemoveJointLink               func(childComplexity int, program string, primussAncode int) int
-		RemoveLoginAlias              func(childComplexity int, email string, teacherID int) int
-		RemoveMyJiraToken             func(childComplexity int) int
-		RemoveNTAList                 func(childComplexity int, fk string) int
-		RemoveNtaRoomAloneWaiver      func(childComplexity int, mtknr string, ancode int) int
-		RemovePermanentNonInvigilator func(childComplexity int, teacherID int) int
-		RemovePortalLoginBlock        func(childComplexity int, email string) int
-		RemovePrePlannedInvigilation  func(childComplexity int, starttime time.Time, roomName *string) int
-		RemovePrePlannedRoom          func(childComplexity int, ancode int, roomName string, mtknr *string) int
-		RemovePrimussAncode           func(childComplexity int, zpaAncode int, program string) int
-		RemoveStudentConflictDecision func(childComplexity int, ancode1 int, ancode2 int, mtknr string) int
-		RemoveStudentReg              func(childComplexity int, program string, ancode int, mtknr string) int
-		RemoveTodoLink                func(childComplexity int, todoID int, link model.TodoLinkInput) int
-		RemoveUser                    func(childComplexity int, email string) int
-		ResetAssembledExams           func(childComplexity int) int
-		ResetDryRunTestMail           func(childComplexity int) int
-		ResetEmailTemplate            func(childComplexity int, name string) int
-		ResetExamSchedule             func(childComplexity int) int
-		ResetInvigilations            func(childComplexity int) int
-		ResetPreplanTimes             func(childComplexity int) int
-		ResetPrimussData              func(childComplexity int) int
-		ResetRoomsForExams            func(childComplexity int) int
-		ResetSemesterPlaner           func(childComplexity int) int
-		ReviewInquirySubmission       func(childComplexity int, id int, revision int, state model.InquiryReviewState, note *string) int
-		RevokePortalAccessToken       func(childComplexity int, id string) int
-		RmZpaExamFromPlan             func(childComplexity int, ancode int) int
-		Seb                           func(childComplexity int, ancode int) int
-		SeedStudyProgramsFromConfig   func(childComplexity int) int
-		SetAnnyPersonalizationNames   func(childComplexity int, names []string) int
-		SetDryRunTestMail             func(childComplexity int, email string) int
-		SetEmailTemplate              func(childComplexity int, name string, markdown string) int
-		SetExamDuration               func(childComplexity int, ancode int, duration int) int
-		SetExamLocked                 func(childComplexity int, ancode int, locked bool) int
-		SetExamTime                   func(childComplexity int, ancode int, starttime time.Time) int
-		SetExamsCanShareSlot          func(childComplexity int, ancode1 int, ancode2 int) int
-		SetExternalExamTime           func(childComplexity int, ancode int, date string, time string) int
-		SetGenerationConfig           func(childComplexity int, input model.GenerationConfigInput) int
-		SetInquiry                    func(childComplexity int, kind model.InquiryKind, input model.InquiryInput) int
-		SetInvigilatorConstraints     func(childComplexity int, input model.InvigilatorConstraintsInput) int
-		SetJointZpaLink               func(childComplexity int, program string, primussAncode int, zpaAncode int) int
-		SetLoginAlias                 func(childComplexity int, email string, teacherID int, note *string) int
-		SetMyJiraToken                func(childComplexity int, token string) int
-		SetMyNotificationMode         func(childComplexity int, mode model.NotificationMode) int
-		SetMyShortname                func(childComplexity int, shortname string) int
-		SetNTAActive                  func(childComplexity int, mtknr string, active bool) int
-		SetPermanentNonInvigilator    func(childComplexity int, teacherID int, name string, reason string, validFrom *string, validUntil *string) int
-		SetPlanningCondition          func(childComplexity int, key string, done bool) int
-		SetPortalLoginBlock           func(childComplexity int, email string, reason *string) int
-		SetPreplanExamCanShareSlot    func(childComplexity int, id int, otherID int, canShare bool) int
-		SetPreplanExamConstraints     func(childComplexity int, id int, constraints model.ConstraintsInput) int
-		SetPreplanExamFixed           func(childComplexity int, id int, fixed bool) int
-		SetPreplanExamNotSameSlot     func(childComplexity int, id int, otherID int, conflict bool) int
-		SetPreplanExamTime            func(childComplexity int, id int, starttime *time.Time) int
-		SetProgramPinned              func(childComplexity int, program string, pinned bool) int
-		SetRoomActive                 func(childComplexity int, name string, active bool) int
-		SetRoomRequestActive          func(childComplexity int, room string, starttime time.Time, active bool) int
-		SetRoomRequestApproved        func(childComplexity int, room string, starttime time.Time, approved bool) int
-		SetSemester                   func(childComplexity int, name string) int
-		SetSemesterConfigInput        func(childComplexity int, input model.SemesterConfigInputData) int
-		SetSemesterPlaner             func(childComplexity int, name *string, email *string, testMail *string, cc *string, noreplyMail *string, noreplyName *string) int
-		SetSemesterReadOnly           func(childComplexity int, readOnly bool) int
-		SetStudentConflictDecision    func(childComplexity int, ancode1 int, ancode2 int, mtknr string, decision model.ConflictDecision) int
-		SetTodoDone                   func(childComplexity int, id int, done bool) int
-		SetUser                       func(childComplexity int, email string, name string, role model.Role) int
-		TransitionJiraIssue           func(childComplexity int, key string, transitionID string) int
-		UnblockRoomAt                 func(childComplexity int, room string, starttime time.Time) int
-		UnblockRoomAtTimes            func(childComplexity int, room string, starttimes []*time.Time) int
-		UndoExamTimeChange            func(childComplexity int, id int) int
-		UnfixExamRoomsPhase           func(childComplexity int) int
-		UpdateNta                     func(childComplexity int, input model.NTAInput) int
-		UpdatePreplanExam             func(childComplexity int, id int, input model.PreplanExamInput) int
-		UpdateRoom                    func(childComplexity int, input model.RoomInput) int
-		UpdateRoomRequestTime         func(childComplexity int, room string, starttime time.Time, from time.Time, until time.Time) int
-		UpdateTodo                    func(childComplexity int, id int, input model.TodoInput) int
-		UpdateTodoComment             func(childComplexity int, id int, body string) int
-		UpsertAdditionalExam          func(childComplexity int, input model.AdditionalExamInput) int
-		UpsertSpecialInterest         func(childComplexity int, input model.SpecialInterestInput) int
-		UpsertStudyProgram            func(childComplexity int, input model.StudyProgramInput) int
+		AcceptExamMeansCheck           func(childComplexity int, ancode int, note string) int
+		AddConstraints                 func(childComplexity int, ancode int, constraints model.ConstraintsInput) int
+		AddJiraComment                 func(childComplexity int, key string, body string) int
+		AddNta                         func(childComplexity int, input model.NTAInput) int
+		AddNtaRoomAloneWaiver          func(childComplexity int, mtknr string, ancode int, reason string) int
+		AddPreplanExam                 func(childComplexity int, input model.PreplanExamInput) int
+		AddPrimussAncode               func(childComplexity int, zpaAncode int, program string, primussAncode int) int
+		AddRoom                        func(childComplexity int, input model.RoomInput) int
+		AddRoomRequest                 func(childComplexity int, room string, starttime time.Time, from time.Time, until time.Time) int
+		AddStudentReg                  func(childComplexity int, program string, ancode int, mtknr string) int
+		AddTodoComment                 func(childComplexity int, todoID int, body string) int
+		AddTodoLink                    func(childComplexity int, todoID int, link model.TodoLinkInput) int
+		AddZpaExamToPlan               func(childComplexity int, ancode int) int
+		AdoptJointExam                 func(childComplexity int, ancode int, program string, primussAncode int) int
+		ApplyNTAList                   func(childComplexity int, items []*model.NTAListApplyItem) int
+		ApplyRoomRequestsPreview       func(childComplexity int, force bool) int
+		BlockRoomAt                    func(childComplexity int, room string, starttime time.Time, reason *string) int
+		BlockRoomAtTimes               func(childComplexity int, room string, starttimes []*time.Time, reason *string) int
+		CarryOverTodos                 func(childComplexity int, fromSemester string) int
+		ClearEmailAttachments          func(childComplexity int, kind string) int
+		CloseInquiry                   func(childComplexity int, kind model.InquiryKind) int
+		ConnectPreplanExamToAncode     func(childComplexity int, id int, ancode int) int
+		CreateJiraIssue                func(childComplexity int, project *string, issueType *string, summary string, description *string) int
+		CreateSemester                 func(childComplexity int, semester string, input model.SemesterConfigInputData) int
+		CreateTodo                     func(childComplexity int, input model.TodoInput) int
+		DeleteAdditionalExam           func(childComplexity int, ancode int) int
+		DeleteInvigilatorConstraints   func(childComplexity int, teacherID int) int
+		DeleteJointExams               func(childComplexity int, program *string) int
+		DeletePreplanExam              func(childComplexity int, id int) int
+		DeleteSpecialInterest          func(childComplexity int, name string) int
+		DeleteStudyProgram             func(childComplexity int, shortname string) int
+		DeleteTodo                     func(childComplexity int, id int) int
+		DisconnectPreplanExam          func(childComplexity int, id int) int
+		DisconnectPrimussAncode        func(childComplexity int, zpaAncode int, program string) int
+		Exahm                          func(childComplexity int, ancode int) int
+		FixExamRoomsPhase              func(childComplexity int) int
+		FixExamTime                    func(childComplexity int, ancode int, starttime time.Time) int
+		GenerateAssembledExams         func(childComplexity int) int
+		GeneratePreparation            func(childComplexity int) int
+		GeneratePreplanAssignment      func(childComplexity int, keepAssigned *bool) int
+		GenerateStudentRegs            func(childComplexity int) int
+		ImportJointExams               func(childComplexity int, csv string) int
+		Lab                            func(childComplexity int, ancode int) int
+		MarkInquiryActivitySeen        func(childComplexity int, upTo int) int
+		NotPlannedByMe                 func(childComplexity int, ancode int, inFk *string) int
+		Online                         func(childComplexity int, ancode int) int
+		OpenInquiry                    func(childComplexity int, kind model.InquiryKind) int
+		PrePlanInvigilation            func(childComplexity int, invigilatorID int, starttime time.Time, roomName *string) int
+		PrePlanInvigilationAt          func(childComplexity int, starttime time.Time, roomName *string) int
+		PrePlanRoom                    func(childComplexity int, ancode int, roomName string, reserve bool, mtknr *string, seats *int) int
+		ReapplyInquirySubmission       func(childComplexity int, id int) int
+		RecordZPAPlanFromZpa           func(childComplexity int) int
+		RemoveExamDuration             func(childComplexity int, ancode int) int
+		RemoveExamMeansCheckAcceptance func(childComplexity int, ancode int) int
+		RemoveExamsCanShareSlot        func(childComplexity int, ancode1 int, ancode2 int) int
+		RemoveJointLink                func(childComplexity int, program string, primussAncode int) int
+		RemoveLoginAlias               func(childComplexity int, email string, teacherID int) int
+		RemoveMyJiraToken              func(childComplexity int) int
+		RemoveNTAList                  func(childComplexity int, fk string) int
+		RemoveNtaRoomAloneWaiver       func(childComplexity int, mtknr string, ancode int) int
+		RemovePermanentNonInvigilator  func(childComplexity int, teacherID int) int
+		RemovePortalLoginBlock         func(childComplexity int, email string) int
+		RemovePrePlannedInvigilation   func(childComplexity int, starttime time.Time, roomName *string) int
+		RemovePrePlannedRoom           func(childComplexity int, ancode int, roomName string, mtknr *string) int
+		RemovePrimussAncode            func(childComplexity int, zpaAncode int, program string) int
+		RemoveStudentConflictDecision  func(childComplexity int, ancode1 int, ancode2 int, mtknr string) int
+		RemoveStudentReg               func(childComplexity int, program string, ancode int, mtknr string) int
+		RemoveTodoLink                 func(childComplexity int, todoID int, link model.TodoLinkInput) int
+		RemoveUser                     func(childComplexity int, email string) int
+		ResetAssembledExams            func(childComplexity int) int
+		ResetDryRunTestMail            func(childComplexity int) int
+		ResetEmailTemplate             func(childComplexity int, name string) int
+		ResetExamSchedule              func(childComplexity int) int
+		ResetInvigilations             func(childComplexity int) int
+		ResetPreplanTimes              func(childComplexity int) int
+		ResetPrimussData               func(childComplexity int) int
+		ResetRoomsForExams             func(childComplexity int) int
+		ResetSemesterPlaner            func(childComplexity int) int
+		ReviewInquirySubmission        func(childComplexity int, id int, revision int, state model.InquiryReviewState, note *string) int
+		RevokePortalAccessToken        func(childComplexity int, id string) int
+		RmZpaExamFromPlan              func(childComplexity int, ancode int) int
+		Seb                            func(childComplexity int, ancode int) int
+		SeedStudyProgramsFromConfig    func(childComplexity int) int
+		SetAnnyPersonalizationNames    func(childComplexity int, names []string) int
+		SetDryRunTestMail              func(childComplexity int, email string) int
+		SetEmailTemplate               func(childComplexity int, name string, markdown string) int
+		SetExamDuration                func(childComplexity int, ancode int, duration int) int
+		SetExamLocked                  func(childComplexity int, ancode int, locked bool) int
+		SetExamTime                    func(childComplexity int, ancode int, starttime time.Time) int
+		SetExamsCanShareSlot           func(childComplexity int, ancode1 int, ancode2 int) int
+		SetExternalExamTime            func(childComplexity int, ancode int, date string, time string) int
+		SetGenerationConfig            func(childComplexity int, input model.GenerationConfigInput) int
+		SetInquiry                     func(childComplexity int, kind model.InquiryKind, input model.InquiryInput) int
+		SetInvigilatorConstraints      func(childComplexity int, input model.InvigilatorConstraintsInput) int
+		SetJointZpaLink                func(childComplexity int, program string, primussAncode int, zpaAncode int) int
+		SetLoginAlias                  func(childComplexity int, email string, teacherID int, note *string) int
+		SetMyJiraToken                 func(childComplexity int, token string) int
+		SetMyNotificationMode          func(childComplexity int, mode model.NotificationMode) int
+		SetMyShortname                 func(childComplexity int, shortname string) int
+		SetNTAActive                   func(childComplexity int, mtknr string, active bool) int
+		SetPermanentNonInvigilator     func(childComplexity int, teacherID int, name string, reason string, validFrom *string, validUntil *string) int
+		SetPlanningCondition           func(childComplexity int, key string, done bool) int
+		SetPortalLoginBlock            func(childComplexity int, email string, reason *string) int
+		SetPreplanExamCanShareSlot     func(childComplexity int, id int, otherID int, canShare bool) int
+		SetPreplanExamConstraints      func(childComplexity int, id int, constraints model.ConstraintsInput) int
+		SetPreplanExamFixed            func(childComplexity int, id int, fixed bool) int
+		SetPreplanExamNotSameSlot      func(childComplexity int, id int, otherID int, conflict bool) int
+		SetPreplanExamTime             func(childComplexity int, id int, starttime *time.Time) int
+		SetProgramPinned               func(childComplexity int, program string, pinned bool) int
+		SetRoomActive                  func(childComplexity int, name string, active bool) int
+		SetRoomRequestActive           func(childComplexity int, room string, starttime time.Time, active bool) int
+		SetRoomRequestApproved         func(childComplexity int, room string, starttime time.Time, approved bool) int
+		SetSemester                    func(childComplexity int, name string) int
+		SetSemesterConfigInput         func(childComplexity int, input model.SemesterConfigInputData) int
+		SetSemesterPlaner              func(childComplexity int, name *string, email *string, testMail *string, cc *string, noreplyMail *string, noreplyName *string) int
+		SetSemesterReadOnly            func(childComplexity int, readOnly bool) int
+		SetStudentConflictDecision     func(childComplexity int, ancode1 int, ancode2 int, mtknr string, decision model.ConflictDecision) int
+		SetTodoDone                    func(childComplexity int, id int, done bool) int
+		SetUser                        func(childComplexity int, email string, name string, role model.Role) int
+		TransitionJiraIssue            func(childComplexity int, key string, transitionID string) int
+		UnblockRoomAt                  func(childComplexity int, room string, starttime time.Time) int
+		UnblockRoomAtTimes             func(childComplexity int, room string, starttimes []*time.Time) int
+		UndoExamTimeChange             func(childComplexity int, id int) int
+		UnfixExamRoomsPhase            func(childComplexity int) int
+		UpdateNta                      func(childComplexity int, input model.NTAInput) int
+		UpdatePreplanExam              func(childComplexity int, id int, input model.PreplanExamInput) int
+		UpdateRoom                     func(childComplexity int, input model.RoomInput) int
+		UpdateRoomRequestTime          func(childComplexity int, room string, starttime time.Time, from time.Time, until time.Time) int
+		UpdateTodo                     func(childComplexity int, id int, input model.TodoInput) int
+		UpdateTodoComment              func(childComplexity int, id int, body string) int
+		UpsertAdditionalExam           func(childComplexity int, input model.AdditionalExamInput) int
+		UpsertSpecialInterest          func(childComplexity int, input model.SpecialInterestInput) int
+		UpsertStudyProgram             func(childComplexity int, input model.StudyProgramInput) int
 	}
 
 	MutationLogArg struct {
@@ -1572,6 +1608,7 @@ type ComplexityRoot struct {
 		EmailTemplateFunctions        func(childComplexity int) int
 		EmailTemplates                func(childComplexity int) int
 		ExamDurationOverrides         func(childComplexity int) int
+		ExamMeansCheck                func(childComplexity int) int
 		ExamPlanningMailRecipients    func(childComplexity int) int
 		ExamRoomsPhaseState           func(childComplexity int) int
 		ExamScheduleConflicts         func(childComplexity int) int
@@ -2020,6 +2057,7 @@ type ComplexityRoot struct {
 		SendEmailCoverPages                  func(childComplexity int, run bool) int
 		SendEmailDraft                       func(childComplexity int, run bool, feedbackDate *time.Time) int
 		SendEmailExaHm                       func(childComplexity int, run bool) int
+		SendEmailExamMeansInquiry            func(childComplexity int, ancode int, run bool) int
 		SendEmailExamPlanningInfo            func(childComplexity int, run bool, teacherIDs []int) int
 		SendEmailInvigilations               func(childComplexity int, run bool, feedbackDate *time.Time) int
 		SendEmailInvigilationsMissing        func(childComplexity int, run bool) int
@@ -2397,6 +2435,8 @@ type MutationResolver interface {
 	RemoveExamsCanShareSlot(ctx context.Context, ancode1 int, ancode2 int) (bool, error)
 	SetExamDuration(ctx context.Context, ancode int, duration int) (*model.ExamDurationOverride, error)
 	RemoveExamDuration(ctx context.Context, ancode int) (bool, error)
+	AcceptExamMeansCheck(ctx context.Context, ancode int, note string) (*model.ExamMeansCheck, error)
+	RemoveExamMeansCheckAcceptance(ctx context.Context, ancode int) (*model.ExamMeansCheck, error)
 	FixExamRoomsPhase(ctx context.Context) (int, error)
 	UnfixExamRoomsPhase(ctx context.Context) (bool, error)
 	ResetExamSchedule(ctx context.Context) (int, error)
@@ -2548,6 +2588,7 @@ type QueryResolver interface {
 	ExamsCanShareSlot(ctx context.Context) ([]*model.ExamPair, error)
 	CanShareSlotSuggestions(ctx context.Context) ([]*model.ExamPair, error)
 	ExamDurationOverrides(ctx context.Context) ([]*model.ExamDurationOverride, error)
+	ExamMeansCheck(ctx context.Context) (*model.ExamMeansCheckOverview, error)
 	ExamScheduleConstraints(ctx context.Context) ([]*model.OptimizerConstraint, error)
 	ExamRoomsPhaseState(ctx context.Context) (*model.ExamRoomsPhaseState, error)
 	LastExamRoomsPhaseRun(ctx context.Context) (*model.ExamRoomsPhaseRun, error)
@@ -2684,6 +2725,7 @@ type SubscriptionResolver interface {
 	SendEmailNewNta(ctx context.Context, mtknr string, run bool) (<-chan *model.LogLine, error)
 	SendEmailNTARoomAlone(ctx context.Context, mtknr string, run bool) (<-chan *model.LogLine, error)
 	SendEmailNTAPlanned(ctx context.Context, run bool) (<-chan *model.LogLine, error)
+	SendEmailExamMeansInquiry(ctx context.Context, ancode int, run bool) (<-chan *model.LogLine, error)
 	GenerateExamSchedule(ctx context.Context, dryRun bool, seed *int, iterations *int, ignoreRatings *bool, keepAssigned *bool) (<-chan *model.LogLine, error)
 	GenerateExamRoomsPhase(ctx context.Context, dryRun bool, seed *int, iterations *int) (<-chan *model.LogLine, error)
 	AssignRoomsForExams(ctx context.Context, dryRun bool, seed *int, iterations *int, keepAssigned *bool) (<-chan *model.LogLine, error)
@@ -4074,6 +4116,153 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ExamDurationOverride.Duration(childComplexity), true
 
+	case "ExamMeansAcceptance.at":
+		if e.ComplexityRoot.ExamMeansAcceptance.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansAcceptance.At(childComplexity), true
+	case "ExamMeansAcceptance.by":
+		if e.ComplexityRoot.ExamMeansAcceptance.By == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansAcceptance.By(childComplexity), true
+	case "ExamMeansAcceptance.note":
+		if e.ComplexityRoot.ExamMeansAcceptance.Note == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansAcceptance.Note(childComplexity), true
+	case "ExamMeansAcceptance.stale":
+		if e.ComplexityRoot.ExamMeansAcceptance.Stale == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansAcceptance.Stale(childComplexity), true
+
+	case "ExamMeansCheck.acceptance":
+		if e.ComplexityRoot.ExamMeansCheck.Acceptance == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Acceptance(childComplexity), true
+	case "ExamMeansCheck.ancode":
+		if e.ComplexityRoot.ExamMeansCheck.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Ancode(childComplexity), true
+	case "ExamMeansCheck.detected":
+		if e.ComplexityRoot.ExamMeansCheck.Detected == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Detected(childComplexity), true
+	case "ExamMeansCheck.deviation":
+		if e.ComplexityRoot.ExamMeansCheck.Deviation == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Deviation(childComplexity), true
+	case "ExamMeansCheck.exahm":
+		if e.ComplexityRoot.ExamMeansCheck.Exahm == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Exahm(childComplexity), true
+	case "ExamMeansCheck.hits":
+		if e.ComplexityRoot.ExamMeansCheck.Hits == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Hits(childComplexity), true
+	case "ExamMeansCheck.inquirySentAt":
+		if e.ComplexityRoot.ExamMeansCheck.InquirySentAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.InquirySentAt(childComplexity), true
+	case "ExamMeansCheck.inquirySentBy":
+		if e.ComplexityRoot.ExamMeansCheck.InquirySentBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.InquirySentBy(childComplexity), true
+	case "ExamMeansCheck.marked":
+		if e.ComplexityRoot.ExamMeansCheck.Marked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Marked(childComplexity), true
+	case "ExamMeansCheck.message":
+		if e.ComplexityRoot.ExamMeansCheck.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Message(childComplexity), true
+	case "ExamMeansCheck.open":
+		if e.ComplexityRoot.ExamMeansCheck.Open == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Open(childComplexity), true
+	case "ExamMeansCheck.planned":
+		if e.ComplexityRoot.ExamMeansCheck.Planned == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Planned(childComplexity), true
+	case "ExamMeansCheck.preplanKind":
+		if e.ComplexityRoot.ExamMeansCheck.PreplanKind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.PreplanKind(childComplexity), true
+	case "ExamMeansCheck.seb":
+		if e.ComplexityRoot.ExamMeansCheck.Seb == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Seb(childComplexity), true
+	case "ExamMeansCheck.status":
+		if e.ComplexityRoot.ExamMeansCheck.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.Status(childComplexity), true
+	case "ExamMeansCheck.zpaExam":
+		if e.ComplexityRoot.ExamMeansCheck.ZpaExam == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.ZpaExam(childComplexity), true
+
+	case "ExamMeansCheckOverview.examsTotal":
+		if e.ComplexityRoot.ExamMeansCheckOverview.ExamsTotal == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheckOverview.ExamsTotal(childComplexity), true
+	case "ExamMeansCheckOverview.examsWithMeans":
+		if e.ComplexityRoot.ExamMeansCheckOverview.ExamsWithMeans == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheckOverview.ExamsWithMeans(childComplexity), true
+	case "ExamMeansCheckOverview.items":
+		if e.ComplexityRoot.ExamMeansCheckOverview.Items == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheckOverview.Items(childComplexity), true
+	case "ExamMeansCheckOverview.open":
+		if e.ComplexityRoot.ExamMeansCheckOverview.Open == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheckOverview.Open(childComplexity), true
+
 	case "ExamPair.ancode1":
 		if e.ComplexityRoot.ExamPair.Ancode1 == nil {
 			break
@@ -4129,6 +4318,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamPlanningMailExam.ExamType(childComplexity), true
+	case "ExamPlanningMailExam.meansHint":
+		if e.ComplexityRoot.ExamPlanningMailExam.MeansHint == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamPlanningMailExam.MeansHint(childComplexity), true
 	case "ExamPlanningMailExam.module":
 		if e.ComplexityRoot.ExamPlanningMailExam.Module == nil {
 			break
@@ -6567,6 +6762,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MinutesReport.WithinTolerance(childComplexity), true
 
+	case "Mutation.acceptExamMeansCheck":
+		if e.ComplexityRoot.Mutation.AcceptExamMeansCheck == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_acceptExamMeansCheck_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AcceptExamMeansCheck(childComplexity, args["ancode"].(int), args["note"].(string)), true
 	case "Mutation.addConstraints":
 		if e.ComplexityRoot.Mutation.AddConstraints == nil {
 			break
@@ -7114,6 +7320,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RemoveExamDuration(childComplexity, args["ancode"].(int)), true
+	case "Mutation.removeExamMeansCheckAcceptance":
+		if e.ComplexityRoot.Mutation.RemoveExamMeansCheckAcceptance == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_removeExamMeansCheckAcceptance_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RemoveExamMeansCheckAcceptance(childComplexity, args["ancode"].(int)), true
 	case "Mutation.removeExamsCanShareSlot":
 		if e.ComplexityRoot.Mutation.RemoveExamsCanShareSlot == nil {
 			break
@@ -9964,6 +10181,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ExamDurationOverrides(childComplexity), true
+	case "Query.examMeansCheck":
+		if e.ComplexityRoot.Query.ExamMeansCheck == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.ExamMeansCheck(childComplexity), true
 	case "Query.examPlanningMailRecipients":
 		if e.ComplexityRoot.Query.ExamPlanningMailRecipients == nil {
 			break
@@ -12284,6 +12507,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Subscription.SendEmailExaHm(childComplexity, args["run"].(bool)), true
+	case "Subscription.sendEmailExamMeansInquiry":
+		if e.ComplexityRoot.Subscription.SendEmailExamMeansInquiry == nil {
+			break
+		}
+
+		args, err := ec.field_Subscription_sendEmailExamMeansInquiry_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Subscription.SendEmailExamMeansInquiry(childComplexity, args["ancode"].(int), args["run"].(bool)), true
 	case "Subscription.sendEmailExamPlanningInfo":
 		if e.ComplexityRoot.Subscription.SendEmailExamPlanningInfo == nil {
 			break
@@ -14715,6 +14949,11 @@ type ExamPlanningMailExam {
   "Human-readable exam type (ZPA full name)."
   examType: String!
   constraints: Constraints
+  """
+  An open deviation between the exam's aids (Hilfsmittel) and our EXaHM/SEB marking, as a
+  German sentence for the mail; null when there is none (see examMeansCheck).
+  """
+  meansHint: String
 }
 
 type ExamPlanningMailRecipient {
@@ -15113,6 +15352,100 @@ extend type Mutation {
 type ExamDurationOverride {
   ancode: Int!
   duration: Int!
+}
+`, BuiltIn: false},
+	{Name: "../exam_means_check.graphqls", Input: `# The aids (Hilfsmittel) the examers enter in the ZPA in the first weeks of the semester
+# compared with our EXaHM/SEB marking (constraints, else the linked pre-planned exam).
+# Computed on every read; only the planner's decisions (accepted, examer asked) are stored.
+
+"What the aids say about the exam form."
+enum ExamMeansKind {
+  "Nothing in the aids points to a computer."
+  NONE
+  "A computer is used (own laptop, provided PC) but no digital exam is named."
+  COMPUTER
+  "A digital exam; neither EXaHM nor SEB is named (or both are)."
+  DIGITAL
+  "SEB, Safe Exam Browser, HMEB or a Moodle exam."
+  SEB
+  EXAHM
+}
+
+enum ExamMeansStatus {
+  "Aids and marking agree."
+  OK
+  "The aids name a digital exam, we plan it on paper."
+  MISSING
+  "The aids name a computer but no digital exam, we plan it on paper."
+  COMPUTER
+  "The aids name EXaHM and we plan SEB, or the other way round."
+  KIND_DIFFERS
+  "We plan EXaHM/SEB, the aids say nothing digital."
+  NOT_IN_MEANS
+  "We plan EXaHM/SEB, the examer entered no aids at all (no deviation)."
+  NO_MEANS
+}
+
+type ExamMeansAcceptance {
+  note: String!
+  by: String
+  at: Time!
+  "The aids or the marking changed since the acceptance: it no longer applies."
+  stale: Boolean!
+}
+
+type ExamMeansCheck {
+  ancode: Int!
+  zpaExam: ZPAExam!
+  "The exam is to be planned and not planned by another faculty: only then a deviation is open."
+  planned: Boolean!
+  detected: ExamMeansKind!
+  "The phrases that matched, as the examer wrote them."
+  hits: [String!]!
+  "EXaHM/SEB in the exam's constraints."
+  exahm: Boolean!
+  seb: Boolean!
+  "Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked."
+  preplanKind: String
+  "Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
+  marked: ExamMeansKind!
+  status: ExamMeansStatus!
+  "The status in German, for the GUI and the mails."
+  message: String!
+  "The status needs a decision (MISSING, COMPUTER, KIND_DIFFERS, NOT_IN_MEANS)."
+  deviation: Boolean!
+  acceptance: ExamMeansAcceptance
+  inquirySentAt: Time
+  inquirySentBy: String
+  "A planned exam with a deviation and no valid acceptance."
+  open: Boolean!
+}
+
+type ExamMeansCheckOverview {
+  "Exams (ZPA, not withdrawn) with any aids entered."
+  examsWithMeans: Int!
+  examsTotal: Int!
+  "Number of open deviations."
+  open: Int!
+  "Every exam that is digital by its aids or by our marking (status OK included)."
+  items: [ExamMeansCheck!]!
+}
+
+extend type Query {
+  "Compare the aids of all ZPA exams with our EXaHM/SEB marking."
+  examMeansCheck: ExamMeansCheckOverview!
+}
+
+extend type Mutation {
+  "Accept a deviation as fitting (note required). Applies until the aids or the marking change."
+  acceptExamMeansCheck(ancode: Int!, note: String!): ExamMeansCheck!
+  "Withdraw an acceptance."
+  removeExamMeansCheckAcceptance(ancode: Int!): ExamMeansCheck!
+}
+
+extend type Subscription {
+  "Ask the main examer of one exam about a deviation between aids and EXaHM/SEB marking. Repeatable."
+  sendEmailExamMeansInquiry(ancode: Int!, run: Boolean!): LogLine!
 }
 `, BuiltIn: false},
 	{Name: "../exam_schedule.graphqls", Input: `extend type Subscription {
@@ -19256,6 +19589,72 @@ func (ec *executionContext) childFields_ExamDurationOverride(ctx context.Context
 	return nil, fmt.Errorf("no field named %q was found under type ExamDurationOverride", field.Name)
 }
 
+func (ec *executionContext) childFields_ExamMeansAcceptance(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "note":
+		return ec.fieldContext_ExamMeansAcceptance_note(ctx, field)
+	case "by":
+		return ec.fieldContext_ExamMeansAcceptance_by(ctx, field)
+	case "at":
+		return ec.fieldContext_ExamMeansAcceptance_at(ctx, field)
+	case "stale":
+		return ec.fieldContext_ExamMeansAcceptance_stale(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamMeansAcceptance", field.Name)
+}
+
+func (ec *executionContext) childFields_ExamMeansCheck(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "ancode":
+		return ec.fieldContext_ExamMeansCheck_ancode(ctx, field)
+	case "zpaExam":
+		return ec.fieldContext_ExamMeansCheck_zpaExam(ctx, field)
+	case "planned":
+		return ec.fieldContext_ExamMeansCheck_planned(ctx, field)
+	case "detected":
+		return ec.fieldContext_ExamMeansCheck_detected(ctx, field)
+	case "hits":
+		return ec.fieldContext_ExamMeansCheck_hits(ctx, field)
+	case "exahm":
+		return ec.fieldContext_ExamMeansCheck_exahm(ctx, field)
+	case "seb":
+		return ec.fieldContext_ExamMeansCheck_seb(ctx, field)
+	case "preplanKind":
+		return ec.fieldContext_ExamMeansCheck_preplanKind(ctx, field)
+	case "marked":
+		return ec.fieldContext_ExamMeansCheck_marked(ctx, field)
+	case "status":
+		return ec.fieldContext_ExamMeansCheck_status(ctx, field)
+	case "message":
+		return ec.fieldContext_ExamMeansCheck_message(ctx, field)
+	case "deviation":
+		return ec.fieldContext_ExamMeansCheck_deviation(ctx, field)
+	case "acceptance":
+		return ec.fieldContext_ExamMeansCheck_acceptance(ctx, field)
+	case "inquirySentAt":
+		return ec.fieldContext_ExamMeansCheck_inquirySentAt(ctx, field)
+	case "inquirySentBy":
+		return ec.fieldContext_ExamMeansCheck_inquirySentBy(ctx, field)
+	case "open":
+		return ec.fieldContext_ExamMeansCheck_open(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamMeansCheck", field.Name)
+}
+
+func (ec *executionContext) childFields_ExamMeansCheckOverview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "examsWithMeans":
+		return ec.fieldContext_ExamMeansCheckOverview_examsWithMeans(ctx, field)
+	case "examsTotal":
+		return ec.fieldContext_ExamMeansCheckOverview_examsTotal(ctx, field)
+	case "open":
+		return ec.fieldContext_ExamMeansCheckOverview_open(ctx, field)
+	case "items":
+		return ec.fieldContext_ExamMeansCheckOverview_items(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExamMeansCheckOverview", field.Name)
+}
+
 func (ec *executionContext) childFields_ExamPair(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "ancode1":
@@ -19284,6 +19683,8 @@ func (ec *executionContext) childFields_ExamPlanningMailExam(ctx context.Context
 		return ec.fieldContext_ExamPlanningMailExam_examType(ctx, field)
 	case "constraints":
 		return ec.fieldContext_ExamPlanningMailExam_constraints(ctx, field)
+	case "meansHint":
+		return ec.fieldContext_ExamPlanningMailExam_meansHint(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ExamPlanningMailExam", field.Name)
 }
@@ -22580,6 +22981,28 @@ func (ec *executionContext) childFields___Type(ctx context.Context, field graphq
 
 // region    ***************************** args.gotpl *****************************
 
+func (ec *executionContext) field_Mutation_acceptExamMeansCheck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "note",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["note"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_addConstraints_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -23497,6 +23920,20 @@ func (ec *executionContext) field_Mutation_reapplyInquirySubmission_args(ctx con
 }
 
 func (ec *executionContext) field_Mutation_removeExamDuration_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_removeExamMeansCheckAcceptance_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
@@ -26119,6 +26556,28 @@ func (ec *executionContext) field_Subscription_sendEmailExaHM_args(ctx context.C
 		return nil, err
 	}
 	args["run"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Subscription_sendEmailExamMeansInquiry_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "run",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["run"] = arg1
 	return args, nil
 }
 
@@ -31848,6 +32307,585 @@ func (ec *executionContext) fieldContext_ExamDurationOverride_duration(_ context
 	return graphql.NewScalarFieldContext("ExamDurationOverride", field, false, false, "Int")
 }
 
+func (ec *executionContext) _ExamMeansAcceptance_note(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansAcceptance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansAcceptance_note(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Note, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansAcceptance_note(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansAcceptance", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansAcceptance_by(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansAcceptance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansAcceptance_by(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.By, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansAcceptance_by(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansAcceptance", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansAcceptance_at(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansAcceptance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansAcceptance_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansAcceptance_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansAcceptance", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamMeansAcceptance_stale(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansAcceptance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansAcceptance_stale(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stale, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansAcceptance_stale(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansAcceptance", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheck_ancode(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamMeansCheck_zpaExam(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_zpaExam(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ZpaExam, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ZPAExam) graphql.Marshaler {
+			return ec.marshalNZPAExam2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐZPAExam(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_zpaExam(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExamMeansCheck",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ZPAExam(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExamMeansCheck_planned(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_planned(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Planned, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_planned(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheck_detected(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_detected(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Detected, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.ExamMeansKind) graphql.Marshaler {
+			return ec.marshalNExamMeansKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_detected(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "ExamMeansKind")
+}
+
+func (ec *executionContext) _ExamMeansCheck_hits(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_hits(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hits, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_hits(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansCheck_exahm(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_exahm(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Exahm, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_exahm(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheck_seb(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_seb(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Seb, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_seb(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheck_preplanKind(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_preplanKind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PreplanKind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_preplanKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansCheck_marked(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_marked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Marked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.ExamMeansKind) graphql.Marshaler {
+			return ec.marshalNExamMeansKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_marked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "ExamMeansKind")
+}
+
+func (ec *executionContext) _ExamMeansCheck_status(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.ExamMeansStatus) graphql.Marshaler {
+			return ec.marshalNExamMeansStatus2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "ExamMeansStatus")
+}
+
+func (ec *executionContext) _ExamMeansCheck_message(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansCheck_deviation(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_deviation(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Deviation, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_deviation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheck_acceptance(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_acceptance(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Acceptance, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamMeansAcceptance) graphql.Marshaler {
+			return ec.marshalOExamMeansAcceptance2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansAcceptance(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_acceptance(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExamMeansCheck",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansAcceptance(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExamMeansCheck_inquirySentAt(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_inquirySentAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InquirySentAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_inquirySentAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Time")
+}
+
+func (ec *executionContext) _ExamMeansCheck_inquirySentBy(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_inquirySentBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InquirySentBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_inquirySentBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansCheck_open(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_open(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Open, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_open(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ExamMeansCheckOverview_examsWithMeans(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheckOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheckOverview_examsWithMeans(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamsWithMeans, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheckOverview_examsWithMeans(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheckOverview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamMeansCheckOverview_examsTotal(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheckOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheckOverview_examsTotal(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExamsTotal, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheckOverview_examsTotal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheckOverview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamMeansCheckOverview_open(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheckOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheckOverview_open(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Open, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheckOverview_open(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheckOverview", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ExamMeansCheckOverview_items(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheckOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheckOverview_items(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Items, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ExamMeansCheck) graphql.Marshaler {
+			return ec.marshalNExamMeansCheck2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheckᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheckOverview_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExamMeansCheckOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansCheck(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ExamPair_ancode1(ctx context.Context, field graphql.CollectedField, obj *model.ExamPair) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -32085,6 +33123,29 @@ func (ec *executionContext) fieldContext_ExamPlanningMailExam_constraints(_ cont
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _ExamPlanningMailExam_meansHint(ctx context.Context, field graphql.CollectedField, obj *model.ExamPlanningMailExam) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamPlanningMailExam_meansHint(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MeansHint, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ExamPlanningMailExam_meansHint(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamPlanningMailExam", field, false, false, "String")
 }
 
 func (ec *executionContext) _ExamPlanningMailRecipient_teacher(ctx context.Context, field graphql.CollectedField, obj *model.ExamPlanningMailRecipient) (ret graphql.Marshaler) {
@@ -43208,6 +44269,94 @@ func (ec *executionContext) fieldContext_Mutation_removeExamDuration(ctx context
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_removeExamDuration_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_acceptExamMeansCheck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_acceptExamMeansCheck(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AcceptExamMeansCheck(ctx, fc.Args["ancode"].(int), fc.Args["note"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamMeansCheck) graphql.Marshaler {
+			return ec.marshalNExamMeansCheck2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheck(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_acceptExamMeansCheck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansCheck(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_acceptExamMeansCheck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_removeExamMeansCheckAcceptance(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_removeExamMeansCheckAcceptance(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RemoveExamMeansCheckAcceptance(ctx, fc.Args["ancode"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamMeansCheck) graphql.Marshaler {
+			return ec.marshalNExamMeansCheck2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheck(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_removeExamMeansCheckAcceptance(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansCheck(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_removeExamMeansCheckAcceptance_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -55963,6 +57112,38 @@ func (ec *executionContext) fieldContext_Query_examDurationOverrides(_ context.C
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_examMeansCheck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_examMeansCheck(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().ExamMeansCheck(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamMeansCheckOverview) graphql.Marshaler {
+			return ec.marshalNExamMeansCheckOverview2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheckOverview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_examMeansCheck(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansCheckOverview(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_examScheduleConstraints(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -65833,6 +67014,50 @@ func (ec *executionContext) fieldContext_Subscription_sendEmailNTAPlanned(ctx co
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Subscription_sendEmailNTAPlanned_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_sendEmailExamMeansInquiry(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_sendEmailExamMeansInquiry(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Subscription().SendEmailExamMeansInquiry(ctx, fc.Args["ancode"].(int), fc.Args["run"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.LogLine) graphql.Marshaler {
+			return ec.marshalNLogLine2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐLogLine(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_sendEmailExamMeansInquiry(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LogLine(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_sendEmailExamMeansInquiry_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -76892,6 +78117,210 @@ func (ec *executionContext) _ExamDurationOverride(ctx context.Context, sel ast.S
 	return out
 }
 
+var examMeansAcceptanceImplementors = []string{"ExamMeansAcceptance"}
+
+func (ec *executionContext) _ExamMeansAcceptance(ctx context.Context, sel ast.SelectionSet, obj *model.ExamMeansAcceptance) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examMeansAcceptanceImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamMeansAcceptance")
+		case "note":
+			out.Values[i] = ec._ExamMeansAcceptance_note(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "by":
+			out.Values[i] = ec._ExamMeansAcceptance_by(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "at":
+			out.Values[i] = ec._ExamMeansAcceptance_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stale":
+			out.Values[i] = ec._ExamMeansAcceptance_stale(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var examMeansCheckImplementors = []string{"ExamMeansCheck"}
+
+func (ec *executionContext) _ExamMeansCheck(ctx context.Context, sel ast.SelectionSet, obj *model.ExamMeansCheck) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examMeansCheckImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamMeansCheck")
+		case "ancode":
+			out.Values[i] = ec._ExamMeansCheck_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "zpaExam":
+			out.Values[i] = ec._ExamMeansCheck_zpaExam(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "planned":
+			out.Values[i] = ec._ExamMeansCheck_planned(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "detected":
+			out.Values[i] = ec._ExamMeansCheck_detected(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hits":
+			out.Values[i] = ec._ExamMeansCheck_hits(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exahm":
+			out.Values[i] = ec._ExamMeansCheck_exahm(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "seb":
+			out.Values[i] = ec._ExamMeansCheck_seb(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "preplanKind":
+			out.Values[i] = ec._ExamMeansCheck_preplanKind(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "marked":
+			out.Values[i] = ec._ExamMeansCheck_marked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._ExamMeansCheck_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._ExamMeansCheck_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deviation":
+			out.Values[i] = ec._ExamMeansCheck_deviation(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "acceptance":
+			out.Values[i] = ec._ExamMeansCheck_acceptance(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "inquirySentAt":
+			out.Values[i] = ec._ExamMeansCheck_inquirySentAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "inquirySentBy":
+			out.Values[i] = ec._ExamMeansCheck_inquirySentBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "open":
+			out.Values[i] = ec._ExamMeansCheck_open(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var examMeansCheckOverviewImplementors = []string{"ExamMeansCheckOverview"}
+
+func (ec *executionContext) _ExamMeansCheckOverview(ctx context.Context, sel ast.SelectionSet, obj *model.ExamMeansCheckOverview) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, examMeansCheckOverviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExamMeansCheckOverview")
+		case "examsWithMeans":
+			out.Values[i] = ec._ExamMeansCheckOverview_examsWithMeans(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "examsTotal":
+			out.Values[i] = ec._ExamMeansCheckOverview_examsTotal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "open":
+			out.Values[i] = ec._ExamMeansCheckOverview_open(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "items":
+			out.Values[i] = ec._ExamMeansCheckOverview_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var examPairImplementors = []string{"ExamPair"}
 
 func (ec *executionContext) _ExamPair(ctx context.Context, sel ast.SelectionSet, obj *model.ExamPair) graphql.Marshaler {
@@ -76978,6 +78407,11 @@ func (ec *executionContext) _ExamPlanningMailExam(ctx context.Context, sel ast.S
 			}
 		case "constraints":
 			out.Values[i] = ec._ExamPlanningMailExam_constraints(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "meansHint":
+			out.Values[i] = ec._ExamPlanningMailExam_meansHint(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -80764,6 +82198,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "removeExamDuration":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_removeExamDuration(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "acceptExamMeansCheck":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_acceptExamMeansCheck(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "removeExamMeansCheckAcceptance":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_removeExamMeansCheckAcceptance(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -84683,6 +86131,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_examDurationOverrides(ctx, field)
 				})
+		case "examMeansCheck":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_examMeansCheck(ctx, field)
+				})
 		case "examScheduleConstraints":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -87430,6 +88884,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_sendEmailNTARoomAlone(ctx, fields[0])
 	case "sendEmailNTAPlanned":
 		return ec._Subscription_sendEmailNTAPlanned(ctx, fields[0])
+	case "sendEmailExamMeansInquiry":
+		return ec._Subscription_sendEmailExamMeansInquiry(ctx, fields[0])
 	case "generateExamSchedule":
 		return ec._Subscription_generateExamSchedule(ctx, fields[0])
 	case "generateExamRoomsPhase":
@@ -90457,6 +91913,58 @@ func (ec *executionContext) marshalNExamDurationOverride2ᚖgithubᚗcomᚋobcod
 		return graphql.Null
 	}
 	return ec._ExamDurationOverride(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNExamMeansCheck2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheckᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ExamMeansCheck) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNExamMeansCheck2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheck(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNExamMeansCheck2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheck(ctx context.Context, sel ast.SelectionSet, v *model.ExamMeansCheck) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExamMeansCheck!")
+		return graphql.Null
+	}
+	return ec._ExamMeansCheck(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNExamMeansCheckOverview2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheckOverview(ctx context.Context, sel ast.SelectionSet, v *model.ExamMeansCheckOverview) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExamMeansCheckOverview!")
+		return graphql.Null
+	}
+	return ec._ExamMeansCheckOverview(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNExamMeansKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansKind(ctx context.Context, v any) (model.ExamMeansKind, error) {
+	var res model.ExamMeansKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNExamMeansKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansKind(ctx context.Context, sel ast.SelectionSet, v model.ExamMeansKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) unmarshalNExamMeansStatus2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansStatus(ctx context.Context, v any) (model.ExamMeansStatus, error) {
+	var res model.ExamMeansStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNExamMeansStatus2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansStatus(ctx context.Context, sel ast.SelectionSet, v model.ExamMeansStatus) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNExamPair2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamPairᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ExamPair) graphql.Marshaler {
@@ -94318,6 +95826,13 @@ func (ec *executionContext) marshalODuplicateStudentReg2ᚕᚖgithubᚗcomᚋobc
 	}
 
 	return ret
+}
+
+func (ec *executionContext) marshalOExamMeansAcceptance2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansAcceptance(ctx context.Context, sel ast.SelectionSet, v *model.ExamMeansAcceptance) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExamMeansAcceptance(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOExamRoomsPhaseDetail2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamRoomsPhaseDetail(ctx context.Context, sel ast.SelectionSet, v *model.ExamRoomsPhaseDetail) graphql.Marshaler {

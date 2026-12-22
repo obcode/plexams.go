@@ -343,6 +343,7 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 			v("{{ .Ancode }}", "Ancode (Prüfungsnummer).", "1234"),
 			v("{{ .Module }}", "Modulname.", "Datenbanken"),
 			v("{{ constraintsText .Constraints }}", "Besonderheiten der Prüfung als Text (siehe Funktionen).", "EXaHM; Labor"),
+			v("{{ .MeansHint }}", "Offene Abweichung zwischen den Hilfsmitteln im ZPA und unserer EXaHM/SEB-Planung als Satz; leer, wenn alles passt (Seite „Hilfsmittel ↔ EXaHM/SEB“).", "Wir planen die Prüfung als SEB-Prüfung, in den Hilfsmitteln steht aber nichts von einer digitalen Prüfung."),
 			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
 		},
 		Sample: map[string]any{
@@ -361,8 +362,34 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 					"Ancode":      1250,
 					"Module":      "Software Engineering",
 					"Constraints": (*model.Constraints)(nil),
+					"MeansHint":   "In den Hilfsmitteln steht „digitale Prüfung“, wir planen die Prüfung bisher aber weder als EXaHM- noch als SEB-Prüfung.",
 				},
 			},
+		},
+	},
+
+	"examMeansInquiryEmail.md.tmpl": {
+		Description: "An die/den Prüfende:n: Rückfrage, weil die Hilfsmittel im ZPA nicht zu unserer EXaHM/SEB-Planung passen (einzeln von der Seite „Hilfsmittel ↔ EXaHM/SEB“).",
+		Jira:        false,
+		Variables: []emailTemplateVar{
+			v("{{ .Teacher.Fullname }}", "Voller Name der/des Prüfenden.", "Prof. Dr. Erika Mustermann"),
+			v("{{ .Module }}", "Modulname.", "Datenbanken"),
+			v("{{ .Ancode }}", "Ancode (Prüfungsnummer).", "1234"),
+			v("{{ range .Means }}", "Schleife über die angekreuzten Hilfsmittel (leer, wenn keine eingetragen sind).", "2 Hilfsmittel"),
+			v("{{ .ExtraMeans }}", "Zusatztext der/des Prüfenden zu den Hilfsmitteln, als reiner Text.", "Moodle-Prüfung"),
+			v("{{ .Message }}", "Die Abweichung als Satz.", "In den Hilfsmitteln steht „digitale Prüfung“, wir planen die Prüfung bisher aber weder als EXaHM- noch als SEB-Prüfung."),
+			v("{{ .Status }}", "Art der Abweichung: MISSING, COMPUTER, KIND_DIFFERS, NOT_IN_MEANS, NO_MEANS oder OK.", "MISSING"),
+			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
+		},
+		Sample: map[string]any{
+			"Teacher":    map[string]any{"Fullname": "Prof. Dr. Erika Mustermann"},
+			"Module":     "Datenbanken",
+			"Ancode":     1234,
+			"Means":      []string{"nicht-programmierbarer Taschenrechner", "digitale Prüfung"},
+			"ExtraMeans": "Moodle-Prüfung",
+			"Status":     "MISSING",
+			"Message":    "In den Hilfsmitteln steht „Moodle-Prüfung“ und „digitale Prüfung“, wir planen die Prüfung bisher aber weder als EXaHM- noch als SEB-Prüfung.",
+			"PlanerName": samplePlanerName,
 		},
 	},
 

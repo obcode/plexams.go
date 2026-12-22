@@ -31,7 +31,19 @@ func (p *Plexams) ExamPlanningMailRecipients(ctx context.Context) ([]*model.Exam
 	if err != nil {
 		return nil, err
 	}
-	return email.BuildExamPlanningRecipients(withConstraints, teachers, allExams), nil
+	recipients := email.BuildExamPlanningRecipients(withConstraints, teachers, allExams)
+	// Open deviations between the aids and our EXaHM/SEB marking go into the mail, so the
+	// examer can answer them along with the constraints.
+	if hints := p.openExamMeansHints(ctx); len(hints) > 0 {
+		for _, r := range recipients {
+			for _, e := range r.Exams {
+				if hint, ok := hints[e.Ancode]; ok {
+					e.MeansHint = &hint
+				}
+			}
+		}
+	}
+	return recipients, nil
 }
 
 // examPlanningInfoMailData is the template data for one recipient.

@@ -177,6 +177,17 @@ type ExamDurationOverride struct {
 	DurationMin int
 }
 
+type ExamMeansCheck struct {
+	SemesterID          string
+	Ancode              int
+	AcceptedNote        *string
+	AcceptedBy          *string
+	AcceptedAt          *time.Time
+	AcceptedFingerprint *string
+	InquirySentAt       *time.Time
+	InquirySentBy       *string
+}
+
 type ExamPrimussAncode struct {
 	SemesterID    string
 	Ancode        int

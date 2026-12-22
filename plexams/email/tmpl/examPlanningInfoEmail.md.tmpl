@@ -2,7 +2,8 @@ Hallo {{ .Teacher.Fullname }},
 {{ if eq .Category "withExams" }}
 als Prüfungsplanung der FK07 planen wir im Prüfungszeitraum vom {{ .FromDate }} bis {{ .UntilDate }} folgende Ihrer Prüfungen:
 {{ range .Exams }}
-- {{ .Ancode }} — {{ .Module }}{{ with constraintsText .Constraints }} — Besonderheiten: {{ . }}{{ end }}
+- {{ .Ancode }} — {{ .Module }}{{ with constraintsText .Constraints }} — Besonderheiten: {{ . }}{{ end }}{{ with .MeansHint }}
+  - **Bitte prüfen:** {{ . }} Wie findet die Prüfung statt?{{ end }}
 {{- end }}
 
 Sollten hier Prüfungen fehlen, die wir planen sollen, oder welche aufgeführt sein, die Sie selbst außerhalb des Prüfungszeitraumes planen, melden Sie uns das bitte.

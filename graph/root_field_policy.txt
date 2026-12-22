@@ -6,6 +6,7 @@
 # filled in with UPDATE_ROOT_FIELD_POLICY=1 go test ./graph -run TestWriteRootFieldPolicy
 # -- review what it chose.
 
+Mutation.acceptExamMeansCheck PLANER
 Mutation.addConstraints PLANER
 Mutation.addJiraComment PLANER
 Mutation.addNTA PLANER
@@ -58,6 +59,7 @@ Mutation.prePlanRoom PLANER
 Mutation.reapplyInquirySubmission PLANER
 Mutation.recordZPAPlanFromZPA PLANER
 Mutation.removeExamDuration PLANER
+Mutation.removeExamMeansCheckAcceptance PLANER
 Mutation.removeExamsCanShareSlot PLANER
 Mutation.removeJointLink PLANER
 Mutation.removeLoginAlias ADMIN
@@ -167,6 +169,7 @@ Query.emailAttachments VIEWER
 Query.emailTemplateFunctions VIEWER
 Query.emailTemplates VIEWER
 Query.examDurationOverrides VIEWER
+Query.examMeansCheck VIEWER
 Query.examPlanningMailRecipients VIEWER
 Query.examRoomsPhaseState VIEWER
 Query.examScheduleConflicts VIEWER
@@ -304,6 +307,7 @@ Subscription.sendEmailCoverPage PLANER
 Subscription.sendEmailCoverPages PLANER
 Subscription.sendEmailDraft PLANER
 Subscription.sendEmailExaHM PLANER
+Subscription.sendEmailExamMeansInquiry PLANER
 Subscription.sendEmailExamPlanningInfo PLANER
 Subscription.sendEmailInvigilations PLANER
 Subscription.sendEmailInvigilationsMissing PLANER

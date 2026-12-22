@@ -1,0 +1,26 @@
+Hallo {{ .Teacher.Fullname }},
+
+{{ if .Means -}}
+zu Ihrer Prüfung **{{ .Module }}** (Ancode {{ .Ancode }}) sind im ZPA folgende Hilfsmittel eingetragen:
+{{ range .Means }}
+- {{ . }}
+{{- end }}
+{{ with .ExtraMeans }}
+Ihr Zusatztext: {{ . }}
+{{ end }}
+{{- else -}}
+zu Ihrer Prüfung **{{ .Module }}** (Ancode {{ .Ancode }}) sind im ZPA keine Hilfsmittel eingetragen.
+{{ end }}
+{{ .Message }}
+
+Damit wir die passenden Räume einplanen können, teilen Sie uns bitte mit, wie die Prüfung stattfindet:
+
+- als **EXaHM**-Prüfung,
+- als **SEB**-Prüfung (z. B. Moodle mit Safe Exam Browser) oder
+- auf Papier bzw. ohne Rechnerraum.
+
+Antworten Sie dazu einfach auf diese E-Mail.
+
+Mit freundlichen Grüßen
+{{ .PlanerName }}
+Prüfungsplanung der FK07

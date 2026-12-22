@@ -100,6 +100,11 @@ type ExamPlanningMailExam {
   "Human-readable exam type (ZPA full name)."
   examType: String!
   constraints: Constraints
+  """
+  An open deviation between the exam's aids (Hilfsmittel) and our EXaHM/SEB marking, as a
+  German sentence for the mail; null when there is none (see examMeansCheck).
+  """
+  meansHint: String
 }
 
 type ExamPlanningMailRecipient {

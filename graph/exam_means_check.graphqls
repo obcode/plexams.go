@@ -1,0 +1,93 @@
+# The aids (Hilfsmittel) the examers enter in the ZPA in the first weeks of the semester
+# compared with our EXaHM/SEB marking (constraints, else the linked pre-planned exam).
+# Computed on every read; only the planner's decisions (accepted, examer asked) are stored.
+
+"What the aids say about the exam form."
+enum ExamMeansKind {
+  "Nothing in the aids points to a computer."
+  NONE
+  "A computer is used (own laptop, provided PC) but no digital exam is named."
+  COMPUTER
+  "A digital exam; neither EXaHM nor SEB is named (or both are)."
+  DIGITAL
+  "SEB, Safe Exam Browser, HMEB or a Moodle exam."
+  SEB
+  EXAHM
+}
+
+enum ExamMeansStatus {
+  "Aids and marking agree."
+  OK
+  "The aids name a digital exam, we plan it on paper."
+  MISSING
+  "The aids name a computer but no digital exam, we plan it on paper."
+  COMPUTER
+  "The aids name EXaHM and we plan SEB, or the other way round."
+  KIND_DIFFERS
+  "We plan EXaHM/SEB, the aids say nothing digital."
+  NOT_IN_MEANS
+  "We plan EXaHM/SEB, the examer entered no aids at all (no deviation)."
+  NO_MEANS
+}
+
+type ExamMeansAcceptance {
+  note: String!
+  by: String
+  at: Time!
+  "The aids or the marking changed since the acceptance: it no longer applies."
+  stale: Boolean!
+}
+
+type ExamMeansCheck {
+  ancode: Int!
+  zpaExam: ZPAExam!
+  "The exam is to be planned and not planned by another faculty: only then a deviation is open."
+  planned: Boolean!
+  detected: ExamMeansKind!
+  "The phrases that matched, as the examer wrote them."
+  hits: [String!]!
+  "EXaHM/SEB in the exam's constraints."
+  exahm: Boolean!
+  seb: Boolean!
+  "Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked."
+  preplanKind: String
+  "Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
+  marked: ExamMeansKind!
+  status: ExamMeansStatus!
+  "The status in German, for the GUI and the mails."
+  message: String!
+  "The status needs a decision (MISSING, COMPUTER, KIND_DIFFERS, NOT_IN_MEANS)."
+  deviation: Boolean!
+  acceptance: ExamMeansAcceptance
+  inquirySentAt: Time
+  inquirySentBy: String
+  "A planned exam with a deviation and no valid acceptance."
+  open: Boolean!
+}
+
+type ExamMeansCheckOverview {
+  "Exams (ZPA, not withdrawn) with any aids entered."
+  examsWithMeans: Int!
+  examsTotal: Int!
+  "Number of open deviations."
+  open: Int!
+  "Every exam that is digital by its aids or by our marking (status OK included)."
+  items: [ExamMeansCheck!]!
+}
+
+extend type Query {
+  "Compare the aids of all ZPA exams with our EXaHM/SEB marking."
+  examMeansCheck: ExamMeansCheckOverview!
+}
+
+extend type Mutation {
+  "Accept a deviation as fitting (note required). Applies until the aids or the marking change."
+  acceptExamMeansCheck(ancode: Int!, note: String!): ExamMeansCheck!
+  "Withdraw an acceptance."
+  removeExamMeansCheckAcceptance(ancode: Int!): ExamMeansCheck!
+}
+
+extend type Subscription {
+  "Ask the main examer of one exam about a deviation between aids and EXaHM/SEB marking. Repeatable."
+  sendEmailExamMeansInquiry(ancode: Int!, run: Boolean!): LogLine!
+}

@@ -468,6 +468,51 @@ type ExamDurationOverride struct {
 	Duration int `json:"duration"`
 }
 
+type ExamMeansAcceptance struct {
+	Note string    `json:"note"`
+	By   *string   `json:"by,omitempty"`
+	At   time.Time `json:"at"`
+	// The aids or the marking changed since the acceptance: it no longer applies.
+	Stale bool `json:"stale"`
+}
+
+type ExamMeansCheck struct {
+	Ancode  int      `json:"ancode"`
+	ZpaExam *ZPAExam `json:"zpaExam"`
+	// The exam is to be planned and not planned by another faculty: only then a deviation is open.
+	Planned  bool          `json:"planned"`
+	Detected ExamMeansKind `json:"detected"`
+	// The phrases that matched, as the examer wrote them.
+	Hits []string `json:"hits"`
+	// EXaHM/SEB in the exam's constraints.
+	Exahm bool `json:"exahm"`
+	Seb   bool `json:"seb"`
+	// Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked.
+	PreplanKind *string `json:"preplanKind,omitempty"`
+	// Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both).
+	Marked ExamMeansKind   `json:"marked"`
+	Status ExamMeansStatus `json:"status"`
+	// The status in German, for the GUI and the mails.
+	Message string `json:"message"`
+	// The status needs a decision (MISSING, COMPUTER, KIND_DIFFERS, NOT_IN_MEANS).
+	Deviation     bool                 `json:"deviation"`
+	Acceptance    *ExamMeansAcceptance `json:"acceptance,omitempty"`
+	InquirySentAt *time.Time           `json:"inquirySentAt,omitempty"`
+	InquirySentBy *string              `json:"inquirySentBy,omitempty"`
+	// A planned exam with a deviation and no valid acceptance.
+	Open bool `json:"open"`
+}
+
+type ExamMeansCheckOverview struct {
+	// Exams (ZPA, not withdrawn) with any aids entered.
+	ExamsWithMeans int `json:"examsWithMeans"`
+	ExamsTotal     int `json:"examsTotal"`
+	// Number of open deviations.
+	Open int `json:"open"`
+	// Every exam that is digital by its aids or by our marking (status OK included).
+	Items []*ExamMeansCheck `json:"items"`
+}
+
 // ExamPair is a pair of exams with display info (for canShareSlot lists/suggestions).
 type ExamPair struct {
 	Ancode1     int    `json:"ancode1"`
@@ -485,6 +530,9 @@ type ExamPlanningMailExam struct {
 	// Human-readable exam type (ZPA full name).
 	ExamType    string       `json:"examType"`
 	Constraints *Constraints `json:"constraints,omitempty"`
+	// An open deviation between the exam's aids (Hilfsmittel) and our EXaHM/SEB marking, as a
+	// German sentence for the mail; null when there is none (see examMeansCheck).
+	MeansHint *string `json:"meansHint,omitempty"`
 }
 
 type ExamPlanningMailRecipient struct {
@@ -2535,6 +2583,141 @@ func (e *ConflictDecision) UnmarshalJSON(b []byte) error {
 }
 
 func (e ConflictDecision) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What the aids say about the exam form.
+type ExamMeansKind string
+
+const (
+	// Nothing in the aids points to a computer.
+	ExamMeansKindNone ExamMeansKind = "NONE"
+	// A computer is used (own laptop, provided PC) but no digital exam is named.
+	ExamMeansKindComputer ExamMeansKind = "COMPUTER"
+	// A digital exam; neither EXaHM nor SEB is named (or both are).
+	ExamMeansKindDigital ExamMeansKind = "DIGITAL"
+	// SEB, Safe Exam Browser, HMEB or a Moodle exam.
+	ExamMeansKindSeb   ExamMeansKind = "SEB"
+	ExamMeansKindExahm ExamMeansKind = "EXAHM"
+)
+
+var AllExamMeansKind = []ExamMeansKind{
+	ExamMeansKindNone,
+	ExamMeansKindComputer,
+	ExamMeansKindDigital,
+	ExamMeansKindSeb,
+	ExamMeansKindExahm,
+}
+
+func (e ExamMeansKind) IsValid() bool {
+	switch e {
+	case ExamMeansKindNone, ExamMeansKindComputer, ExamMeansKindDigital, ExamMeansKindSeb, ExamMeansKindExahm:
+		return true
+	}
+	return false
+}
+
+func (e ExamMeansKind) String() string {
+	return string(e)
+}
+
+func (e *ExamMeansKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ExamMeansKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ExamMeansKind", str)
+	}
+	return nil
+}
+
+func (e ExamMeansKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ExamMeansKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ExamMeansKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ExamMeansStatus string
+
+const (
+	// Aids and marking agree.
+	ExamMeansStatusOk ExamMeansStatus = "OK"
+	// The aids name a digital exam, we plan it on paper.
+	ExamMeansStatusMissing ExamMeansStatus = "MISSING"
+	// The aids name a computer but no digital exam, we plan it on paper.
+	ExamMeansStatusComputer ExamMeansStatus = "COMPUTER"
+	// The aids name EXaHM and we plan SEB, or the other way round.
+	ExamMeansStatusKindDiffers ExamMeansStatus = "KIND_DIFFERS"
+	// We plan EXaHM/SEB, the aids say nothing digital.
+	ExamMeansStatusNotInMeans ExamMeansStatus = "NOT_IN_MEANS"
+	// We plan EXaHM/SEB, the examer entered no aids at all (no deviation).
+	ExamMeansStatusNoMeans ExamMeansStatus = "NO_MEANS"
+)
+
+var AllExamMeansStatus = []ExamMeansStatus{
+	ExamMeansStatusOk,
+	ExamMeansStatusMissing,
+	ExamMeansStatusComputer,
+	ExamMeansStatusKindDiffers,
+	ExamMeansStatusNotInMeans,
+	ExamMeansStatusNoMeans,
+}
+
+func (e ExamMeansStatus) IsValid() bool {
+	switch e {
+	case ExamMeansStatusOk, ExamMeansStatusMissing, ExamMeansStatusComputer, ExamMeansStatusKindDiffers, ExamMeansStatusNotInMeans, ExamMeansStatusNoMeans:
+		return true
+	}
+	return false
+}
+
+func (e ExamMeansStatus) String() string {
+	return string(e)
+}
+
+func (e *ExamMeansStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ExamMeansStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ExamMeansStatus", str)
+	}
+	return nil
+}
+
+func (e ExamMeansStatus) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ExamMeansStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ExamMeansStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

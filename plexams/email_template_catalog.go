@@ -163,6 +163,10 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 			v("{{ range .Details }}", "Schleife über die einzelnen Änderungen.", "3 Änderungen"),
 			v("{{ .Label }}: {{ .Name }}", "Art (neu/geändert/entfällt) und Name der Änderung.", "neu: 1234 — Datenbanken"),
 			v("{{ .Fields }}", "Bei „geändert“: die geänderten Felder als Text.", "Prüfer: \"A\" → \"B\""),
+			v("{{ with .Means }}", "Abschnitt Hilfsmittel ↔ EXaHM/SEB; nur gesetzt, wenn die Hilfsmittel neu eingetragen wurden oder sich Prüfungen geändert haben und Abweichungen offen sind.", "gesetzt"),
+			v("{{ .FirstAvailable }}", "Im Abschnitt Means: die Hilfsmittel sind zum ersten Mal eingetragen (Phase 0 kann starten).", "true"),
+			v("{{ .ExamsWithMeans }} / {{ .ExamsTotal }}", "Im Abschnitt Means: Prüfungen mit Hilfsmitteln / alle Prüfungen.", "103 / 363"),
+			v("{{ range .Open }}", "Im Abschnitt Means: die offenen Abweichungen als Zeilen.", "1 Abweichung"),
 		},
 		Sample: syncReportView{
 			Semester:     "2026-SS",
@@ -181,6 +185,10 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 				},
 				{Label: "Lehrende (ZPA)", Count: 84, Noun: "Lehrende", Changes: 0},
 				{Label: "Anny-Buchungen", Count: 12, Noun: "Buchungen", Changes: 0},
+			},
+			Means: &syncMeansView{
+				FirstAvailable: true, ExamsWithMeans: 103, ExamsTotal: 128,
+				Open: []string{"Datenbanken (Mustermann, Ancode 1234): In den Hilfsmitteln steht „digitale Prüfung“, wir planen die Prüfung bisher aber weder als EXaHM- noch als SEB-Prüfung."},
 			},
 		},
 	},

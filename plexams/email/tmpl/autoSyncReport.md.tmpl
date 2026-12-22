@@ -34,4 +34,24 @@ _{{ .Omitted }} Änderungen – Detailliste ausgelassen (z. B. Erstbefüllung)._
 {{- end }}
 {{- end }}
 {{ end }}
+{{- with .Means }}
+#### Hilfsmittel ↔ EXaHM/SEB
+
+{{ if .FirstAvailable -}}
+**Die Prüfenden haben im ZPA Hilfsmittel eingetragen** ({{ .ExamsWithMeans }} von {{ .ExamsTotal }} Prüfungen). Damit kann **Phase 0** starten: als Nächstes die Hilfsmittel mit der EXaHM/SEB-Vorplanung abgleichen.
+{{ else -}}
+Hilfsmittel eingetragen: {{ .ExamsWithMeans }} von {{ .ExamsTotal }} Prüfungen.
+{{ end }}
+{{- if .Open }}
+**{{ len .Open }} offene Abweichung(en)** – in plexams unter „Hilfsmittel ↔ EXaHM/SEB“ klären:
+{{ range .Open }}
+- {{ . }}
+{{- end }}
+{{- if gt .Omitted 0 }}
+- … und {{ .Omitted }} weitere
+{{- end }}
+{{ else }}
+Keine offenen Abweichungen. ✅
+{{ end }}
+{{- end }}
 {{- end }}

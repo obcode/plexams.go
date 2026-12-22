@@ -67,6 +67,20 @@ type SyncRunReport struct {
 	SkipReason   string
 	Sources      []*syncSourceResult
 	TotalChanges int
+	// Means is the comparison of the aids (Hilfsmittel) with our EXaHM/SEB marking after
+	// the exam import; nil when the exams were not pulled or the comparison failed.
+	Means *syncMeansResult
+}
+
+// syncMeansResult is what the nightly run found about the aids.
+type syncMeansResult struct {
+	// FirstAvailable: before the run no exam had aids, now some have -- the examers
+	// have entered them, phase 0 can start.
+	FirstAvailable bool
+	ExamsWithMeans int
+	ExamsTotal     int
+	// Open lists the open deviations, "Modul (Prüfer:in, Ancode n): message".
+	Open []string
 }
 
 // hasErrors reports whether any source failed.
@@ -175,7 +189,11 @@ func (p *Plexams) RunScheduledSync(ctx context.Context, cfg ScheduledSyncConfig,
 		}
 		return n, nil
 	})
+	meansBefore := -1
 	run(cfg.Exams, "zpa-import-exams", "Prüfungen (ZPA)", "Prüfungen", func() (int, error) {
+		if overview, err := p.ExamMeansCheck(ctx); err == nil {
+			meansBefore = overview.ExamsWithMeans
+		}
 		return p.ImportExamsFromZPA(ctx, reporter)
 	})
 	run(cfg.InvigilatorRequirements, "zpa-import-invigilator-requirements", "Aufsichtsbedarf (ZPA)", "Aufsichtsanforderungen", func() (int, error) {
@@ -194,6 +212,9 @@ func (p *Plexams) RunScheduledSync(ctx context.Context, cfg ScheduledSyncConfig,
 	})
 
 	p.attachSyncLogEntries(ctx, report, start)
+	if meansBefore >= 0 {
+		report.Means = p.syncMeansCheck(ctx, meansBefore)
+	}
 
 	for _, s := range report.Sources {
 		report.TotalChanges += s.changes()
@@ -202,6 +223,28 @@ func (p *Plexams) RunScheduledSync(ctx context.Context, cfg ScheduledSyncConfig,
 
 	p.sendSyncReportMail(cfg, report)
 	return report, nil
+}
+
+// syncMeansCheck compares the aids with our EXaHM/SEB marking after the exam import.
+// Best-effort: a failure only leaves the section out of the mail.
+func (p *Plexams) syncMeansCheck(ctx context.Context, meansBefore int) *syncMeansResult {
+	overview, err := p.ExamMeansCheck(ctx)
+	if err != nil {
+		log.Error().Err(err).Msg("scheduled sync: cannot compare exam means")
+		return nil
+	}
+	res := &syncMeansResult{
+		FirstAvailable: meansBefore == 0 && overview.ExamsWithMeans > 0,
+		ExamsWithMeans: overview.ExamsWithMeans,
+		ExamsTotal:     overview.ExamsTotal,
+	}
+	for _, item := range overview.Items {
+		if item.Open {
+			res.Open = append(res.Open, fmt.Sprintf("%s (%s, Ancode %d): %s",
+				item.ZpaExam.Module, item.ZpaExam.MainExamer, item.Ancode, item.Message))
+		}
+	}
+	return res
 }
 
 // acquireExclusiveOp tries to grab the exclusive-op guard, retrying a few times so a
@@ -292,6 +335,8 @@ func buildSyncReportSubject(report *SyncRunReport) string {
 		return fmt.Sprintf("Auto-Sync %s: %d Änderungen, mit Fehlern", semester, report.TotalChanges)
 	case report.hasErrors():
 		return fmt.Sprintf("Auto-Sync %s: Fehler beim Abruf", semester)
+	case report.TotalChanges > 0 && report.Means != nil && report.Means.FirstAvailable:
+		return fmt.Sprintf("Auto-Sync %s: %d Änderungen, Hilfsmittel eingetragen – Phase 0 kann starten", semester, report.TotalChanges)
 	case report.TotalChanges > 0:
 		return fmt.Sprintf("Auto-Sync %s: %d Änderungen", semester, report.TotalChanges)
 	default:
@@ -310,6 +355,18 @@ type syncReportView struct {
 	HasErrors    bool
 	TotalChanges int
 	Sources      []syncSourceView
+	// Means is the aids section; nil when there is nothing to say (no new aids, or no
+	// exam change while deviations are open).
+	Means *syncMeansView
+}
+
+// syncMeansView is the aids section of the report.
+type syncMeansView struct {
+	FirstAvailable bool
+	ExamsWithMeans int
+	ExamsTotal     int
+	Open           []string
+	Omitted        int // >0 when the list was cut, holds the number left out
 }
 
 // syncSourceView is one source's outcome for the report template.
@@ -364,6 +421,32 @@ func newSyncReportView(report *SyncRunReport) syncReportView {
 			}
 		}
 		v.Sources = append(v.Sources, sv)
+	}
+	v.Means = newSyncMeansView(report)
+	return v
+}
+
+// newSyncMeansView decides whether the report mentions the aids: always when they have
+// just become available, otherwise only when the exams changed and deviations are open --
+// so open deviations do not repeat in every nightly mail.
+func newSyncMeansView(report *SyncRunReport) *syncMeansView {
+	m := report.Means
+	if m == nil {
+		return nil
+	}
+	examsChanged := false
+	for _, s := range report.Sources {
+		if s.key == "zpa-import-exams" && s.changes() > 0 {
+			examsChanged = true
+		}
+	}
+	if !m.FirstAvailable && (!examsChanged || len(m.Open) == 0) {
+		return nil
+	}
+	v := &syncMeansView{FirstAvailable: m.FirstAvailable, ExamsWithMeans: m.ExamsWithMeans, ExamsTotal: m.ExamsTotal, Open: m.Open}
+	if len(v.Open) > maxDetailLines {
+		v.Omitted = len(v.Open) - maxDetailLines
+		v.Open = v.Open[:maxDetailLines]
 	}
 	return v
 }

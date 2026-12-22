@@ -131,3 +131,19 @@ func TestExamMeansCheck(t *testing.T) {
 		t.Errorf("100 after the inquiry = %+v, want inquirySentAt", it)
 	}
 }
+
+func TestSyncMeansView(t *testing.T) {
+	exams := &syncSourceResult{key: "zpa-import-exams"}
+	report := &SyncRunReport{Sources: []*syncSourceResult{exams}, Means: &syncMeansResult{Open: []string{"x"}}}
+	if v := newSyncMeansView(report); v != nil {
+		t.Errorf("open deviations without exam changes are mentioned: %+v", v)
+	}
+	exams.entry = &model.SyncLogEntry{Changed: 1}
+	if v := newSyncMeansView(report); v == nil || len(v.Open) != 1 {
+		t.Errorf("open deviations after exam changes = %+v, want listed", v)
+	}
+	report = &SyncRunReport{Sources: []*syncSourceResult{{key: "zpa-import-exams"}}, Means: &syncMeansResult{FirstAvailable: true}}
+	if v := newSyncMeansView(report); v == nil || !v.FirstAvailable {
+		t.Errorf("first aids = %+v, want mentioned", v)
+	}
+}

@@ -76,7 +76,7 @@ func (p *Plexams) loadExamMeansCheckInput(ctx context.Context) (*examMeansCheckI
 
 // examMeansMarking is our marking of an exam.
 func (in *examMeansCheckInput) marking(ancode int) meanscheck.Marking {
-	m := meanscheck.Marking{PreplanKind: in.preplanKind[ancode]}
+	m := meanscheck.Marking{}
 	if c := in.constraints[ancode]; c != nil && c.RoomConstraints != nil {
 		m.Exahm = c.RoomConstraints.Exahm
 		m.Seb = c.RoomConstraints.Seb
@@ -115,9 +115,9 @@ func (in *examMeansCheckInput) check(exam *model.ZPAExam) *model.ExamMeansCheck 
 	if item.Hits == nil {
 		item.Hits = []string{}
 	}
-	if marking.PreplanKind != "" {
-		kind := marking.PreplanKind
+	if kind, ok := in.preplanKind[exam.AnCode]; ok {
 		item.PreplanKind = &kind
+		item.PreplanDiffers = meanscheck.PreplanKind(kind) != marking.Kind()
 	}
 	accepted := false
 	if d := in.decisions[exam.AnCode]; d != nil {
@@ -207,6 +207,29 @@ func (p *Plexams) AcceptExamMeansCheck(ctx context.Context, ancode int, note str
 		return nil, err
 	}
 	item, _, err = p.examMeansCheckFor(ctx, ancode)
+	return item, err
+}
+
+// SetExamMeansMarking sets the EXaHM/SEB flags of an exam's constraints from the
+// overview: EXAHM, SEB or NONE; the other flag is cleared.
+func (p *Plexams) SetExamMeansMarking(ctx context.Context, ancode int, kind model.ExamMeansKind) (*model.ExamMeansCheck, error) {
+	var exahm, seb bool
+	switch kind {
+	case model.ExamMeansKindExahm:
+		exahm = true
+	case model.ExamMeansKindSeb:
+		seb = true
+	case model.ExamMeansKindNone:
+	default:
+		return nil, apierr.New(apierr.CodeInvalidInput, "Als Kennzeichnung gehen nur EXaHM, SEB oder keine.")
+	}
+	if _, _, err := p.examMeansCheckFor(ctx, ancode); err != nil {
+		return nil, err
+	}
+	if _, err := p.dbClient.SetExahmSeb(ctx, ancode, exahm, seb); err != nil {
+		return nil, err
+	}
+	item, _, err := p.examMeansCheckFor(ctx, ancode)
 	return item, err
 }
 

@@ -489,7 +489,10 @@ type ExamMeansCheck struct {
 	Seb   bool `json:"seb"`
 	// Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked.
 	PreplanKind *string `json:"preplanKind,omitempty"`
-	// Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both).
+	// The linked pre-planned exam has another kind than the constraints (e.g. the examer
+	// changed their mind after the pre-planning). A hint only: the constraints count.
+	PreplanDiffers bool `json:"preplanDiffers"`
+	// Our marking from the constraints as a kind (NONE, EXAHM, SEB, DIGITAL = both).
 	Marked ExamMeansKind   `json:"marked"`
 	Status ExamMeansStatus `json:"status"`
 	// The status in German, for the GUI and the mails.

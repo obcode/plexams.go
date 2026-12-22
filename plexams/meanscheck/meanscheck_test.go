@@ -75,9 +75,6 @@ func TestCompare(t *testing.T) {
 		{"paper, SEB", []Mean{calculator}, "", seb, StatusNotInMeans},
 		{"only duration, SEB", nil, "90 min", seb, StatusNotInMeans},
 		{"nothing entered, EXaHM", nil, "", exahm, StatusNoMeans},
-		{"paper, pre-plan SEB", []Mean{calculator}, "", Marking{PreplanKind: "SEB"}, StatusNotInMeans},
-		{"EXaHM text, pre-plan SEB but constraint EXaHM", []Mean{digital}, "EXaHM", Marking{Exahm: true, PreplanKind: "SEB"}, StatusOK},
-		{"EXaHM text, pre-plan SEB only", []Mean{digital}, "EXaHM", Marking{PreplanKind: "SEB"}, StatusKindDiffers},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,9 +96,6 @@ func TestFingerprint(t *testing.T) {
 	}
 	if b := Fingerprint([]Mean{digital}, "SEB", Marking{Seb: true}); a == b {
 		t.Errorf("changed aids kept the fingerprint")
-	}
-	if b := Fingerprint([]Mean{digital, calculator}, "SEB", Marking{PreplanKind: "SEB"}); a != b {
-		t.Errorf("same kind from the pre-planning changed the fingerprint")
 	}
 }
 

@@ -389,22 +389,23 @@ type ComplexityRoot struct {
 	}
 
 	ExamMeansCheck struct {
-		Acceptance    func(childComplexity int) int
-		Ancode        func(childComplexity int) int
-		Detected      func(childComplexity int) int
-		Deviation     func(childComplexity int) int
-		Exahm         func(childComplexity int) int
-		Hits          func(childComplexity int) int
-		InquirySentAt func(childComplexity int) int
-		InquirySentBy func(childComplexity int) int
-		Marked        func(childComplexity int) int
-		Message       func(childComplexity int) int
-		Open          func(childComplexity int) int
-		Planned       func(childComplexity int) int
-		PreplanKind   func(childComplexity int) int
-		Seb           func(childComplexity int) int
-		Status        func(childComplexity int) int
-		ZpaExam       func(childComplexity int) int
+		Acceptance     func(childComplexity int) int
+		Ancode         func(childComplexity int) int
+		Detected       func(childComplexity int) int
+		Deviation      func(childComplexity int) int
+		Exahm          func(childComplexity int) int
+		Hits           func(childComplexity int) int
+		InquirySentAt  func(childComplexity int) int
+		InquirySentBy  func(childComplexity int) int
+		Marked         func(childComplexity int) int
+		Message        func(childComplexity int) int
+		Open           func(childComplexity int) int
+		Planned        func(childComplexity int) int
+		PreplanDiffers func(childComplexity int) int
+		PreplanKind    func(childComplexity int) int
+		Seb            func(childComplexity int) int
+		Status         func(childComplexity int) int
+		ZpaExam        func(childComplexity int) int
 	}
 
 	ExamMeansCheckOverview struct {
@@ -1081,6 +1082,7 @@ type ComplexityRoot struct {
 		SetEmailTemplate               func(childComplexity int, name string, markdown string) int
 		SetExamDuration                func(childComplexity int, ancode int, duration int) int
 		SetExamLocked                  func(childComplexity int, ancode int, locked bool) int
+		SetExamMeansMarking            func(childComplexity int, ancode int, kind model.ExamMeansKind) int
 		SetExamTime                    func(childComplexity int, ancode int, starttime time.Time) int
 		SetExamsCanShareSlot           func(childComplexity int, ancode1 int, ancode2 int) int
 		SetExternalExamTime            func(childComplexity int, ancode int, date string, time string) int
@@ -2436,6 +2438,7 @@ type MutationResolver interface {
 	SetExamDuration(ctx context.Context, ancode int, duration int) (*model.ExamDurationOverride, error)
 	RemoveExamDuration(ctx context.Context, ancode int) (bool, error)
 	AcceptExamMeansCheck(ctx context.Context, ancode int, note string) (*model.ExamMeansCheck, error)
+	SetExamMeansMarking(ctx context.Context, ancode int, kind model.ExamMeansKind) (*model.ExamMeansCheck, error)
 	RemoveExamMeansCheckAcceptance(ctx context.Context, ancode int) (*model.ExamMeansCheck, error)
 	FixExamRoomsPhase(ctx context.Context) (int, error)
 	UnfixExamRoomsPhase(ctx context.Context) (bool, error)
@@ -4213,6 +4216,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ExamMeansCheck.Planned(childComplexity), true
+	case "ExamMeansCheck.preplanDiffers":
+		if e.ComplexityRoot.ExamMeansCheck.PreplanDiffers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExamMeansCheck.PreplanDiffers(childComplexity), true
 	case "ExamMeansCheck.preplanKind":
 		if e.ComplexityRoot.ExamMeansCheck.PreplanKind == nil {
 			break
@@ -7655,6 +7664,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetExamLocked(childComplexity, args["ancode"].(int), args["locked"].(bool)), true
+	case "Mutation.setExamMeansMarking":
+		if e.ComplexityRoot.Mutation.SetExamMeansMarking == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setExamMeansMarking_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetExamMeansMarking(childComplexity, args["ancode"].(int), args["kind"].(model.ExamMeansKind)), true
 	case "Mutation.setExamTime":
 		if e.ComplexityRoot.Mutation.SetExamTime == nil {
 			break
@@ -15355,7 +15375,8 @@ type ExamDurationOverride {
 }
 `, BuiltIn: false},
 	{Name: "../exam_means_check.graphqls", Input: `# The aids (Hilfsmittel) the examers enter in the ZPA in the first weeks of the semester
-# compared with our EXaHM/SEB marking (constraints, else the linked pre-planned exam).
+# compared with our EXaHM/SEB marking in the constraints (linking a pre-planned exam
+# copies its kind there).
 # Computed on every read; only the planner's decisions (accepted, examer asked) are stored.
 
 "What the aids say about the exam form."
@@ -15407,7 +15428,12 @@ type ExamMeansCheck {
   seb: Boolean!
   "Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked."
   preplanKind: String
-  "Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
+  """
+  The linked pre-planned exam has another kind than the constraints (e.g. the examer
+  changed their mind after the pre-planning). A hint only: the constraints count.
+  """
+  preplanDiffers: Boolean!
+  "Our marking from the constraints as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
   marked: ExamMeansKind!
   status: ExamMeansStatus!
   "The status in German, for the GUI and the mails."
@@ -15439,6 +15465,12 @@ extend type Query {
 extend type Mutation {
   "Accept a deviation as fitting (note required). Applies until the aids or the marking change."
   acceptExamMeansCheck(ancode: Int!, note: String!): ExamMeansCheck!
+  """
+  Set our marking from the overview: EXAHM, SEB or NONE (paper) in the exam's constraints;
+  the other flag is cleared. DIGITAL and COMPUTER are refused. A linked pre-planned exam
+  keeps its kind (see preplanDiffers).
+  """
+  setExamMeansMarking(ancode: Int!, kind: ExamMeansKind!): ExamMeansCheck!
   "Withdraw an acceptance."
   removeExamMeansCheckAcceptance(ancode: Int!): ExamMeansCheck!
 }
@@ -19621,6 +19653,8 @@ func (ec *executionContext) childFields_ExamMeansCheck(ctx context.Context, fiel
 		return ec.fieldContext_ExamMeansCheck_seb(ctx, field)
 	case "preplanKind":
 		return ec.fieldContext_ExamMeansCheck_preplanKind(ctx, field)
+	case "preplanDiffers":
+		return ec.fieldContext_ExamMeansCheck_preplanDiffers(ctx, field)
 	case "marked":
 		return ec.fieldContext_ExamMeansCheck_marked(ctx, field)
 	case "status":
@@ -24432,6 +24466,28 @@ func (ec *executionContext) field_Mutation_setExamLocked_args(ctx context.Contex
 		return nil, err
 	}
 	args["locked"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setExamMeansMarking_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ancode",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ancode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "kind",
+		func(ctx context.Context, v any) (model.ExamMeansKind, error) {
+			return ec.unmarshalNExamMeansKind2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansKind(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["kind"] = arg1
 	return args, nil
 }
 
@@ -32590,6 +32646,29 @@ func (ec *executionContext) _ExamMeansCheck_preplanKind(ctx context.Context, fie
 }
 func (ec *executionContext) fieldContext_ExamMeansCheck_preplanKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExamMeansCheck_preplanDiffers(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExamMeansCheck_preplanDiffers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PreplanDiffers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExamMeansCheck_preplanDiffers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExamMeansCheck", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _ExamMeansCheck_marked(ctx context.Context, field graphql.CollectedField, obj *model.ExamMeansCheck) (ret graphql.Marshaler) {
@@ -44313,6 +44392,50 @@ func (ec *executionContext) fieldContext_Mutation_acceptExamMeansCheck(ctx conte
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_acceptExamMeansCheck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setExamMeansMarking(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setExamMeansMarking(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetExamMeansMarking(ctx, fc.Args["ancode"].(int), fc.Args["kind"].(model.ExamMeansKind))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ExamMeansCheck) graphql.Marshaler {
+			return ec.marshalNExamMeansCheck2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐExamMeansCheck(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setExamMeansMarking(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExamMeansCheck(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setExamMeansMarking_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -78216,6 +78339,11 @@ func (ec *executionContext) _ExamMeansCheck(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "preplanDiffers":
+			out.Values[i] = ec._ExamMeansCheck_preplanDiffers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "marked":
 			out.Values[i] = ec._ExamMeansCheck_marked(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -82205,6 +82333,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "acceptExamMeansCheck":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_acceptExamMeansCheck(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setExamMeansMarking":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setExamMeansMarking(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

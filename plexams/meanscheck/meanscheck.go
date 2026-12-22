@@ -1,6 +1,6 @@
 // Package meanscheck compares the aids (Hilfsmittel) an examer entered in the ZPA with
 // the way we plan the exam: does the text speak of EXaHM, SEB/Moodle or a digital exam,
-// and is the exam marked as EXaHM/SEB in its constraints or its pre-planned exam?
+// and is the exam marked as EXaHM/SEB in its constraints?
 //
 // The examers set their aids in the first weeks of the semester, long before the
 // registrations arrive, so a mismatch found here is the earliest hint that an exam needs
@@ -169,50 +169,38 @@ func Detect(means []Mean, extra string) Detection {
 	return d
 }
 
-// Marking is how we plan the exam.
+// Marking is how we plan the exam: the EXaHM/SEB flags of its constraints. They are
+// what the schedule and room generators use; linking a pre-planned exam copies its kind
+// into them, so a later change there is the newer decision.
 type Marking struct {
-	// From the exam's constraints (room requirements).
 	Exahm, Seb bool
-	// PreplanKind is the kind of the pre-planned exam linked to the ancode ("EXaHM",
-	// "SEB") or "" when none is linked. It only counts when the constraints set
-	// neither flag: linking a pre-planned exam copies its kind into the constraints, so
-	// a later change there is the newer decision.
-	PreplanKind string
 }
 
 // Kind returns the marking as a Kind: KindEXaHM, KindSEB, KindDigital (both flags) or
 // KindNone.
 func (m Marking) Kind() Kind {
-	exahm, seb := m.Exahm, m.Seb
-	if !exahm && !seb {
-		switch strings.ToUpper(m.PreplanKind) {
-		case "EXAHM":
-			exahm = true
-		case "SEB":
-			seb = true
-		}
-	}
 	switch {
-	case exahm && seb:
+	case m.Exahm && m.Seb:
 		return KindDigital
-	case exahm:
+	case m.Exahm:
 		return KindEXaHM
-	case seb:
+	case m.Seb:
 		return KindSEB
 	default:
 		return KindNone
 	}
 }
 
-// Source says where the marking comes from, for messages.
-func (m Marking) Source() string {
-	if m.Exahm || m.Seb {
-		return "Vorgaben"
+// PreplanKind maps the kind of a pre-planned exam ("EXaHM", "SEB") to a Kind.
+func PreplanKind(kind string) Kind {
+	switch strings.ToUpper(kind) {
+	case "EXAHM":
+		return KindEXaHM
+	case "SEB":
+		return KindSEB
+	default:
+		return KindNone
 	}
-	if m.PreplanKind != "" {
-		return "Vorplanung"
-	}
-	return ""
 }
 
 // Status is the outcome of comparing the aids with our marking.

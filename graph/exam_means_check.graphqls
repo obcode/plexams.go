@@ -1,5 +1,6 @@
 # The aids (Hilfsmittel) the examers enter in the ZPA in the first weeks of the semester
-# compared with our EXaHM/SEB marking (constraints, else the linked pre-planned exam).
+# compared with our EXaHM/SEB marking in the constraints (linking a pre-planned exam
+# copies its kind there).
 # Computed on every read; only the planner's decisions (accepted, examer asked) are stored.
 
 "What the aids say about the exam form."
@@ -51,7 +52,12 @@ type ExamMeansCheck {
   seb: Boolean!
   "Kind of the linked pre-planned exam (EXaHM | SEB), null when none is linked."
   preplanKind: String
-  "Our marking as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
+  """
+  The linked pre-planned exam has another kind than the constraints (e.g. the examer
+  changed their mind after the pre-planning). A hint only: the constraints count.
+  """
+  preplanDiffers: Boolean!
+  "Our marking from the constraints as a kind (NONE, EXAHM, SEB, DIGITAL = both)."
   marked: ExamMeansKind!
   status: ExamMeansStatus!
   "The status in German, for the GUI and the mails."
@@ -83,6 +89,12 @@ extend type Query {
 extend type Mutation {
   "Accept a deviation as fitting (note required). Applies until the aids or the marking change."
   acceptExamMeansCheck(ancode: Int!, note: String!): ExamMeansCheck!
+  """
+  Set our marking from the overview: EXAHM, SEB or NONE (paper) in the exam's constraints;
+  the other flag is cleared. DIGITAL and COMPUTER are refused. A linked pre-planned exam
+  keeps its kind (see preplanDiffers).
+  """
+  setExamMeansMarking(ancode: Int!, kind: ExamMeansKind!): ExamMeansCheck!
   "Withdraw an acceptance."
   removeExamMeansCheckAcceptance(ancode: Int!): ExamMeansCheck!
 }

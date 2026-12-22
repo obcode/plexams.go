@@ -94,6 +94,7 @@ Mutation.setDryRunTestMail PLANER
 Mutation.setEmailTemplate PLANER
 Mutation.setExamDuration PLANER
 Mutation.setExamLocked PLANER
+Mutation.setExamMeansMarking PLANER
 Mutation.setExamTime PLANER
 Mutation.setExamsCanShareSlot PLANER
 Mutation.setExternalExamTime PLANER

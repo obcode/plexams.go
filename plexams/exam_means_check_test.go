@@ -122,6 +122,14 @@ func TestExamMeansCheck(t *testing.T) {
 		t.Errorf("unknown ancode: err = %v, want NOT_FOUND", err)
 	}
 
+	// Setting the marking from the overview: paper closes 200, DIGITAL is refused.
+	if it, err := p.SetExamMeansMarking(ctx, 200, model.ExamMeansKindNone); err != nil || it.Status != model.ExamMeansStatusOk || it.Exahm || it.Seb {
+		t.Errorf("200 set to paper = %+v, %v; want OK without flags", it, err)
+	}
+	if _, err := p.SetExamMeansMarking(ctx, 200, model.ExamMeansKindDigital); apierr.Code(err) != apierr.CodeInvalidInput {
+		t.Errorf("DIGITAL marking: err = %v, want INVALID_INPUT", err)
+	}
+
 	// The inquiry is recorded.
 	if err := p.dbClient.RecordExamMeansInquiry(ctx, 100, nil); err != nil {
 		t.Fatal(err)

@@ -17,6 +17,11 @@ func (r *mutationResolver) AcceptExamMeansCheck(ctx context.Context, ancode int,
 	return r.plexams.AcceptExamMeansCheck(ctx, ancode, note)
 }
 
+// SetExamMeansMarking is the resolver for the setExamMeansMarking field.
+func (r *mutationResolver) SetExamMeansMarking(ctx context.Context, ancode int, kind model.ExamMeansKind) (*model.ExamMeansCheck, error) {
+	return r.plexams.SetExamMeansMarking(ctx, ancode, kind)
+}
+
 // RemoveExamMeansCheckAcceptance is the resolver for the removeExamMeansCheckAcceptance field.
 func (r *mutationResolver) RemoveExamMeansCheckAcceptance(ctx context.Context, ancode int) (*model.ExamMeansCheck, error) {
 	return r.plexams.RemoveExamMeansCheckAcceptance(ctx, ancode)

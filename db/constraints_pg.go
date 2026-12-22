@@ -348,6 +348,15 @@ func (db *PG) SafeExamBrowser(ctx context.Context, ancode int) (bool, error) {
 	return db.setRoomConstraint(ctx, ancode, func(rc *model.RoomConstraints) { rc.Seb = true })
 }
 
+// SetExahmSeb sets both computer-exam flags of an exam at once, so a switch from SEB to
+// EXaHM (or back to paper) is one write.
+func (db *PG) SetExahmSeb(ctx context.Context, ancode int, exahm, seb bool) (bool, error) {
+	return db.setRoomConstraint(ctx, ancode, func(rc *model.RoomConstraints) {
+		rc.Exahm = exahm
+		rc.Seb = seb
+	})
+}
+
 // setConstraint is the read-modify-write the five single-flag setters share. It
 // is the shape the Mongo versions had -- read the document, set one field, write
 // it back -- kept rather than turned into five one-column UPDATEs, because the

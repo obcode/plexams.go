@@ -11,6 +11,43 @@ type RoomRequest {
   until: Time!
   approved: Boolean!
   active: Boolean!
+  "Time range the building management was last told about (null: never mailed)."
+  sentFrom: Time
+  sentUntil: Time
+  "Whether the last mail asked for the room (false: cancelled in an earlier mail; null: never mailed)."
+  sentActive: Boolean
+}
+
+"""
+RoomRequestTimeChange is one existing room request whose time range the current rule
+(Vorlauf, slot end, NTAs in the room) would enlarge. Windows are only ever enlarged, so
+manual extensions are kept; an approved request loses its approval.
+"""
+type RoomRequestTimeChange {
+  room: String!
+  starttime: Time!
+  from: Time!
+  until: Time!
+  newFrom: Time!
+  newUntil: Time!
+  approved: Boolean!
+  "The new window reaches past the slot end and collides with the next slot."
+  exceedsSlot: Boolean!
+  "Ancode of the exam the window was computed for; null if the request matches no generated one (window of the slot's longest exam)."
+  ancode: Int
+}
+
+"""
+RoomRequestChanges is what a follow-up mail to the building management would contain:
+the differences between the room requests and what the earlier mails said.
+"""
+type RoomRequestChanges {
+  "Active requests the building management has not been asked for (or that were cancelled before)."
+  added: [RoomRequest!]!
+  "Active requests whose time range differs from the mailed one (sentFrom/sentUntil = old)."
+  changed: [RoomRequest!]!
+  "Inactive requests the building management was asked for."
+  cancelled: [RoomRequest!]!
 }
 
 """
@@ -38,6 +75,10 @@ extend type Query {
   roomRequests: [RoomRequest!]!
   "Dry-run: which management rooms would be requested for which exams (read-only, changes nothing)."
   roomRequestsPreview: [RoomRequestPreview!]!
+  "Dry-run: which existing room requests the current time rule would enlarge (read-only)."
+  roomRequestTimeChanges: [RoomRequestTimeChange!]!
+  "Differences between the room requests and what the earlier mails told the building management (read-only)."
+  roomRequestChanges: RoomRequestChanges!
 }
 
 extend type Mutation {
@@ -49,6 +90,8 @@ extend type Mutation {
   applyRoomRequestsPreview(force: Boolean!): Int!
   "Manually add a single room request (key: room + starttime). Errors if one already exists. Starts active and not approved."
   addRoomRequest(room: String!, starttime: Time!, from: Time!, until: Time!): RoomRequest!
-  "Change the time range of an existing room request, e.g. extend it for an NTA (key: room + starttime). Errors if it does not exist."
+  "Apply roomRequestTimeChanges: enlarge the time ranges of the existing requests (approved ones lose their approval). Returns the number changed."
+  applyRoomRequestTimeChanges: Int!
+  "Change the time range of an existing room request, e.g. extend it for an NTA (key: room + starttime). A larger window resets approved. Errors if it does not exist."
   updateRoomRequestTime(room: String!, starttime: Time!, from: Time!, until: Time!): RoomRequest!
 }

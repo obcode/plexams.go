@@ -680,6 +680,9 @@ type RoomRequest struct {
 	ValidUntil time.Time
 	Approved   bool
 	Active     bool
+	SentFrom   *time.Time
+	SentUntil  *time.Time
+	SentActive *bool
 }
 
 type SchedulerState struct {

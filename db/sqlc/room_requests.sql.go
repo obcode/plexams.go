@@ -20,7 +20,7 @@ func (q *Queries) DeleteRoomRequests(ctx context.Context, semesterID string) err
 }
 
 const getRoomRequest = `-- name: GetRoomRequest :one
-select semester_id, room_name, starttime, valid_from, valid_until, approved, active from room_request
+select semester_id, room_name, starttime, valid_from, valid_until, approved, active, sent_from, sent_until, sent_active from room_request
 where semester_id = $1 and room_name = $2 and starttime = $3
 `
 
@@ -41,6 +41,9 @@ func (q *Queries) GetRoomRequest(ctx context.Context, arg GetRoomRequestParams) 
 		&i.ValidUntil,
 		&i.Approved,
 		&i.Active,
+		&i.SentFrom,
+		&i.SentUntil,
+		&i.SentActive,
 	)
 	return i, err
 }
@@ -76,7 +79,7 @@ func (q *Queries) InsertRoomRequest(ctx context.Context, arg InsertRoomRequestPa
 
 const listRoomRequests = `-- name: ListRoomRequests :many
 
-select semester_id, room_name, starttime, valid_from, valid_until, approved, active from room_request
+select semester_id, room_name, starttime, valid_from, valid_until, approved, active, sent_from, sent_until, sent_active from room_request
 where semester_id = $1
 order by room_name collate "C", starttime
 `
@@ -100,6 +103,9 @@ func (q *Queries) ListRoomRequests(ctx context.Context, semesterID string) ([]Ro
 			&i.ValidUntil,
 			&i.Approved,
 			&i.Active,
+			&i.SentFrom,
+			&i.SentUntil,
+			&i.SentActive,
 		); err != nil {
 			return nil, err
 		}
@@ -114,7 +120,7 @@ func (q *Queries) ListRoomRequests(ctx context.Context, semesterID string) ([]Ro
 const setRoomRequestActive = `-- name: SetRoomRequestActive :one
 update room_request set active = $4
 where semester_id = $1 and room_name = $2 and starttime = $3
-returning semester_id, room_name, starttime, valid_from, valid_until, approved, active
+returning semester_id, room_name, starttime, valid_from, valid_until, approved, active, sent_from, sent_until, sent_active
 `
 
 type SetRoomRequestActiveParams struct {
@@ -140,6 +146,9 @@ func (q *Queries) SetRoomRequestActive(ctx context.Context, arg SetRoomRequestAc
 		&i.ValidUntil,
 		&i.Approved,
 		&i.Active,
+		&i.SentFrom,
+		&i.SentUntil,
+		&i.SentActive,
 	)
 	return i, err
 }
@@ -147,7 +156,7 @@ func (q *Queries) SetRoomRequestActive(ctx context.Context, arg SetRoomRequestAc
 const setRoomRequestApproved = `-- name: SetRoomRequestApproved :one
 update room_request set approved = $4
 where semester_id = $1 and room_name = $2 and starttime = $3
-returning semester_id, room_name, starttime, valid_from, valid_until, approved, active
+returning semester_id, room_name, starttime, valid_from, valid_until, approved, active, sent_from, sent_until, sent_active
 `
 
 type SetRoomRequestApprovedParams struct {
@@ -175,14 +184,46 @@ func (q *Queries) SetRoomRequestApproved(ctx context.Context, arg SetRoomRequest
 		&i.ValidUntil,
 		&i.Approved,
 		&i.Active,
+		&i.SentFrom,
+		&i.SentUntil,
+		&i.SentActive,
 	)
 	return i, err
 }
 
-const setRoomRequestWindow = `-- name: SetRoomRequestWindow :one
-update room_request set valid_from = $4, valid_until = $5
+const setRoomRequestSent = `-- name: SetRoomRequestSent :exec
+update room_request set sent_from = $4, sent_until = $5, sent_active = $6
 where semester_id = $1 and room_name = $2 and starttime = $3
-returning semester_id, room_name, starttime, valid_from, valid_until, approved, active
+`
+
+type SetRoomRequestSentParams struct {
+	SemesterID string
+	RoomName   string
+	Starttime  time.Time
+	SentFrom   *time.Time
+	SentUntil  *time.Time
+	SentActive *bool
+}
+
+// Records what a mail told the building management about the request.
+func (q *Queries) SetRoomRequestSent(ctx context.Context, arg SetRoomRequestSentParams) error {
+	_, err := q.db.Exec(ctx, setRoomRequestSent,
+		arg.SemesterID,
+		arg.RoomName,
+		arg.Starttime,
+		arg.SentFrom,
+		arg.SentUntil,
+		arg.SentActive,
+	)
+	return err
+}
+
+const setRoomRequestWindow = `-- name: SetRoomRequestWindow :one
+update room_request
+set valid_from = $4, valid_until = $5,
+    approved = approved and not ($4 < valid_from or $5 > valid_until)
+where semester_id = $1 and room_name = $2 and starttime = $3
+returning semester_id, room_name, starttime, valid_from, valid_until, approved, active, sent_from, sent_until, sent_active
 `
 
 type SetRoomRequestWindowParams struct {
@@ -193,6 +234,8 @@ type SetRoomRequestWindowParams struct {
 	ValidUntil time.Time
 }
 
+// A window that grows needs the building management's approval again, so it
+// resets approved. In SET, the column names refer to the old row.
 func (q *Queries) SetRoomRequestWindow(ctx context.Context, arg SetRoomRequestWindowParams) (RoomRequest, error) {
 	row := q.db.QueryRow(ctx, setRoomRequestWindow,
 		arg.SemesterID,
@@ -210,6 +253,9 @@ func (q *Queries) SetRoomRequestWindow(ctx context.Context, arg SetRoomRequestWi
 		&i.ValidUntil,
 		&i.Approved,
 		&i.Active,
+		&i.SentFrom,
+		&i.SentUntil,
+		&i.SentActive,
 	)
 	return i, err
 }

@@ -32,6 +32,11 @@ func (r *mutationResolver) AddRoomRequest(ctx context.Context, room string, star
 	return r.plexams.AddRoomRequest(ctx, room, starttime, from, until)
 }
 
+// ApplyRoomRequestTimeChanges is the resolver for the applyRoomRequestTimeChanges field.
+func (r *mutationResolver) ApplyRoomRequestTimeChanges(ctx context.Context) (int, error) {
+	return r.plexams.ApplyRoomRequestTimeChanges(ctx)
+}
+
 // UpdateRoomRequestTime is the resolver for the updateRoomRequestTime field.
 func (r *mutationResolver) UpdateRoomRequestTime(ctx context.Context, room string, starttime time.Time, from time.Time, until time.Time) (*model.RoomRequest, error) {
 	return r.plexams.UpdateRoomRequestTime(ctx, room, starttime, from, until)
@@ -45,4 +50,14 @@ func (r *queryResolver) RoomRequests(ctx context.Context) ([]*model.RoomRequest,
 // RoomRequestsPreview is the resolver for the roomRequestsPreview field.
 func (r *queryResolver) RoomRequestsPreview(ctx context.Context) ([]*model.RoomRequestPreview, error) {
 	return r.plexams.GenerateRoomRequestsPreview(ctx)
+}
+
+// RoomRequestTimeChanges is the resolver for the roomRequestTimeChanges field.
+func (r *queryResolver) RoomRequestTimeChanges(ctx context.Context) ([]*model.RoomRequestTimeChange, error) {
+	return r.plexams.RoomRequestTimeChanges(ctx)
+}
+
+// RoomRequestChanges is the resolver for the roomRequestChanges field.
+func (r *queryResolver) RoomRequestChanges(ctx context.Context) (*model.RoomRequestChanges, error) {
+	return r.plexams.RoomRequestChanges(ctx)
 }

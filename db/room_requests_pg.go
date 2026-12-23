@@ -25,6 +25,10 @@ func roomRequestFromRow(row sqlc.RoomRequest) *model.RoomRequest {
 		Until:     row.ValidUntil,
 		Approved:  row.Approved,
 		Active:    row.Active,
+
+		SentFrom:   row.SentFrom,
+		SentUntil:  row.SentUntil,
+		SentActive: row.SentActive,
 	}
 }
 
@@ -146,7 +150,8 @@ func (db *PG) SetRoomRequestActive(ctx context.Context, room string, starttime t
 }
 
 // UpdateRoomRequestTime changes the time range of a room request (key:
-// room/starttime). Returns nil if no such request exists.
+// room/starttime). A window that grows resets approved: the building management has
+// to approve the larger range again. Returns nil if no such request exists.
 //
 // It changes valid_from, which is why that column must not be part of the key --
 // otherwise this would move the row out from under the caller that just edited it.
@@ -166,4 +171,22 @@ func (db *PG) UpdateRoomRequestTime(ctx context.Context, room string, starttime 
 		return nil, err
 	}
 	return roomRequestFromRow(row), nil
+}
+
+// SetRoomRequestSent records what a mail told the building management about a room
+// request (key: room/starttime): its time range and whether it is (still) wanted.
+func (db *PG) SetRoomRequestSent(ctx context.Context, room string, starttime time.Time, from, until time.Time, active bool) error {
+	err := db.q(ctx).SetRoomRequestSent(ctx, sqlc.SetRoomRequestSentParams{
+		SemesterID: db.semesterID,
+		RoomName:   room,
+		Starttime:  starttime,
+		SentFrom:   &from,
+		SentUntil:  &until,
+		SentActive: &active,
+	})
+	if err != nil {
+		log.Error().Err(err).Str("room", room).Msg("cannot record sent room request")
+		return err
+	}
+	return nil
 }

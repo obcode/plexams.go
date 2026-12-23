@@ -231,12 +231,26 @@ func TestBatch3bEmailsGolden(t *testing.T) {
 		Invigilators: []email.LbaPerson{{Name: "Prof. C", Email: "c@hm.edu"}},
 	}}}
 
+	changeTime := func(from, until, oldFrom, oldUntil string) []*email.RoomRequestEmailRoom {
+		return []*email.RoomRequestEmailRoom{{Room: "R1.006", Days: []*email.RoomRequestEmailDay{{
+			Date:  "Mo, 06.07.2026",
+			Times: []*email.RoomRequestEmailTime{{From: from, Until: until, OldFrom: oldFrom, OldUntil: oldUntil}},
+		}}}}
+	}
+	changes := &email.RoomRequestChangesEmail{
+		SemesterName: "2026 SS", PlanerName: "Test Planer",
+		Added:     changeTime("13:15", "15:45", "", ""),
+		Changed:   changeTime("08:15", "10:45", "08:15", "10:15"),
+		Cancelled: changeTime("10:45", "13:15", "", ""),
+	}
+
 	cases := []struct {
 		name string
 		tmpl string
 		data any
 	}{
 		{"roomRequestEmail", "roomRequestEmail.md.tmpl", &email.RoomRequestEmail{SemesterName: "2026 SS", PlanerName: "Test Planer", Rooms: rooms}},
+		{"roomRequestChangesEmail", "roomRequestChangesEmail.md.tmpl", changes},
 		{"roomsSecretariatEmail", "roomsSecretariatEmail.md.tmpl", &email.SecretariatRoomsEmail{SemesterName: "2026 SS", PlanerName: "Test Planer", Rooms: rooms}},
 		{"kdpExahmEmail", "kdpExahmEmail.md.tmpl", kdp},
 		{"lbaRepeaterEmail", "lbaRepeaterEmail.md.tmpl", lba},

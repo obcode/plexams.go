@@ -21,6 +21,7 @@ Mutation.addTodoLink PLANER
 Mutation.addZpaExamToPlan PLANER
 Mutation.adoptJointExam PLANER
 Mutation.applyNTAList PLANER
+Mutation.applyRoomRequestTimeChanges PLANER
 Mutation.applyRoomRequestsPreview PLANER
 Mutation.blockRoomAt PLANER
 Mutation.blockRoomAtTimes PLANER
@@ -251,6 +252,8 @@ Query.registrationCounts VIEWER
 Query.rejectedLogins ADMIN
 Query.renderEmailTemplatePreview VIEWER
 Query.roomPlanConstraints VIEWER
+Query.roomRequestChanges VIEWER
+Query.roomRequestTimeChanges VIEWER
 Query.roomRequests VIEWER
 Query.roomRequestsPreview VIEWER
 Query.rooms VIEWER
@@ -324,6 +327,7 @@ Subscription.sendEmailPrimussDataUnplanned PLANER
 Subscription.sendEmailPublishedExams PLANER
 Subscription.sendEmailPublishedInvigilations PLANER
 Subscription.sendEmailPublishedRooms PLANER
+Subscription.sendEmailRoomRequestChanges PLANER
 Subscription.sendEmailRoomRequests PLANER
 Subscription.sendEmailRoomsSecretariat PLANER
 Subscription.triggerScheduledSync PLANER

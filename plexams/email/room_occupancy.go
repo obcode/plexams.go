@@ -7,10 +7,13 @@ import (
 	"github.com/obcode/plexams.go/graph/model"
 )
 
-// RoomRequestEmailTime is one time range a room is occupied.
+// RoomRequestEmailTime is one time range a room is occupied. OldFrom/OldUntil are only
+// set in the change mail, for a time range that replaces the one mailed earlier.
 type RoomRequestEmailTime struct {
-	From  string
-	Until string
+	From     string
+	Until    string
+	OldFrom  string
+	OldUntil string
 }
 
 // RoomRequestEmailDay groups the time ranges of a room on one day.
@@ -31,6 +34,17 @@ type RoomRequestEmail struct {
 	SemesterName string
 	PlanerName   string
 	Rooms        []*RoomRequestEmailRoom
+}
+
+// RoomRequestChangesEmail is the data for the follow-up mail to the Gebäudemanagement that
+// lists only what changed since the earlier mails: additional rooms/times, changed time
+// ranges (with the old one) and cancelled ones.
+type RoomRequestChangesEmail struct {
+	SemesterName string
+	PlanerName   string
+	Added        []*RoomRequestEmailRoom
+	Changed      []*RoomRequestEmailRoom
+	Cancelled    []*RoomRequestEmailRoom
 }
 
 // SecretariatRoomsEmail is the data for the rooms-occupancy email to the secretariat: per
@@ -61,21 +75,52 @@ func BuildRoomRequestRooms(requests []*model.RoomRequest) []*RoomRequestEmailRoo
 			active = append(active, req)
 		}
 	}
-	sort.SliceStable(active, func(i, j int) bool {
-		if active[i].Room != active[j].Room {
-			return active[i].Room < active[j].Room
+	return groupRoomRequests(active, false)
+}
+
+// BuildRoomRequestChangeRooms groups the requests of one section of the change mail by
+// room and day. withOld adds the time range mailed earlier (sentFrom/sentUntil) to each
+// time, for the changed ones.
+func BuildRoomRequestChangeRooms(requests []*model.RoomRequest, withOld bool) []*RoomRequestEmailRoom {
+	return groupRoomRequests(requests, withOld)
+}
+
+// BuildRoomRequestCancelledRooms groups cancelled requests by room and day, with the time
+// range the building management was told about (not a later local edit).
+func BuildRoomRequestCancelledRooms(requests []*model.RoomRequest) []*RoomRequestEmailRoom {
+	sent := make([]*model.RoomRequest, 0, len(requests))
+	for _, req := range requests {
+		r := *req
+		if req.SentFrom != nil && req.SentUntil != nil {
+			r.From, r.Until = *req.SentFrom, *req.SentUntil
 		}
-		return active[i].From.Before(active[j].From)
+		sent = append(sent, &r)
+	}
+	return groupRoomRequests(sent, false)
+}
+
+func groupRoomRequests(requests []*model.RoomRequest, withOld bool) []*RoomRequestEmailRoom {
+	sorted := make([]*model.RoomRequest, len(requests))
+	copy(sorted, requests)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].Room != sorted[j].Room {
+			return sorted[i].Room < sorted[j].Room
+		}
+		return sorted[i].From.Before(sorted[j].From)
 	})
 
 	rooms := make([]*RoomRequestEmailRoom, 0)
-	for _, req := range active {
+	for _, req := range sorted {
 		if len(rooms) == 0 || rooms[len(rooms)-1].Room != req.Room {
 			rooms = append(rooms, &RoomRequestEmailRoom{Room: req.Room})
 		}
 		room := rooms[len(rooms)-1]
 		day := lastDay(room, DateDE(req.From))
-		day.Times = append(day.Times, &RoomRequestEmailTime{From: TimeDE(req.From), Until: TimeDE(req.Until)})
+		t := &RoomRequestEmailTime{From: TimeDE(req.From), Until: TimeDE(req.Until)}
+		if withOld && req.SentFrom != nil && req.SentUntil != nil {
+			t.OldFrom, t.OldUntil = TimeDE(*req.SentFrom), TimeDE(*req.SentUntil)
+		}
+		day.Times = append(day.Times, t)
 	}
 	return rooms
 }

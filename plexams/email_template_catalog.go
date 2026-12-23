@@ -682,6 +682,25 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 		Sample: roomOccupancySample(),
 	},
 
+	"roomRequestChangesEmail.md.tmpl": {
+		Description: "An das Gebäudemanagement: nur die Änderungen seit der letzten Raumanforderung (neu, geänderte Zeiten, nicht mehr benötigt).",
+		Jira:        false,
+		Variables: []emailTemplateVar{
+			v("{{ .SemesterName }}", "Semesterbezeichnung.", "Sommersemester 2026"),
+			v("{{ if .Added }} / {{ range .Added }}", "Zusätzlich benötigte Räume (je Raum → Tage → Zeiten).", "1 Raum"),
+			v("{{ if .Changed }} / {{ range .Changed }}", "Räume mit geänderten Zeiten.", "1 Raum"),
+			v("{{ if .Cancelled }} / {{ range .Cancelled }}", "Nicht mehr benötigte Räume und Zeiten.", "1 Raum"),
+			v("{{ .Room }}", "Raumname.", "R1.234"),
+			v("{{ range .Days }}", "Schleife über die Tage eines Raums.", "1 Tag"),
+			v("{{ .Date }}", "Datum.", "12.07.2026"),
+			v("{{ range .Times }}", "Schleife über die Zeitfenster eines Tages.", "1 Zeit"),
+			v("{{ .From }} / {{ .Until }}", "Beginn und Ende des Zeitfensters.", "08:15 – 10:45"),
+			v("{{ .OldFrom }} / {{ .OldUntil }}", "Nur bei geänderten Zeiten: das bisher angefragte Zeitfenster.", "08:15 – 10:15"),
+			v("{{ .PlanerName }}", "Name der/des Planenden (Unterschrift).", samplePlanerName),
+		},
+		Sample: roomRequestChangesSample(),
+	},
+
 	"roomsSecretariatEmail.md.tmpl": {
 		Description: "An das Sekretariat: die eingeplanten Räume mit Belegungszeiten, zum Abgleich mit dem ZPA.",
 		Jira:        false,
@@ -717,6 +736,27 @@ var emailTemplateCatalog = map[string]emailTemplateInfo{
 
 // roomOccupancySample is the shared preview data for the room-request / rooms-secretariat
 // mails, which use the same {Rooms -> Days -> Times} shape.
+func roomRequestChangesSample() map[string]any {
+	room := func(name, from, until, oldFrom, oldUntil string) []any {
+		return []any{map[string]any{
+			"Room": name,
+			"Days": []any{map[string]any{
+				"Date": "Mo, 12.07.2026",
+				"Times": []any{map[string]any{
+					"From": from, "Until": until, "OldFrom": oldFrom, "OldUntil": oldUntil,
+				}},
+			}},
+		}}
+	}
+	return map[string]any{
+		"SemesterName": "Sommersemester 2026",
+		"PlanerName":   samplePlanerName,
+		"Added":        room("R1.049", "13:15", "15:45", "", ""),
+		"Changed":      room("R1.006", "08:15", "10:45", "08:15", "10:15"),
+		"Cancelled":    room("R1.046", "10:45", "13:15", "", ""),
+	}
+}
+
 func roomOccupancySample() map[string]any {
 	return map[string]any{
 		"SemesterName": "Sommersemester 2026",

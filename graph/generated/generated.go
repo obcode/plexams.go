@@ -1009,6 +1009,7 @@ type ComplexityRoot struct {
 		AddZpaExamToPlan               func(childComplexity int, ancode int) int
 		AdoptJointExam                 func(childComplexity int, ancode int, program string, primussAncode int) int
 		ApplyNTAList                   func(childComplexity int, items []*model.NTAListApplyItem) int
+		ApplyRoomRequestTimeChanges    func(childComplexity int) int
 		ApplyRoomRequestsPreview       func(childComplexity int, force bool) int
 		BlockRoomAt                    func(childComplexity int, room string, starttime time.Time, reason *string) int
 		BlockRoomAtTimes               func(childComplexity int, room string, starttimes []*time.Time, reason *string) int
@@ -1691,6 +1692,8 @@ type ComplexityRoot struct {
 		RejectedLogins                func(childComplexity int) int
 		RenderEmailTemplatePreview    func(childComplexity int, name string, markdown string) int
 		RoomPlanConstraints           func(childComplexity int) int
+		RoomRequestChanges            func(childComplexity int) int
+		RoomRequestTimeChanges        func(childComplexity int) int
 		RoomRequests                  func(childComplexity int) int
 		RoomRequestsPreview           func(childComplexity int) int
 		Rooms                         func(childComplexity int) int
@@ -1839,12 +1842,21 @@ type ComplexityRoot struct {
 	}
 
 	RoomRequest struct {
-		Active    func(childComplexity int) int
-		Approved  func(childComplexity int) int
-		From      func(childComplexity int) int
-		Room      func(childComplexity int) int
-		Starttime func(childComplexity int) int
-		Until     func(childComplexity int) int
+		Active     func(childComplexity int) int
+		Approved   func(childComplexity int) int
+		From       func(childComplexity int) int
+		Room       func(childComplexity int) int
+		SentActive func(childComplexity int) int
+		SentFrom   func(childComplexity int) int
+		SentUntil  func(childComplexity int) int
+		Starttime  func(childComplexity int) int
+		Until      func(childComplexity int) int
+	}
+
+	RoomRequestChanges struct {
+		Added     func(childComplexity int) int
+		Cancelled func(childComplexity int) int
+		Changed   func(childComplexity int) int
 	}
 
 	RoomRequestPreview struct {
@@ -1857,6 +1869,18 @@ type ComplexityRoot struct {
 		Starttime         func(childComplexity int) int
 		Students          func(childComplexity int) int
 		Until             func(childComplexity int) int
+	}
+
+	RoomRequestTimeChange struct {
+		Ancode      func(childComplexity int) int
+		Approved    func(childComplexity int) int
+		ExceedsSlot func(childComplexity int) int
+		From        func(childComplexity int) int
+		NewFrom     func(childComplexity int) int
+		NewUntil    func(childComplexity int) int
+		Room        func(childComplexity int) int
+		Starttime   func(childComplexity int) int
+		Until       func(childComplexity int) int
 	}
 
 	RoomWithFreeSeats struct {
@@ -2076,6 +2100,7 @@ type ComplexityRoot struct {
 		SendEmailPublishedExams              func(childComplexity int, run bool) int
 		SendEmailPublishedInvigilations      func(childComplexity int, run bool) int
 		SendEmailPublishedRooms              func(childComplexity int, run bool) int
+		SendEmailRoomRequestChanges          func(childComplexity int, run bool) int
 		SendEmailRoomRequests                func(childComplexity int, run bool) int
 		SendEmailRoomsSecretariat            func(childComplexity int, run bool) int
 		TriggerScheduledSync                 func(childComplexity int) int
@@ -2516,6 +2541,7 @@ type MutationResolver interface {
 	SetRoomRequestActive(ctx context.Context, room string, starttime time.Time, active bool) (*model.RoomRequest, error)
 	ApplyRoomRequestsPreview(ctx context.Context, force bool) (int, error)
 	AddRoomRequest(ctx context.Context, room string, starttime time.Time, from time.Time, until time.Time) (*model.RoomRequest, error)
+	ApplyRoomRequestTimeChanges(ctx context.Context) (int, error)
 	UpdateRoomRequestTime(ctx context.Context, room string, starttime time.Time, from time.Time, until time.Time) (*model.RoomRequest, error)
 	SetSemesterConfigInput(ctx context.Context, input model.SemesterConfigInputData) (*model.SaveSemesterConfigResult, error)
 	CreateSemester(ctx context.Context, semester string, input model.SemesterConfigInputData) (*model.SaveSemesterConfigResult, error)
@@ -2671,6 +2697,8 @@ type QueryResolver interface {
 	RoomPlanConstraints(ctx context.Context) ([]*model.OptimizerConstraint, error)
 	RoomRequests(ctx context.Context) ([]*model.RoomRequest, error)
 	RoomRequestsPreview(ctx context.Context) ([]*model.RoomRequestPreview, error)
+	RoomRequestTimeChanges(ctx context.Context) ([]*model.RoomRequestTimeChange, error)
+	RoomRequestChanges(ctx context.Context) (*model.RoomRequestChanges, error)
 	ServerInfo(ctx context.Context) (*model.ServerInfo, error)
 	SpecialInterests(ctx context.Context) ([]*model.SpecialInterest, error)
 	ExamSpreadStatistics(ctx context.Context) (*model.ExamSpreadStatistics, error)
@@ -2719,6 +2747,7 @@ type SubscriptionResolver interface {
 	SendEmailCoverPages(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailCoverPage(ctx context.Context, teacherID int, run bool) (<-chan *model.LogLine, error)
 	SendEmailRoomRequests(ctx context.Context, run bool) (<-chan *model.LogLine, error)
+	SendEmailRoomRequestChanges(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailRoomsSecretariat(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailKdpExahm(ctx context.Context, run bool) (<-chan *model.LogLine, error)
 	SendEmailLbaRepeaters(ctx context.Context, run bool) (<-chan *model.LogLine, error)
@@ -6937,6 +6966,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ApplyNTAList(childComplexity, args["items"].([]*model.NTAListApplyItem)), true
+	case "Mutation.applyRoomRequestTimeChanges":
+		if e.ComplexityRoot.Mutation.ApplyRoomRequestTimeChanges == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Mutation.ApplyRoomRequestTimeChanges(childComplexity), true
 	case "Mutation.applyRoomRequestsPreview":
 		if e.ComplexityRoot.Mutation.ApplyRoomRequestsPreview == nil {
 			break
@@ -10824,6 +10859,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.RoomPlanConstraints(childComplexity), true
+	case "Query.roomRequestChanges":
+		if e.ComplexityRoot.Query.RoomRequestChanges == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.RoomRequestChanges(childComplexity), true
+	case "Query.roomRequestTimeChanges":
+		if e.ComplexityRoot.Query.RoomRequestTimeChanges == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.RoomRequestTimeChanges(childComplexity), true
 	case "Query.roomRequests":
 		if e.ComplexityRoot.Query.RoomRequests == nil {
 			break
@@ -11612,6 +11659,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RoomRequest.Room(childComplexity), true
+	case "RoomRequest.sentActive":
+		if e.ComplexityRoot.RoomRequest.SentActive == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequest.SentActive(childComplexity), true
+	case "RoomRequest.sentFrom":
+		if e.ComplexityRoot.RoomRequest.SentFrom == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequest.SentFrom(childComplexity), true
+	case "RoomRequest.sentUntil":
+		if e.ComplexityRoot.RoomRequest.SentUntil == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequest.SentUntil(childComplexity), true
 	case "RoomRequest.starttime":
 		if e.ComplexityRoot.RoomRequest.Starttime == nil {
 			break
@@ -11624,6 +11689,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RoomRequest.Until(childComplexity), true
+
+	case "RoomRequestChanges.added":
+		if e.ComplexityRoot.RoomRequestChanges.Added == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestChanges.Added(childComplexity), true
+	case "RoomRequestChanges.cancelled":
+		if e.ComplexityRoot.RoomRequestChanges.Cancelled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestChanges.Cancelled(childComplexity), true
+	case "RoomRequestChanges.changed":
+		if e.ComplexityRoot.RoomRequestChanges.Changed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestChanges.Changed(childComplexity), true
 
 	case "RoomRequestPreview.exam":
 		if e.ComplexityRoot.RoomRequestPreview.Exam == nil {
@@ -11679,6 +11763,61 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RoomRequestPreview.Until(childComplexity), true
+
+	case "RoomRequestTimeChange.ancode":
+		if e.ComplexityRoot.RoomRequestTimeChange.Ancode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.Ancode(childComplexity), true
+	case "RoomRequestTimeChange.approved":
+		if e.ComplexityRoot.RoomRequestTimeChange.Approved == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.Approved(childComplexity), true
+	case "RoomRequestTimeChange.exceedsSlot":
+		if e.ComplexityRoot.RoomRequestTimeChange.ExceedsSlot == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.ExceedsSlot(childComplexity), true
+	case "RoomRequestTimeChange.from":
+		if e.ComplexityRoot.RoomRequestTimeChange.From == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.From(childComplexity), true
+	case "RoomRequestTimeChange.newFrom":
+		if e.ComplexityRoot.RoomRequestTimeChange.NewFrom == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.NewFrom(childComplexity), true
+	case "RoomRequestTimeChange.newUntil":
+		if e.ComplexityRoot.RoomRequestTimeChange.NewUntil == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.NewUntil(childComplexity), true
+	case "RoomRequestTimeChange.room":
+		if e.ComplexityRoot.RoomRequestTimeChange.Room == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.Room(childComplexity), true
+	case "RoomRequestTimeChange.starttime":
+		if e.ComplexityRoot.RoomRequestTimeChange.Starttime == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.Starttime(childComplexity), true
+	case "RoomRequestTimeChange.until":
+		if e.ComplexityRoot.RoomRequestTimeChange.Until == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestTimeChange.Until(childComplexity), true
 
 	case "RoomWithFreeSeats.exahm":
 		if e.ComplexityRoot.RoomWithFreeSeats.Exahm == nil {
@@ -12710,6 +12849,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Subscription.SendEmailPublishedRooms(childComplexity, args["run"].(bool)), true
+	case "Subscription.sendEmailRoomRequestChanges":
+		if e.ComplexityRoot.Subscription.SendEmailRoomRequestChanges == nil {
+			break
+		}
+
+		args, err := ec.field_Subscription_sendEmailRoomRequestChanges_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Subscription.SendEmailRoomRequestChanges(childComplexity, args["run"].(bool)), true
 	case "Subscription.sendEmailRoomRequests":
 		if e.ComplexityRoot.Subscription.SendEmailRoomRequests == nil {
 			break
@@ -14911,6 +15061,8 @@ extend type Subscription {
 
   "Send the request for the active building-management rooms to the Gebäudemanagement."
   sendEmailRoomRequests(run: Boolean!): LogLine!
+  "Follow-up mail to the building management with only the changes since the earlier mails (roomRequestChanges)."
+  sendEmailRoomRequestChanges(run: Boolean!): LogLine!
 
   "Send the secretariat the room occupancy (per non-request room, when it is used by an exam; overlapping NTA times merged) with a request to check it against ZPA. Send before publishing the room plan."
   sendEmailRoomsSecretariat(run: Boolean!): LogLine!
@@ -17738,6 +17890,43 @@ type RoomRequest {
   until: Time!
   approved: Boolean!
   active: Boolean!
+  "Time range the building management was last told about (null: never mailed)."
+  sentFrom: Time
+  sentUntil: Time
+  "Whether the last mail asked for the room (false: cancelled in an earlier mail; null: never mailed)."
+  sentActive: Boolean
+}
+
+"""
+RoomRequestTimeChange is one existing room request whose time range the current rule
+(Vorlauf, slot end, NTAs in the room) would enlarge. Windows are only ever enlarged, so
+manual extensions are kept; an approved request loses its approval.
+"""
+type RoomRequestTimeChange {
+  room: String!
+  starttime: Time!
+  from: Time!
+  until: Time!
+  newFrom: Time!
+  newUntil: Time!
+  approved: Boolean!
+  "The new window reaches past the slot end and collides with the next slot."
+  exceedsSlot: Boolean!
+  "Ancode of the exam the window was computed for; null if the request matches no generated one (window of the slot's longest exam)."
+  ancode: Int
+}
+
+"""
+RoomRequestChanges is what a follow-up mail to the building management would contain:
+the differences between the room requests and what the earlier mails said.
+"""
+type RoomRequestChanges {
+  "Active requests the building management has not been asked for (or that were cancelled before)."
+  added: [RoomRequest!]!
+  "Active requests whose time range differs from the mailed one (sentFrom/sentUntil = old)."
+  changed: [RoomRequest!]!
+  "Inactive requests the building management was asked for."
+  cancelled: [RoomRequest!]!
 }
 
 """
@@ -17765,6 +17954,10 @@ extend type Query {
   roomRequests: [RoomRequest!]!
   "Dry-run: which management rooms would be requested for which exams (read-only, changes nothing)."
   roomRequestsPreview: [RoomRequestPreview!]!
+  "Dry-run: which existing room requests the current time rule would enlarge (read-only)."
+  roomRequestTimeChanges: [RoomRequestTimeChange!]!
+  "Differences between the room requests and what the earlier mails told the building management (read-only)."
+  roomRequestChanges: RoomRequestChanges!
 }
 
 extend type Mutation {
@@ -17776,7 +17969,9 @@ extend type Mutation {
   applyRoomRequestsPreview(force: Boolean!): Int!
   "Manually add a single room request (key: room + starttime). Errors if one already exists. Starts active and not approved."
   addRoomRequest(room: String!, starttime: Time!, from: Time!, until: Time!): RoomRequest!
-  "Change the time range of an existing room request, e.g. extend it for an NTA (key: room + starttime). Errors if it does not exist."
+  "Apply roomRequestTimeChanges: enlarge the time ranges of the existing requests (approved ones lose their approval). Returns the number changed."
+  applyRoomRequestTimeChanges: Int!
+  "Change the time range of an existing room request, e.g. extend it for an NTA (key: room + starttime). A larger window resets approved. Errors if it does not exist."
   updateRoomRequestTime(room: String!, starttime: Time!, from: Time!, until: Time!): RoomRequest!
 }
 `, BuiltIn: false},
@@ -21944,8 +22139,26 @@ func (ec *executionContext) childFields_RoomRequest(ctx context.Context, field g
 		return ec.fieldContext_RoomRequest_approved(ctx, field)
 	case "active":
 		return ec.fieldContext_RoomRequest_active(ctx, field)
+	case "sentFrom":
+		return ec.fieldContext_RoomRequest_sentFrom(ctx, field)
+	case "sentUntil":
+		return ec.fieldContext_RoomRequest_sentUntil(ctx, field)
+	case "sentActive":
+		return ec.fieldContext_RoomRequest_sentActive(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RoomRequest", field.Name)
+}
+
+func (ec *executionContext) childFields_RoomRequestChanges(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "added":
+		return ec.fieldContext_RoomRequestChanges_added(ctx, field)
+	case "changed":
+		return ec.fieldContext_RoomRequestChanges_changed(ctx, field)
+	case "cancelled":
+		return ec.fieldContext_RoomRequestChanges_cancelled(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RoomRequestChanges", field.Name)
 }
 
 func (ec *executionContext) childFields_RoomRequestPreview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -21970,6 +22183,30 @@ func (ec *executionContext) childFields_RoomRequestPreview(ctx context.Context, 
 		return ec.fieldContext_RoomRequestPreview_simultaneousExams(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RoomRequestPreview", field.Name)
+}
+
+func (ec *executionContext) childFields_RoomRequestTimeChange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "room":
+		return ec.fieldContext_RoomRequestTimeChange_room(ctx, field)
+	case "starttime":
+		return ec.fieldContext_RoomRequestTimeChange_starttime(ctx, field)
+	case "from":
+		return ec.fieldContext_RoomRequestTimeChange_from(ctx, field)
+	case "until":
+		return ec.fieldContext_RoomRequestTimeChange_until(ctx, field)
+	case "newFrom":
+		return ec.fieldContext_RoomRequestTimeChange_newFrom(ctx, field)
+	case "newUntil":
+		return ec.fieldContext_RoomRequestTimeChange_newUntil(ctx, field)
+	case "approved":
+		return ec.fieldContext_RoomRequestTimeChange_approved(ctx, field)
+	case "exceedsSlot":
+		return ec.fieldContext_RoomRequestTimeChange_exceedsSlot(ctx, field)
+	case "ancode":
+		return ec.fieldContext_RoomRequestTimeChange_ancode(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type RoomRequestTimeChange", field.Name)
 }
 
 func (ec *executionContext) childFields_RoomWithFreeSeats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -26917,6 +27154,20 @@ func (ec *executionContext) field_Subscription_sendEmailPublishedInvigilations_a
 }
 
 func (ec *executionContext) field_Subscription_sendEmailPublishedRooms_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "run",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["run"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Subscription_sendEmailRoomRequestChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "run",
@@ -47614,6 +47865,29 @@ func (ec *executionContext) fieldContext_Mutation_addRoomRequest(ctx context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_applyRoomRequestTimeChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_applyRoomRequestTimeChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Mutation().ApplyRoomRequestTimeChanges(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_applyRoomRequestTimeChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mutation", field, true, true, "Int")
+}
+
 func (ec *executionContext) _Mutation_updateRoomRequestTime(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -60098,6 +60372,70 @@ func (ec *executionContext) fieldContext_Query_roomRequestsPreview(_ context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_roomRequestTimeChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_roomRequestTimeChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().RoomRequestTimeChanges(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.RoomRequestTimeChange) graphql.Marshaler {
+			return ec.marshalNRoomRequestTimeChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestTimeChangeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_roomRequestTimeChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RoomRequestTimeChange(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_roomRequestChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_roomRequestChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().RoomRequestChanges(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.RoomRequestChanges) graphql.Marshaler {
+			return ec.marshalNRoomRequestChanges2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestChanges(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_roomRequestChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RoomRequestChanges(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_serverInfo(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -63069,6 +63407,171 @@ func (ec *executionContext) fieldContext_RoomRequest_active(_ context.Context, f
 	return graphql.NewScalarFieldContext("RoomRequest", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _RoomRequest_sentFrom(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequest_sentFrom(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SentFrom, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequest_sentFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequest", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequest_sentUntil(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequest_sentUntil(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SentUntil, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequest_sentUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequest", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequest_sentActive(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequest_sentActive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SentActive, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequest_sentActive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequest", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _RoomRequestChanges_added(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestChanges) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestChanges_added(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Added, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.RoomRequest) graphql.Marshaler {
+			return ec.marshalNRoomRequest2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestChanges_added(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoomRequestChanges",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RoomRequest(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoomRequestChanges_changed(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestChanges) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestChanges_changed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Changed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.RoomRequest) graphql.Marshaler {
+			return ec.marshalNRoomRequest2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestChanges_changed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoomRequestChanges",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RoomRequest(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RoomRequestChanges_cancelled(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestChanges) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestChanges_cancelled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cancelled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.RoomRequest) graphql.Marshaler {
+			return ec.marshalNRoomRequest2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestChanges_cancelled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RoomRequestChanges",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RoomRequest(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _RoomRequestPreview_room(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestPreview) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -63292,6 +63795,213 @@ func (ec *executionContext) fieldContext_RoomRequestPreview_simultaneousExams(_ 
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_room(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_room(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Room, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_room(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "String")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_starttime(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_starttime(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Starttime, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_starttime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_from(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_from(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.From, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_from(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_until(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_until(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Until, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_until(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_newFrom(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_newFrom(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewFrom, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_newFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_newUntil(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_newUntil(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewUntil, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_newUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Time")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_approved(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_approved(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Approved, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_approved(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_exceedsSlot(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_exceedsSlot(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExceedsSlot, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_exceedsSlot(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _RoomRequestTimeChange_ancode(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestTimeChange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestTimeChange_ancode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ancode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestTimeChange_ancode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestTimeChange", field, false, false, "Int")
 }
 
 func (ec *executionContext) _RoomWithFreeSeats_roomName(ctx context.Context, field graphql.CollectedField, obj *model.RoomWithFreeSeats) (ret graphql.Marshaler) {
@@ -66731,6 +67441,50 @@ func (ec *executionContext) fieldContext_Subscription_sendEmailRoomRequests(ctx 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Subscription_sendEmailRoomRequests_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_sendEmailRoomRequestChanges(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_sendEmailRoomRequestChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Subscription().SendEmailRoomRequestChanges(ctx, fc.Args["run"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.LogLine) graphql.Marshaler {
+			return ec.marshalNLogLine2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐLogLine(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_sendEmailRoomRequestChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LogLine(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_sendEmailRoomRequestChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -82910,6 +83664,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "applyRoomRequestTimeChanges":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_applyRoomRequestTimeChanges(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "updateRoomRequestTime":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_updateRoomRequestTime(ctx, field)
@@ -86774,6 +87535,18 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_roomRequestsPreview(ctx, field)
 				})
+		case "roomRequestTimeChanges":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_roomRequestTimeChanges(ctx, field)
+				})
+		case "roomRequestChanges":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_roomRequestChanges(ctx, field)
+				})
 		case "serverInfo":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -87679,6 +88452,64 @@ func (ec *executionContext) _RoomRequest(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "sentFrom":
+			out.Values[i] = ec._RoomRequest_sentFrom(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sentUntil":
+			out.Values[i] = ec._RoomRequest_sentUntil(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sentActive":
+			out.Values[i] = ec._RoomRequest_sentActive(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var roomRequestChangesImplementors = []string{"RoomRequestChanges"}
+
+func (ec *executionContext) _RoomRequestChanges(ctx context.Context, sel ast.SelectionSet, obj *model.RoomRequestChanges) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, roomRequestChangesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RoomRequestChanges")
+		case "added":
+			out.Values[i] = ec._RoomRequestChanges_added(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "changed":
+			out.Values[i] = ec._RoomRequestChanges_changed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cancelled":
+			out.Values[i] = ec._RoomRequestChanges_cancelled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -87750,6 +88581,79 @@ func (ec *executionContext) _RoomRequestPreview(ctx context.Context, sel ast.Sel
 		case "simultaneousExams":
 			out.Values[i] = ec._RoomRequestPreview_simultaneousExams(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var roomRequestTimeChangeImplementors = []string{"RoomRequestTimeChange"}
+
+func (ec *executionContext) _RoomRequestTimeChange(ctx context.Context, sel ast.SelectionSet, obj *model.RoomRequestTimeChange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, roomRequestTimeChangeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RoomRequestTimeChange")
+		case "room":
+			out.Values[i] = ec._RoomRequestTimeChange_room(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "starttime":
+			out.Values[i] = ec._RoomRequestTimeChange_starttime(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "from":
+			out.Values[i] = ec._RoomRequestTimeChange_from(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "until":
+			out.Values[i] = ec._RoomRequestTimeChange_until(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "newFrom":
+			out.Values[i] = ec._RoomRequestTimeChange_newFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "newUntil":
+			out.Values[i] = ec._RoomRequestTimeChange_newUntil(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "approved":
+			out.Values[i] = ec._RoomRequestTimeChange_approved(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exceedsSlot":
+			out.Values[i] = ec._RoomRequestTimeChange_exceedsSlot(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ancode":
+			out.Values[i] = ec._RoomRequestTimeChange_ancode(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -89038,6 +89942,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_sendEmailCoverPage(ctx, fields[0])
 	case "sendEmailRoomRequests":
 		return ec._Subscription_sendEmailRoomRequests(ctx, fields[0])
+	case "sendEmailRoomRequestChanges":
+		return ec._Subscription_sendEmailRoomRequestChanges(ctx, fields[0])
 	case "sendEmailRoomsSecretariat":
 		return ec._Subscription_sendEmailRoomsSecretariat(ctx, fields[0])
 	case "sendEmailKdpExahm":
@@ -94442,6 +95348,14 @@ func (ec *executionContext) marshalNRoomRequest2ᚖgithubᚗcomᚋobcodeᚋplexa
 	return ec._RoomRequest(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNRoomRequestChanges2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestChanges(ctx context.Context, sel ast.SelectionSet, v *model.RoomRequestChanges) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "RoomRequestChanges!")
+		return graphql.Null
+	}
+	return ec._RoomRequestChanges(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNRoomRequestPreview2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestPreviewᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RoomRequestPreview) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -94464,6 +95378,30 @@ func (ec *executionContext) marshalNRoomRequestPreview2ᚖgithubᚗcomᚋobcode�
 		return graphql.Null
 	}
 	return ec._RoomRequestPreview(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRoomRequestTimeChange2ᚕᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestTimeChangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RoomRequestTimeChange) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNRoomRequestTimeChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestTimeChange(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRoomRequestTimeChange2ᚖgithubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestTimeChange(ctx context.Context, sel ast.SelectionSet, v *model.RoomRequestTimeChange) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "RoomRequestTimeChange!")
+		return graphql.Null
+	}
+	return ec._RoomRequestTimeChange(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNRoomRequestType2githubᚗcomᚋobcodeᚋplexamsᚗgoᚋgraphᚋmodelᚐRoomRequestType(ctx context.Context, v any) (model.RoomRequestType, error) {

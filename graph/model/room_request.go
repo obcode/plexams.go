@@ -12,6 +12,11 @@ type RoomRequest struct {
 	Until     time.Time  `json:"until" bson:"until"`
 	Approved  bool       `json:"approved" bson:"approved"`
 	Active    bool       `json:"active" bson:"active"`
+	// What the building management was last told (nil: never). SentActive false means
+	// the request was cancelled in an earlier mail.
+	SentFrom   *time.Time `json:"sentFrom,omitempty"`
+	SentUntil  *time.Time `json:"sentUntil,omitempty"`
+	SentActive *bool      `json:"sentActive,omitempty"`
 }
 
 // RoomRequestPreview is one entry of the dry-run room-request generation. The API

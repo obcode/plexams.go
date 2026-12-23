@@ -111,6 +111,13 @@ func (r *subscriptionResolver) SendEmailRoomRequests(ctx context.Context, run bo
 	}), nil
 }
 
+// SendEmailRoomRequestChanges is the resolver for the sendEmailRoomRequestChanges field.
+func (r *subscriptionResolver) SendEmailRoomRequestChanges(ctx context.Context, run bool) (<-chan *model.LogLine, error) {
+	return r.runEmailOp(ctx, run, func(ctx context.Context, reporter plexams.Reporter) error {
+		return r.plexams.SendEmailRoomRequestChanges(ctx, run, reporter)
+	}), nil
+}
+
 // SendEmailRoomsSecretariat is the resolver for the sendEmailRoomsSecretariat field.
 func (r *subscriptionResolver) SendEmailRoomsSecretariat(ctx context.Context, run bool) (<-chan *model.LogLine, error) {
 	return r.runEmailOp(ctx, run, func(ctx context.Context, reporter plexams.Reporter) error {

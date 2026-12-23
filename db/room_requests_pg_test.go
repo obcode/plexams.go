@@ -279,3 +279,81 @@ func TestUnplacedExamWithoutStudentsHasAnEmptyList(t *testing.T) {
 		t.Errorf("Mtknrs = %v, want an empty slice", unplaced[0].Mtknrs)
 	}
 }
+
+// A window that grows has to be approved again; one that shrinks or stays keeps its
+// approval. The rule lives in the UPDATE, so manual edits and the recompute agree.
+func TestRoomRequestApprovalResetsWhenTheWindowGrows(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	exec(t, pg, `insert into semester (id, schema_version) values ('2026-WS', 2)`)
+	exec(t, pg, `insert into room (name, seats) values ('R1.006', 30)`)
+	start := berlin(t, "2027-01-20 08:30")
+	req := testRoomRequest("R1.006", start) // 08:15 – 10:15
+
+	if err := pg.AddRoomRequest(ctx, req); err != nil {
+		t.Fatalf("AddRoomRequest: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name         string
+		from, until  time.Time
+		wantApproved bool
+	}{
+		{"same window", req.From, req.Until, true},
+		{"smaller window", req.From.Add(15 * time.Minute), req.Until, true},
+		{"later end", req.From, req.Until.Add(30 * time.Minute), false},
+		{"earlier start", req.From.Add(-15 * time.Minute), req.Until, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// reset the window, then approve it, then change it
+			if _, err := pg.UpdateRoomRequestTime(ctx, "R1.006", start, req.From, req.Until); err != nil {
+				t.Fatalf("UpdateRoomRequestTime: %v", err)
+			}
+			if _, err := pg.SetRoomRequestApproved(ctx, "R1.006", start, true); err != nil {
+				t.Fatalf("SetRoomRequestApproved: %v", err)
+			}
+			got, err := pg.UpdateRoomRequestTime(ctx, "R1.006", start, tc.from, tc.until)
+			if err != nil {
+				t.Fatalf("UpdateRoomRequestTime: %v", err)
+			}
+			if got.Approved != tc.wantApproved {
+				t.Errorf("approved = %v, want %v", got.Approved, tc.wantApproved)
+			}
+		})
+	}
+}
+
+// The mailed state starts empty and is what SetRoomRequestSent wrote.
+func TestRoomRequestSentState(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	exec(t, pg, `insert into semester (id, schema_version) values ('2026-WS', 2)`)
+	exec(t, pg, `insert into room (name, seats) values ('R1.006', 30)`)
+	start := berlin(t, "2027-01-20 08:30")
+	req := testRoomRequest("R1.006", start)
+
+	if err := pg.AddRoomRequest(ctx, req); err != nil {
+		t.Fatalf("AddRoomRequest: %v", err)
+	}
+	got, err := pg.GetRoomRequest(ctx, "R1.006", start)
+	if err != nil {
+		t.Fatalf("GetRoomRequest: %v", err)
+	}
+	if got.SentFrom != nil || got.SentUntil != nil || got.SentActive != nil {
+		t.Fatalf("a new request has a sent state: %#v", got)
+	}
+
+	if err := pg.SetRoomRequestSent(ctx, "R1.006", start, req.From, req.Until, false); err != nil {
+		t.Fatalf("SetRoomRequestSent: %v", err)
+	}
+	got, err = pg.GetRoomRequest(ctx, "R1.006", start)
+	if err != nil {
+		t.Fatalf("GetRoomRequest: %v", err)
+	}
+	if got.SentFrom == nil || !got.SentFrom.Equal(req.From) || got.SentUntil == nil || !got.SentUntil.Equal(req.Until) ||
+		got.SentActive == nil || *got.SentActive {
+		t.Errorf("sent state = %v %v %v, want %v %v false", got.SentFrom, got.SentUntil, got.SentActive, req.From, req.Until)
+	}
+}

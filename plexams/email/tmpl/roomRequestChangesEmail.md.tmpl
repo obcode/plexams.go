@@ -1,0 +1,44 @@
+Sehr geehrte Damen und Herren,
+
+zu unserer Raumanfrage für die Prüfungsplanung der Fakultät 07 im Semester {{ .SemesterName }} gibt es Änderungen. Alle anderen angefragten Räume und Zeiten bleiben unverändert.
+{{ if .Added }}
+### Zusätzlich benötigt
+{{ range .Added }}
+**Raum {{ .Room }}**
+{{ range .Days }}
+- {{ .Date }}
+{{- range .Times }}
+    - {{ .From }} – {{ .Until }} Uhr
+{{- end }}
+{{- end }}
+{{ end }}
+{{- end }}
+{{- if .Changed }}
+### Geänderte Zeiten
+{{ range .Changed }}
+**Raum {{ .Room }}**
+{{ range .Days }}
+- {{ .Date }}
+{{- range .Times }}
+    - {{ .From }} – {{ .Until }} Uhr (bisher {{ .OldFrom }} – {{ .OldUntil }} Uhr)
+{{- end }}
+{{- end }}
+{{ end }}
+{{- end }}
+{{- if .Cancelled }}
+### Nicht mehr benötigt
+{{ range .Cancelled }}
+**Raum {{ .Room }}**
+{{ range .Days }}
+- {{ .Date }}
+{{- range .Times }}
+    - {{ .From }} – {{ .Until }} Uhr
+{{- end }}
+{{- end }}
+{{ end }}
+{{- end }}
+Vielen Dank im Voraus.
+
+Mit freundlichen Grüßen
+{{ .PlanerName }}
+Prüfungsplanung der FK07

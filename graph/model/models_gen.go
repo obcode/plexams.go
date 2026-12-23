@@ -1998,6 +1998,34 @@ type RoomPlanReport struct {
 	UnplacedExams []*UnplacedExam `json:"unplacedExams"`
 }
 
+// RoomRequestChanges is what a follow-up mail to the building management would contain:
+// the differences between the room requests and what the earlier mails said.
+type RoomRequestChanges struct {
+	// Active requests the building management has not been asked for (or that were cancelled before).
+	Added []*RoomRequest `json:"added"`
+	// Active requests whose time range differs from the mailed one (sentFrom/sentUntil = old).
+	Changed []*RoomRequest `json:"changed"`
+	// Inactive requests the building management was asked for.
+	Cancelled []*RoomRequest `json:"cancelled"`
+}
+
+// RoomRequestTimeChange is one existing room request whose time range the current rule
+// (Vorlauf, slot end, NTAs in the room) would enlarge. Windows are only ever enlarged, so
+// manual extensions are kept; an approved request loses its approval.
+type RoomRequestTimeChange struct {
+	Room      string    `json:"room"`
+	Starttime time.Time `json:"starttime"`
+	From      time.Time `json:"from"`
+	Until     time.Time `json:"until"`
+	NewFrom   time.Time `json:"newFrom"`
+	NewUntil  time.Time `json:"newUntil"`
+	Approved  bool      `json:"approved"`
+	// The new window reaches past the slot end and collides with the next slot.
+	ExceedsSlot bool `json:"exceedsSlot"`
+	// Ancode of the exam the window was computed for; null if the request matches no generated one (window of the slot's longest exam).
+	Ancode *int `json:"ancode,omitempty"`
+}
+
 // A room allowed in a slot, with its free seats and the exams already using it.
 type RoomWithFreeSeats struct {
 	RoomName  string `json:"roomName"`

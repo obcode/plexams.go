@@ -15,7 +15,7 @@
 - [git workflow](git-workflow.md) — semantic-release + feature branches; commit in steps with Conventional Commits; don't commit .claude/settings.json.
 - [GUI & CLI sync](gui-and-cli-sync.md) — GUI-only now (CLI removed 2026-07-08): every backend change still emits plexams.gui-agent instructions; there is no CLI left to keep in sync.
 - [emails over GraphQL](emails-over-graphql.md) — email send = streaming subscriptions; attachments via REST; dry-run to smtp.testmail.
-- [room requests](room-requests.md) — Gebäudemanagement room requests: requestWith/priority, DB collection, generate-once→apply→email workflow.
+- [room requests](room-requests.md) — Gebäudemanagement room requests: requestWith/priority, generate-once→apply→email; window until slot end + NTAs, recompute (grow-only, resets approval), change-only follow-up mails (2026-12-23).
 - [build binary cleanup](build-binary-cleanup.md) — always rm the ./plexams.go binary after testing (breaks gowatch); prefer `go run .`.
 - [planning state model](planning-state-model.md) — workflow as condition/event Petri net; publish-email gates lock generation; planningState/setPlanningCondition; defined in Go.
 - [ZPA upload via GUI](zpa-upload-via-gui.md) — plan upload runs via GUI streaming subscriptions; surface failures through the Reporter/returned error; post() errors on non-2xx.

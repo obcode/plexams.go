@@ -23,6 +23,7 @@ type RoomRequestPreview struct {
 	Until             time.Time      `json:"until"`
 	Students          int            `json:"students"`
 	Seats             int            `json:"seats"`
+	ExceedsSlot       bool           `json:"exceedsSlot"`
 	Exam              *PlannedExam   `json:"exam"`
 	SimultaneousExams []*PlannedExam `json:"simultaneousExams"`
 }

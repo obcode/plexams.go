@@ -27,6 +27,8 @@ type RoomRequestPreview {
   until: Time!
   students: Int!
   seats: Int!
+  "The window reaches past the slot end (exam or its NTAs in this room are too long) and collides with the next slot."
+  exceedsSlot: Boolean!
   exam: PlannedExam!
   simultaneousExams: [PlannedExam!]!
 }

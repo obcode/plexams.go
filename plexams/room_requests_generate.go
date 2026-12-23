@@ -13,11 +13,9 @@ import (
 const normalRoomSeats = 25
 
 // roomRequestBuffer is how long a booked room (Gebäudemanagement / anny) must be
-// available before an exam starts (setup) and after it ends (teardown). A single NTA's
-// time extension runs into the post-buffer (e.g. a 9-minute extension leaves 6 minutes),
-// which is enough for individual NTAs; longer extensions get their own room later — not a
-// scheduling concern. Applied on both ends of the room window around the BASE exam
-// duration (NTAs are not added on top).
+// available before an exam starts (setup) and, at least, after it ends (teardown). A
+// building-management request is held longer than that, until the slot end (see
+// roomRequestWindow), and also covers the NTAs that write in the big room.
 const roomRequestBuffer = 15 * time.Minute
 
 // managementRooms returns the active rooms that are requested via the building
@@ -170,16 +168,9 @@ func (p *Plexams) GenerateRoomRequestsPreview(ctx context.Context) ([]*model.Roo
 			if len(chosen) == 0 {
 				continue
 			}
-			// Room window = [start - preBuffer, start + base duration + postBuffer]. A single
-			// NTA runs into the post-buffer; larger extensions get a separate room later. The
-			// buffers default to 15 min but an exam may request a larger Vorlauf/Nachlauf.
-			duration := 0
-			if exam.ZpaExam != nil {
-				duration = exam.ZpaExam.Duration
-			}
-			preBuffer, postBuffer := roomBuffers(exam.Constraints)
-			from := start.Add(-preBuffer)
-			until := start.Add(time.Duration(duration)*time.Minute + postBuffer)
+			// Room window: Vorlauf before the start, held until the slot end (minus the
+			// next slot's Vorlauf) or longer if the exam or its NTAs in this room need it.
+			window := roomRequestWindow(exam, start, p.nextSlotStartSameDay(start))
 			simultaneous := make([]*model.PlannedExam, 0, len(examsInSlot))
 			for _, other := range examsInSlot {
 				if other.Ancode != exam.Ancode {
@@ -192,8 +183,9 @@ func (p *Plexams) GenerateRoomRequestsPreview(ctx context.Context) ([]*model.Roo
 				preview = append(preview, &model.RoomRequestPreview{
 					Room:              room.Name,
 					Starttime:         &startCopy,
-					From:              from,
-					Until:             until,
+					From:              window.From,
+					Until:             window.Until,
+					ExceedsSlot:       window.ExceedsSlot,
 					Students:          studs,
 					Seats:             room.Seats,
 					Exam:              exam,

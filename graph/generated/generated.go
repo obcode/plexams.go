@@ -1849,6 +1849,7 @@ type ComplexityRoot struct {
 
 	RoomRequestPreview struct {
 		Exam              func(childComplexity int) int
+		ExceedsSlot       func(childComplexity int) int
 		From              func(childComplexity int) int
 		Room              func(childComplexity int) int
 		Seats             func(childComplexity int) int
@@ -11630,6 +11631,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RoomRequestPreview.Exam(childComplexity), true
+	case "RoomRequestPreview.exceedsSlot":
+		if e.ComplexityRoot.RoomRequestPreview.ExceedsSlot == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomRequestPreview.ExceedsSlot(childComplexity), true
 	case "RoomRequestPreview.from":
 		if e.ComplexityRoot.RoomRequestPreview.From == nil {
 			break
@@ -17747,6 +17754,8 @@ type RoomRequestPreview {
   until: Time!
   students: Int!
   seats: Int!
+  "The window reaches past the slot end (exam or its NTAs in this room are too long) and collides with the next slot."
+  exceedsSlot: Boolean!
   exam: PlannedExam!
   simultaneousExams: [PlannedExam!]!
 }
@@ -21953,6 +21962,8 @@ func (ec *executionContext) childFields_RoomRequestPreview(ctx context.Context, 
 		return ec.fieldContext_RoomRequestPreview_students(ctx, field)
 	case "seats":
 		return ec.fieldContext_RoomRequestPreview_seats(ctx, field)
+	case "exceedsSlot":
+		return ec.fieldContext_RoomRequestPreview_exceedsSlot(ctx, field)
 	case "exam":
 		return ec.fieldContext_RoomRequestPreview_exam(ctx, field)
 	case "simultaneousExams":
@@ -63196,6 +63207,29 @@ func (ec *executionContext) fieldContext_RoomRequestPreview_seats(_ context.Cont
 	return graphql.NewScalarFieldContext("RoomRequestPreview", field, false, false, "Int")
 }
 
+func (ec *executionContext) _RoomRequestPreview_exceedsSlot(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomRequestPreview_exceedsSlot(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExceedsSlot, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomRequestPreview_exceedsSlot(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomRequestPreview", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _RoomRequestPreview_exam(ctx context.Context, field graphql.CollectedField, obj *model.RoomRequestPreview) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -87700,6 +87734,11 @@ func (ec *executionContext) _RoomRequestPreview(ctx context.Context, sel ast.Sel
 			}
 		case "seats":
 			out.Values[i] = ec._RoomRequestPreview_seats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exceedsSlot":
+			out.Values[i] = ec._RoomRequestPreview_exceedsSlot(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

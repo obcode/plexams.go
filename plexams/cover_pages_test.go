@@ -10,13 +10,15 @@ import (
 )
 
 func TestExamKind(t *testing.T) {
-	for in, want := range map[string]string{
-		"benotete schriftliche Prüfung 90 Minuten": "schriftliche Prüfung",
-		"praktische Prüfung":                       "praktische Prüfung",
-		"":                                         "schriftliche Prüfung",
+	for _, tt := range []struct{ code, full, want string }{
+		{"sp", "benotete schriftliche Prüfung 90 Minuten", "schriftliche Prüfung"},
+		{"praP", "praktische Prüfung", "praktische Prüfung"},
+		{"schrP50", "schrP (50%)", "schriftliche Prüfung"},
+		{"praP50", "praP (50%)", "praktische Prüfung"},
+		{"", "", "schriftliche Prüfung"},
 	} {
-		if got := examKind(in); got != want {
-			t.Errorf("examKind(%q) = %q, want %q", in, got, want)
+		if got := examKind(tt.code, tt.full); got != tt.want {
+			t.Errorf("examKind(%q, %q) = %q, want %q", tt.code, tt.full, got, tt.want)
 		}
 	}
 }

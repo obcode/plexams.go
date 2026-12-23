@@ -97,9 +97,16 @@ func DiffChanges[T any, K comparable](old, neu []T,
 // ExamShouldBePlanned classifies a ZPA exam for the automatic pre-selection: written
 // and practical exams ("schriftliche/praktische Prüfung") are planned centrally, all
 // other types (Modularbeit, Präsentation, mündliche Prüfung, Schein, extern, …) are not.
+//
+// The full name is not enough: the ZPA allows abbreviated full names such as
+// "schrP (50%)", so the short code (ExamType "schrP…"/"praP…") counts as well.
 func ExamShouldBePlanned(e *model.ZPAExam) bool {
 	t := strings.ToLower(e.ExamTypeFull)
-	return strings.Contains(t, "schriftliche prüfung") || strings.Contains(t, "praktische prüfung")
+	if strings.Contains(t, "schriftliche prüfung") || strings.Contains(t, "praktische prüfung") {
+		return true
+	}
+	code := strings.ToLower(strings.TrimSpace(e.ExamType))
+	return strings.HasPrefix(code, "schrp") || strings.HasPrefix(code, "prap")
 }
 
 // Preselect computes the new to-plan / not-to-plan sets for all exams that have no

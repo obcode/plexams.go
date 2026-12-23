@@ -76,21 +76,28 @@ func TestDiffChangesNoChanges(t *testing.T) {
 
 func TestExamShouldBePlanned(t *testing.T) {
 	tests := []struct {
+		typeCode string
 		typeFull string
 		want     bool
 	}{
-		{"Schriftliche Prüfung", true},
-		{"Praktische Prüfung", true},
-		{"schriftliche prüfung (90 min)", true},
-		{"Mündliche Prüfung", false},
-		{"Modularbeit", false},
-		{"Präsentation", false},
-		{"", false},
+		{"", "Schriftliche Prüfung", true},
+		{"", "Praktische Prüfung", true},
+		{"", "schriftliche prüfung (90 min)", true},
+		{"sp", "benotete schriftliche Prüfung 90 Minuten", true},
+		// abbreviated full name: only the short code says it is a written exam
+		{"schrP50", "schrP (50%)", true},
+		{"praP50", "praP (50%)", true},
+		{"mdlP", "Mündliche Prüfung", false},
+		{"ModA", "Modularbeit", false},
+		{"Präs", "Präsentation", false},
+		{"bPräs20", "benotete Präsentation (40%)", false},
+		{"pa", "Projektarbeit", false},
+		{"", "", false},
 	}
 	for _, tt := range tests {
-		got := ExamShouldBePlanned(&model.ZPAExam{ExamTypeFull: tt.typeFull})
+		got := ExamShouldBePlanned(&model.ZPAExam{ExamType: tt.typeCode, ExamTypeFull: tt.typeFull})
 		if got != tt.want {
-			t.Errorf("ExamShouldBePlanned(%q) = %v, want %v", tt.typeFull, got, tt.want)
+			t.Errorf("ExamShouldBePlanned(%q, %q) = %v, want %v", tt.typeCode, tt.typeFull, got, tt.want)
 		}
 	}
 }

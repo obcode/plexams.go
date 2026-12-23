@@ -15,7 +15,11 @@ Two deliberate behaviors around `importExamsFromZPA` (decided 2026-06-29, commit
    others → not to plan. Rule = `examShouldBePlanned`: `ExamTypeFull` (bson `examtypefull`)
    contains "schriftliche prüfung" or "praktische prüfung" (case-insensitive) — matches the
    constraints-email wording. **Manual decisions are preserved** (re-import only classifies
-   newly-added undecided exams). In Test26SS: 324 → 124 to-plan, 200 not-to-plan, 0 unknown.
+   newly-added undecided exams). **Since 2026-12-23 the short code counts too:** `ExamType`
+   starting with `schrP`/`praP` (case-insensitive) is to plan even when the full name is
+   abbreviated — ZPA exam 325 (WS 2026) had `exam_type_full` = „schrP (50%)“ and was missed;
+   the ZPA's own plan export had the same blind spot. The cover-page title (`examKind`) checks
+   the code as well. In Test26SS: 324 → 124 to-plan, 200 not-to-plan, 0 unknown.
    Lives in the shared Plexams method, so CLI (`zpa exams`) and GUI both get it. The planner
    can still move individual exams between to-plan / not-to-plan.
 

@@ -140,9 +140,11 @@ func (p *Plexams) invigilatorIndex(ctx context.Context) (map[invigilationKey]int
 }
 
 // examKind turns the ZPA exam type ("benotete schriftliche Prüfung 90 Minuten")
-// into the wording of the cover page title.
-func examKind(examTypeFull string) string {
-	if strings.Contains(strings.ToLower(examTypeFull), "praktische") {
+// into the wording of the cover page title. The short code is checked as well,
+// because the full name may be abbreviated ("praP (50%)").
+func examKind(examType, examTypeFull string) string {
+	if strings.Contains(strings.ToLower(examTypeFull), "praktische") ||
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(examType)), "prap") {
 		return "praktische Prüfung"
 	}
 	return "schriftliche Prüfung"
@@ -217,7 +219,7 @@ func (er *examRoom) coverPage() pdfgen.CoverPage {
 	return pdfgen.CoverPage{
 		Examer:        teacherName(er.examer, zpa.MainExamer),
 		Module:        zpa.Module,
-		ExamKind:      examKind(zpa.ExamTypeFull),
+		ExamKind:      examKind(zpa.ExamType, zpa.ExamTypeFull),
 		Invigilator:   teacherName(er.invigilator, ""),
 		Room:          er.room,
 		Reserve:       er.reserve,

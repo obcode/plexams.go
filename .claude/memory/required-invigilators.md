@@ -19,6 +19,12 @@ a professor of the same field shall invigilate it. Any room of the exam will do.
   `pre_planned`. Requirements that cannot be met end the run with one INVALID_INPUT error
   naming all of them (`checkRequiredFeasible` runs the ordinary hard rules on the fixed
   positions).
+- **Self-invigilations give way** (`roomsTakenFromExaminers`, 2026-12-28): the main examiner
+  of a single-room exam is put there automatically, which used to block that room ("kein
+  Raum frei"). Now a room goes to the planner's choice if it is pre-planned, or if an exam
+  has at least as many required people as rooms. Self-invigilations also respect the time
+  windows now, not only the excluded days. Before, a pre-planned duty in a self-invigilation
+  room was silently not saved.
 - Someone who owes no more duties (contributed enough, free semester) is normally not in
   the pool; if required they are, for that duty only.
 - **Schedule generator:** `restrict` narrows the allowed slots to when the person is

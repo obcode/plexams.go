@@ -13,6 +13,7 @@ import (
 	"github.com/obcode/plexams.go/db"
 	"github.com/obcode/plexams.go/graph/model"
 	"github.com/obcode/plexams.go/plexams/invigcalc"
+	"github.com/obcode/plexams.go/plexams/invigplan"
 	"github.com/obcode/plexams.go/zpa"
 	"github.com/rs/zerolog/log"
 )
@@ -556,6 +557,10 @@ func (p *Plexams) PrepareSelfInvigilation() error {
 	return p.dbClient.ReplaceAll(ctx, db.TargetSelfInvigilations, toSave)
 }
 
+// MakeSelfInvigilations lets the main examiners invigilate their own exams: everyone whose
+// exams at a start time take place in one room only. Not on excluded days or outside the
+// person's time windows, and not in rooms the planner gave to somebody else
+// (see roomsTakenFromExaminers).
 func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilation, error) {
 	invigilators, err := p.InvigilatorsWithReq(ctx)
 	if err != nil || invigilators == nil {
@@ -568,6 +573,16 @@ func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilat
 	invigilatorMap := make(map[int]*model.Invigilator)
 	for _, invigilator := range invigilators {
 		invigilatorMap[invigilator.Teacher.ID] = invigilator
+	}
+
+	constraints, err := p.ConstraintsMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+	required := requiredInvigilators(constraints)
+	prePlanned, err := p.dbClient.PrePlannedInvigilations(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	type key struct {
@@ -616,6 +631,7 @@ func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilat
 			}
 		}
 
+		taken := roomsTakenFromExaminers(slot.Starttime, examsInSlot, required, prePlanned)
 		for examer, exams := range examerWithExams {
 			roomNames := set.NewSet[string]()
 			for _, exam := range exams {
@@ -625,10 +641,16 @@ func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilat
 			}
 
 			if roomNames.Cardinality() == 1 {
+				roomName := roomNames.ToSlice()[0]
+				if taken[roomName] || !p.inTimeWindows(invigilatorMap[examer], slot.Starttime, roomMinutes(examsInSlot, roomName)) {
+					log.Debug().Int("examerid", examer).Str("room", roomName).Time("start", slot.Starttime).
+						Msg("no self invigilation: room taken by somebody else or outside the time windows")
+					continue
+				}
 				log.Debug().Int("examerid", examer).Interface("room", roomNames).Time("start", slot.Starttime).
 					Msg("found self invigilation")
 				key := key{
-					roomName: roomNames.ToSlice()[0],
+					roomName: roomName,
 					start:    slot.Starttime.Unix(),
 				}
 				invigilationsForKey, ok := invigilationsMap[key]
@@ -637,7 +659,7 @@ func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilat
 				}
 				invigilationsMap[key] = append(invigilationsForKey, &model.Invigilation{
 					Starttime:          &slot.Starttime, // source of truth; slot (day/slot) derived on read
-					RoomName:           &roomNames.ToSlice()[0],
+					RoomName:           &roomName,
 					Duration:           0, // FIXME: ?? self-invigilation does not count
 					InvigilatorID:      examer,
 					IsReserve:          false,
@@ -667,6 +689,56 @@ func (p *Plexams) MakeSelfInvigilations(ctx context.Context) ([]*model.Invigilat
 	log.Debug().Int("count", len(invigilations)).Msg("found self invigilations")
 
 	return invigilations, nil
+}
+
+// roomsTakenFromExaminers returns the rooms at start in which the examiner must not
+// invigilate because the planner wants somebody else there: the pre-planned rooms, and all
+// rooms of an exam that needs every one of them for its required invigilators.
+func roomsTakenFromExaminers(
+	start time.Time, exams []*model.PlannedExam, required map[int][]int, prePlanned []*model.PrePlannedInvigilation,
+) map[string]bool {
+	taken := make(map[string]bool)
+	for _, pp := range prePlanned {
+		if pp.RoomName != nil && pp.Starttime != nil && pp.Starttime.Equal(start) {
+			taken[*pp.RoomName] = true
+		}
+	}
+	for _, exam := range exams {
+		rooms := set.NewSet[string]()
+		for _, room := range exam.PlannedRooms {
+			rooms.Add(room.RoomName)
+		}
+		if len(required[exam.Ancode]) < rooms.Cardinality() {
+			continue // a room is left for the examiner
+		}
+		for _, room := range rooms.ToSlice() {
+			taken[room] = true
+		}
+	}
+	return taken
+}
+
+// roomMinutes is how long the room is in use by the given exams.
+func roomMinutes(exams []*model.PlannedExam, roomName string) int {
+	minutes := 0
+	for _, exam := range exams {
+		for _, room := range exam.PlannedRooms {
+			if room.RoomName == roomName {
+				minutes = max(minutes, room.Duration)
+			}
+		}
+	}
+	return minutes
+}
+
+// inTimeWindows reports whether an invigilation fits the person's time windows.
+func (p *Plexams) inTimeWindows(invigilator *model.Invigilator, start time.Time, minutes int) bool {
+	if invigilator == nil || invigilator.Requirements == nil {
+		return true
+	}
+	in := &invigplan.Invigilator{ExcludedDays: make(map[int]bool)}
+	p.applyAvailability(in, invigilator.Requirements)
+	return in.AllowsTime(invigplan.Position{Start: start, Block: minutes})
 }
 
 // GetInvigilatorForRoom returns the invigilator assigned to a room at the given

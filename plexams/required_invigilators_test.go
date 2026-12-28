@@ -226,6 +226,120 @@ func TestRequiredInvigilatorThatCannotBeMet(t *testing.T) {
 	}
 }
 
+// ---- self-invigilations -------------------------------------------------------
+
+// selfFixture: Prof. A examines 200 in a single room on Di 26.01. 08:30.
+func selfFixture(t *testing.T) (*invigFixture, time.Time) {
+	t.Helper()
+	f, start := requiredFixture(t)
+	f.exam(200, 1001, start, 90, ivRoom{name: "S1", duration: 90})
+	return f, start
+}
+
+func (f *invigFixture) selfRooms() map[int]string {
+	f.t.Helper()
+	self, err := f.pg.GetSelfInvigilations(f.ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	rooms := make(map[int]string)
+	for _, inv := range self {
+		rooms[inv.InvigilatorID] = *inv.RoomName
+	}
+	return rooms
+}
+
+func TestRequiredInvigilatorReplacesTheExaminer(t *testing.T) {
+	f, start := selfFixture(t)
+	if err := f.assign(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.selfRooms(); got[1001] != "S1" {
+		t.Fatalf("self-invigilations = %v, want Prof. A in S1", got)
+	}
+	f.require(200, 1002)
+	if err := f.assign(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.selfRooms(); len(got) != 0 {
+		t.Errorf("self-invigilations = %v, want none", got)
+	}
+	if got := f.roomOf(1002, start); got != "S1" {
+		t.Errorf("Prof. B is in %q, want S1", got)
+	}
+	if got := f.roomOf(1001, start); got != "" {
+		t.Errorf("Prof. A is in %q during the own exam", got)
+	}
+}
+
+// The examiner of another exam in a shared room only gives way if the required person has
+// no other room.
+func TestExaminerStaysIfAnotherRoomIsLeft(t *testing.T) {
+	f, start := selfFixture(t)
+	f.exam(201, 2001, start, 90, ivRoom{name: "S1", duration: 90}, ivRoom{name: "S2", duration: 90})
+	f.require(201, 1002)
+	if err := f.assign(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.selfRooms(); got[1001] != "S1" {
+		t.Errorf("self-invigilations = %v, want Prof. A in S1", got)
+	}
+	if got := f.roomOf(1002, start); got != "S2" {
+		t.Errorf("Prof. B is in %q, want S2", got)
+	}
+}
+
+func TestPrePlannedInvigilatorReplacesTheExaminer(t *testing.T) {
+	f, start := selfFixture(t)
+	f.prePlan(1002, "S1", start)
+	if err := f.assign(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.selfRooms(); len(got) != 0 {
+		t.Errorf("self-invigilations = %v, want none", got)
+	}
+	all, err := f.pg.GetAllInvigilations(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, inv := range all {
+		if inv.InvigilatorID == 1002 && inv.RoomName != nil && *inv.RoomName == "S1" && inv.PrePlanned {
+			return
+		}
+	}
+	t.Error("the pre-planned invigilation of Prof. B in S1 was not saved")
+}
+
+func TestNoSelfInvigilationWhenUnavailable(t *testing.T) {
+	day := ivDay(t, "2027-01-26")
+	window := func(from, until string) *model.InvigilatorConstraints {
+		return &model.InvigilatorConstraints{TeacherID: 1001, TimeWindows: []*model.InvigilationTimeWindow{{
+			Date: day, From: ptrTime(ivAt(t, "2027-01-26 "+from)), Until: ptrTime(ivAt(t, "2027-01-26 "+until)),
+		}}}
+	}
+	cases := map[string]struct {
+		constraints *model.InvigilatorConstraints
+		self        bool
+	}{
+		"excluded day":     {&model.InvigilatorConstraints{TeacherID: 1001, ExcludedDates: []time.Time{day}}, false},
+		"window later":     {window("12:00", "18:00"), false},
+		"window too short": {window("08:00", "09:30"), false},
+		"window fits":      {window("08:00", "10:00"), true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, _ := selfFixture(t)
+			f.constraints(c.constraints)
+			if err := f.p.PrepareSelfInvigilation(); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.selfRooms()[1001] == "S1"; got != c.self {
+				t.Errorf("self-invigilation = %v, want %v", got, c.self)
+			}
+		})
+	}
+}
+
 func TestCheckRequiredInvigilators(t *testing.T) {
 	f, _ := requiredFixture(t)
 	add := func(input model.ConstraintsInput) (*model.Constraints, error) {

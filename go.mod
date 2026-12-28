@@ -14,7 +14,7 @@ require (
 	github.com/getsentry/sentry-go/zerolog v0.50.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-fonts/liberation v0.3.3
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/johnfercher/maroto v1.0.0
 	github.com/jszwec/csvutil v1.10.2
 	github.com/jung-kurt/gofpdf v1.16.2

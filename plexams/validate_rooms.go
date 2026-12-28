@@ -272,7 +272,7 @@ PLANNEDROOM:
 		}
 
 		for _, timerange := range roomTimetables[plannedRoom.RoomName] {
-			if timerange.From.Before(startTime) && timerange.Until.After(endTime) {
+			if anny.Covers(timerange.From, timerange.Until, startTime, endTime) {
 				log.Debug().Str("room", plannedRoom.RoomName).Msg("found reservation")
 
 				if !timerange.Approved {
@@ -285,7 +285,19 @@ PLANNEDROOM:
 			}
 		}
 
-		v.errorf(ref{Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Auf „Raum-Anfragen (Gebäudemanagement)“ eine Anfrage für diese Zeit anlegen oder die bestehende verlängern. Bei T-Bau-Räumen die Buchung in Anny anlegen und unter „Anny-Buchungen“ neu abrufen. Soll der Raum nicht verwendet werden, die Räume neu generieren."),
+		// A request that exists but is too short is reported with its times; "no request"
+		// would send the planner looking for one that is there.
+		for _, timerange := range roomTimetables[plannedRoom.RoomName] {
+			if timerange.From.Before(endTime) && timerange.Until.After(startTime) {
+				v.errorf(ref{Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Auf „Raum-Anfragen (Gebäudemanagement)“ die Zeiten neu berechnen oder die Anfrage von Hand verlängern. Bei T-Bau-Räumen die Buchung in Anny verlängern und unter „Anny-Buchungen“ neu abrufen."),
+					"Raum %s ist am %s bis %s eingeplant, die Raum-Anfrage oder Anny-Buchung gilt aber nur von %s bis %s.",
+					plannedRoom.RoomName, startStr, endTime.Format("15:04"),
+					timerange.From.Format("15:04"), timerange.Until.Format("15:04"))
+				continue PLANNEDROOM
+			}
+		}
+
+		v.errorf(ref{Room: ptr(plannedRoom.RoomName), Starttime: plannedRoom.Starttime}.hint("Auf „Raum-Anfragen (Gebäudemanagement)“ eine Anfrage für diese Zeit anlegen. Bei T-Bau-Räumen die Buchung in Anny anlegen und unter „Anny-Buchungen“ neu abrufen. Soll der Raum nicht verwendet werden, die Räume neu generieren."),
 			"Raum %s ist am %s eingeplant (bis %s) und muss angefragt werden, aber keine Raum-Anfrage oder Anny-Buchung deckt diese Zeit ab.",
 			plannedRoom.RoomName, startStr, endTime.Format("15:04"))
 	}

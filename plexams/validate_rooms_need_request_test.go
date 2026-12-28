@@ -71,7 +71,9 @@ func TestRoomsNeedRequestManagementRoom(t *testing.T) {
 	t.Run("request ends one minute before the exam", func(t *testing.T) {
 		f := needRequestFixture(t, start, "R0.101", viaManagement)
 		f.request("R0.101", start, start.Add(-15*time.Minute), end.Add(-time.Minute), true, true)
-		wantCounts(t, run(t, f.p.ValidateRoomsNeedRequest), 1, 0)
+		r := run(t, f.p.ValidateRoomsNeedRequest)
+		wantCounts(t, r, 1, 0)
+		wantN(t, r, 1, model.ValidationLevelError, "R0.101", "bis 12:00 eingeplant", "nur von 10:15 bis 11:59")
 	})
 	t.Run("request for the previous slot only", func(t *testing.T) {
 		f := needRequestFixture(t, start, "R0.101", viaManagement)
@@ -81,15 +83,12 @@ func TestRoomsNeedRequestManagementRoom(t *testing.T) {
 	})
 }
 
-// The validator only demands that a request covers the exam itself, strictly
-// (from < start, until > end).
+// The validator only demands that a request covers the exam itself; equal times cover it.
 //
 // CURRENT BEHAVIOUR, questionable: room requests are generated with the 15-minute
 // Vorlauf/Nachlauf (roomRequestBuffer, or the exam's larger preExamMinutes /
 // postExamMinutes), and Anny bookings are checked with these buffers when exams are
-// placed (exahmWindowCovered). This validator accepts a request that starts one
-// minute before and ends one minute after the exam, and rejects one that covers the
-// exam exactly -- neither matches the buffer rule.
+// placed (exahmWindowCovered). This validator also accepts a request without any buffer.
 func TestRoomsNeedRequestIgnoresSetupBuffers(t *testing.T) {
 	useBerlin(t)
 	start := lt(time.January, 25, 10, 30)
@@ -99,10 +98,10 @@ func TestRoomsNeedRequestIgnoresSetupBuffers(t *testing.T) {
 		f.request("R0.101", start, start.Add(-time.Minute), end.Add(time.Minute), true, true)
 		wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
 	})
-	t.Run("exactly the exam is rejected", func(t *testing.T) {
+	t.Run("exactly the exam is accepted", func(t *testing.T) {
 		f := needRequestFixture(t, start, "R0.101", viaManagement)
 		f.request("R0.101", start, start, end, true, true)
-		wantCounts(t, run(t, f.p.ValidateRoomsNeedRequest), 1, 0)
+		wantClean(t, run(t, f.p.ValidateRoomsNeedRequest))
 	})
 	t.Run("a larger Vorlauf of the exam is not checked", func(t *testing.T) {
 		f := needRequestFixture(t, start, "R0.101", viaManagement)
@@ -128,7 +127,7 @@ func TestRoomsNeedRequestNtaRoomUsesExtendedDuration(t *testing.T) {
 	}
 	r := run(t, f.p.ValidateRoomsNeedRequest)
 	wantCounts(t, r, 1, 0)
-	wantN(t, r, 1, model.ValidationLevelError, "R0.102", "bis 12:23")
+	wantN(t, r, 1, model.ValidationLevelError, "R0.102", "bis 12:23", "nur von 10:15 bis 12:15")
 }
 
 // T-building rooms are covered by our accepted Anny bookings.

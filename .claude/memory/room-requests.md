@@ -32,6 +32,9 @@ Building-management room requests (Gebäudemanagement) in plexams.go, decided wi
   slot's widest window. Windows only GROW (manual extensions survive).
 - **A growing window resets `approved`** — enforced in SQL (`SetRoomRequestWindow`), so manual
   `updateRoomRequestTime` follows the same rule.
+- **Validation (since 2026-12-28, Michael):** `ValidateRoomsNeedRequest` used to demand that a request
+  ends strictly AFTER the exam; one ending at the same minute was reported as "no request". Equal times
+  now cover it, and a request that is really too short is reported with its times.
 - **Change mails:** `room_request.sent_from/sent_until/sent_active` = what the building management was
   last told (NULL = never). First mail (`sendEmailRoomRequests`, gated by `roomRequestsSent`) and the
   repeatable follow-up `sendEmailRoomRequestChanges` (template `roomRequestChangesEmail.md.tmpl`:

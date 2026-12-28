@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -712,6 +713,12 @@ func (p *Plexams) RoomsWithInvigilationsForSlot(ctx context.Context, starttime t
 		}
 	}
 
+	constraints, err := p.ConstraintsMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+	requiredBy := requiredInvigilators(constraints)
+
 	slot := &model.InvigilationSlot{
 		Reserve:               reserve,
 		ReservePrePlanned:     reservePrePlanned,
@@ -762,6 +769,13 @@ func (p *Plexams) RoomsWithInvigilationsForSlot(ctx context.Context, starttime t
 			studentCount += len(roomForExam.StudentsInRoom)
 		}
 
+		required := false
+		for _, roomForExam := range roomsForExam {
+			if invigilator != nil && slices.Contains(requiredBy[roomForExam.Ancode], invigilator.ID) {
+				required = true
+			}
+		}
+
 		slot.RoomsWithInvigilators = append(slot.RoomsWithInvigilators, &model.RoomWithInvigilator{
 			Name:         name,
 			MaxDuration:  maxDuration,
@@ -769,6 +783,7 @@ func (p *Plexams) RoomsWithInvigilationsForSlot(ctx context.Context, starttime t
 			RoomAndExams: roomAndExams,
 			Invigilator:  invigilator,
 			PrePlanned:   prePlannedRooms[name],
+			Required:     required,
 		})
 	}
 	return slot, nil

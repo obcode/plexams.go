@@ -88,8 +88,10 @@ func (p *Plexams) AssignInvigilations(ctx context.Context, dryRun bool, opts inv
 			name := pos.Room
 			roomName = &name
 		}
-		// A fixed non-self position comes from the pre-planning.
+		// A fixed non-self position comes from the pre-planning or from an exam that
+		// requires this person; the latter is resolved anew in every run.
 		_, prePlanned := problem.Fixed[posIdx]
+		prePlanned = prePlanned && !problem.Required[posIdx]
 		start := pos.Start
 		toSave = append(toSave, &model.Invigilation{
 			// Starttime is the source of truth; day/slot are derived on read.
@@ -569,6 +571,37 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 		fixed[posIdx] = pp.InvigilatorID
 	}
 
+	// Exams that require certain invigilators: fix each of them in one of the exam's rooms.
+	// The validation checks these against the persisted plan itself.
+	required := make(map[int]bool)
+	requiredMinutes := make(map[int]int)
+	requiredStarts := make(map[int]map[int64]bool)
+	if !includeExcluded {
+		inPool := make(map[int]bool, len(todos.Invigilators))
+		for _, inv := range todos.Invigilators {
+			if inv.Teacher != nil {
+				inPool[inv.Teacher.ID] = true
+			}
+		}
+		assignments, err := p.requiredRoomAssignments(ctx, prePlanned, selfInvigilations, inPool)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range assignments {
+			posIdx, ok := posIndexByRoomAt[posKey{a.start.Unix(), a.room}]
+			if !ok {
+				continue // off the grid: no position, reported by the validation
+			}
+			fixed[posIdx] = a.invigilatorID
+			required[posIdx] = true
+			requiredMinutes[a.invigilatorID] += positions[posIdx].Minutes
+			if requiredStarts[a.invigilatorID] == nil {
+				requiredStarts[a.invigilatorID] = make(map[int64]bool)
+			}
+			requiredStarts[a.invigilatorID][a.start.Unix()] = true
+		}
+	}
+
 	invigilators := make([]invigplan.Invigilator, 0, len(todos.Invigilators))
 	excluded := 0
 	for _, inv := range todos.Invigilators {
@@ -584,9 +617,12 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 		// the pool: the ±tolerance lets them absorb a little if it helps the others.
 		overContributed := inv.Todos != nil && inv.Todos.Enough
 		freeSemester := inv.Requirements != nil && inv.Requirements.Factor <= 0
+		onlyRequired := false
 		if overContributed || freeSemester {
 			excluded++
-			if !includeExcluded {
+			// Someone an exam requires stays in the pool, but for that duty only.
+			onlyRequired = requiredStarts[inv.Teacher.ID] != nil
+			if !includeExcluded && !onlyRequired {
 				continue
 			}
 		}
@@ -613,23 +649,14 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 			// ExcludedDays are 1-based exam-day numbers; map each to its calendar
 			// date (semesterConfig.Days[n-1]) and then to a date ordinal, so the
 			// invigplan layer keys them the same way as the position dates.
-			for _, dayNum := range inv.Requirements.ExcludedDays {
-				if dayNum >= 1 && dayNum <= len(p.semesterConfig.Days) {
-					gi.ExcludedDays[dateOrdinal(p.semesterConfig.Days[dayNum-1].Date)] = true
+			p.applyAvailability(&gi, inv.Requirements)
+		}
+		if onlyRequired {
+			gi.TargetMinutes = max(gi.TargetMinutes, requiredMinutes[id])
+			for _, pos := range positions {
+				if !requiredStarts[id][pos.Start.Unix()] {
+					gi.ExcludedSlots[pos.Start.Unix()] = true
 				}
-			}
-			for _, w := range inv.Requirements.TimeWindows {
-				if w == nil {
-					continue
-				}
-				dtw := invigplan.DayTimeWindow{Date: w.Date}
-				if w.From != nil {
-					dtw.From = *w.From
-				}
-				if w.Until != nil {
-					dtw.Until = *w.Until
-				}
-				gi.TimeWindows = append(gi.TimeWindows, dtw)
 			}
 		}
 		invigilators = append(invigilators, gi)
@@ -643,12 +670,16 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 		Positions:    positions,
 		Invigilators: invigilators,
 		Fixed:        fixed,
+		Required:     required,
 		TimelagMin:   p.generationTimelagMin(ctx),
 		ToleranceMin: cfg.ToleranceMin,
 		MaxSpanHours: cfg.MaxSpanHours,
 		Weights:      optimizerWeights(cfg),
 	}
 	problem.Prepare()
+	if err := checkRequiredFeasible(problem); err != nil {
+		return nil, err
+	}
 
 	log.Debug().
 		Int("positions", len(positions)).
@@ -659,6 +690,28 @@ func (p *Plexams) buildInvigilationProblem(ctx context.Context, includeExcluded 
 		Msg("built invigilation problem")
 
 	return problem, nil
+}
+
+// applyAvailability copies a person's excluded days and time windows into gi.
+func (p *Plexams) applyAvailability(gi *invigplan.Invigilator, req *model.InvigilatorRequirements) {
+	for _, dayNum := range req.ExcludedDays {
+		if dayNum >= 1 && dayNum <= len(p.semesterConfig.Days) {
+			gi.ExcludedDays[dateOrdinal(p.semesterConfig.Days[dayNum-1].Date)] = true
+		}
+	}
+	for _, w := range req.TimeWindows {
+		if w == nil {
+			continue
+		}
+		dtw := invigplan.DayTimeWindow{Date: w.Date}
+		if w.From != nil {
+			dtw.From = *w.From
+		}
+		if w.Until != nil {
+			dtw.Until = *w.Until
+		}
+		gi.TimeWindows = append(gi.TimeWindows, dtw)
+	}
 }
 
 // dateOrdinal maps a time to a calendar-date ordinal (y*10000 + month*100 +

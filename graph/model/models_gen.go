@@ -252,8 +252,13 @@ type Constraints struct {
 	// Plan this exam at any time although students of a joint study program (e.g. MUC.DAI)
 	// are registered: the schedule generator does not restrict it to that program's reserved
 	// times. The students' conflicts with their other exams still count.
-	IgnoreJointSlots bool             `json:"ignoreJointSlots"`
-	RoomConstraints  *RoomConstraints `json:"roomConstraints,omitempty"`
+	IgnoreJointSlots bool `json:"ignoreJointSlots"`
+	// Teacher ids of the people who have to invigilate this exam, each in a room of their own
+	// (any of the exam's rooms). The schedule generator avoids times at which they cannot, the
+	// invigilation generator assigns them. Belongs to the exam, so it survives a change of its
+	// time or rooms, unlike a pre-planned invigilation.
+	RequiredInvigilators []int            `json:"requiredInvigilators,omitempty"`
+	RoomConstraints      *RoomConstraints `json:"roomConstraints,omitempty"`
 }
 
 type ConstraintsInput struct {
@@ -274,14 +279,16 @@ type ConstraintsInput struct {
 	// ancode of the exam whose time and rooms this exam takes over.
 	SameTimeAndRoomAs *int `json:"sameTimeAndRoomAs,omitempty"`
 	// do not restrict this exam to the reserved times of joint study programs.
-	IgnoreJointSlots *bool   `json:"ignoreJointSlots,omitempty"`
-	PlacesWithSocket *bool   `json:"placesWithSocket,omitempty"`
-	Lab              *bool   `json:"lab,omitempty"`
-	Exahm            *bool   `json:"exahm,omitempty"`
-	Seb              *bool   `json:"seb,omitempty"`
-	KdpJiraURL       *string `json:"kdpJiraURL,omitempty"`
-	MaxStudents      *int    `json:"maxStudents,omitempty"`
-	AdditionalSeats  *int    `json:"additionalSeats,omitempty"`
+	IgnoreJointSlots *bool `json:"ignoreJointSlots,omitempty"`
+	// teacher ids of the people who have to invigilate this exam (any of its rooms).
+	RequiredInvigilators []int   `json:"requiredInvigilators,omitempty"`
+	PlacesWithSocket     *bool   `json:"placesWithSocket,omitempty"`
+	Lab                  *bool   `json:"lab,omitempty"`
+	Exahm                *bool   `json:"exahm,omitempty"`
+	Seb                  *bool   `json:"seb,omitempty"`
+	KdpJiraURL           *string `json:"kdpJiraURL,omitempty"`
+	MaxStudents          *int    `json:"maxStudents,omitempty"`
+	AdditionalSeats      *int    `json:"additionalSeats,omitempty"`
 	// Lead time (Vorlauf) in minutes before the exam; total that replaces the default 15.
 	PreExamMinutes *int `json:"preExamMinutes,omitempty"`
 	// Trailing time (Nachlauf) in minutes after the exam; total that replaces the default 15.
@@ -2049,6 +2056,8 @@ type RoomWithInvigilator struct {
 	Invigilator  *Teacher       `json:"invigilator,omitempty"`
 	// true if the invigilation for this room in this slot is pre-planned (fixed).
 	PrePlanned bool `json:"prePlanned"`
+	// true if an exam in this room requires the assigned invigilator (Constraints.requiredInvigilators).
+	Required bool `json:"required"`
 }
 
 type SaveSemesterConfigResult struct {

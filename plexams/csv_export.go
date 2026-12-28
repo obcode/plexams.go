@@ -400,15 +400,15 @@ func (p *Plexams) csvConstraints() csvDataset {
 		"excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot",
 		"allowedRooms", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL",
 		"maxStudents", "additionalSeats", "comments",
-		"planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots",
+		"planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots", "requiredInvigilators",
 	}
 	return csvDataset{
 		Title:  "Constraints (inkl. notPlannedByMe)",
 		File:   "constraints.csv",
 		Header: header,
 		// planWithoutRegs and sameTimeAndRoomAs came later (2026-11), ignoreJointSlots
-		// after them (2026-12)
-		MinColumns: len(header) - 3,
+		// and requiredInvigilators after them (2026-12)
+		MinColumns: len(header) - 4,
 		exportRows: func(ctx context.Context) ([][]string, error) {
 			cs, err := p.dbClient.GetConstraints(ctx)
 			if err != nil {
@@ -433,6 +433,7 @@ func (p *Plexams) csvConstraints() csvDataset {
 					ints2s(c.SameSlot),
 					allowed, socket, lab, exahm, seb, kdp, maxStud, addSeats, comments,
 					b2s(c.PlanWithoutRegs), intPtr2s(c.SameTimeAndRoomAs), b2s(c.IgnoreJointSlots),
+					ints2s(c.RequiredInvigilators),
 				})
 			}
 			return rows, nil
@@ -453,7 +454,8 @@ func (p *Plexams) csvConstraints() csvDataset {
 				maxStud, err6 := s2intPtr(cell(row, 17))
 				addSeats, err7 := s2intPtr(cell(row, 18))
 				follows, err8 := s2intPtr(cell(row, 21)) // missing in files written before the column existed
-				if err := firstErr(err1, err2, err3, err4, err5, err6, err7, err8); err != nil {
+				required, err9 := s2ints(cell(row, 23))
+				if err := firstErr(err1, err2, err3, err4, err5, err6, err7, err8, err9); err != nil {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("Zeile %d (ancode %d): %v", i+2, ancode, err))
 					continue
 				}
@@ -471,21 +473,22 @@ func (p *Plexams) csvConstraints() csvDataset {
 				}
 
 				c := &model.Constraints{
-					Ancode:             ancode,
-					NotPlannedByMe:     s2b(cell(row, 1)),
-					NotPlannedByMeInFk: s2strPtr(cell(row, 2)),
-					Online:             s2b(cell(row, 3)),
-					Location:           s2strPtr(cell(row, 4)),
-					DoNotPublish:       s2b(cell(row, 5)),
-					ExcludeDays:        excl,
-					PossibleDays:       poss,
-					FixedDay:           fixedDay,
-					FixedTime:          fixedTime,
-					SameSlot:           sameSlot,
-					RoomConstraints:    rc,
-					PlanWithoutRegs:    s2b(cell(row, 20)),
-					SameTimeAndRoomAs:  follows,
-					IgnoreJointSlots:   s2b(cell(row, 22)),
+					Ancode:               ancode,
+					NotPlannedByMe:       s2b(cell(row, 1)),
+					NotPlannedByMeInFk:   s2strPtr(cell(row, 2)),
+					Online:               s2b(cell(row, 3)),
+					Location:             s2strPtr(cell(row, 4)),
+					DoNotPublish:         s2b(cell(row, 5)),
+					ExcludeDays:          excl,
+					PossibleDays:         poss,
+					FixedDay:             fixedDay,
+					FixedTime:            fixedTime,
+					SameSlot:             sameSlot,
+					RoomConstraints:      rc,
+					PlanWithoutRegs:      s2b(cell(row, 20)),
+					SameTimeAndRoomAs:    follows,
+					IgnoreJointSlots:     s2b(cell(row, 22)),
+					RequiredInvigilators: required,
 				}
 				if _, err := p.dbClient.AddConstraints(ctx, ancode, c); err != nil {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("Zeile %d (ancode %d): %v", i+2, ancode, err))

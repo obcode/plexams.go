@@ -630,8 +630,15 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 		p.anchorGap[i] = gap
 	}
 
-	// deterministic (sorted) view of hardConf: iterating a Go map has random order, so
-	// summing floats over it (constructive addedCost) would make runs non-reproducible.
+	p.sortHardConf()
+	p.initCorrection()
+	return p
+}
+
+// sortHardConf builds the deterministic (sorted) view of hardConf: iterating a Go map has
+// random order, so summing floats over it (constructive addedCost) would make runs
+// non-reproducible.
+func (p *Problem) sortHardConf() {
 	p.hardConfSorted = make([][]int, len(p.Units))
 	for u := range p.hardConf {
 		if len(p.hardConf[u]) == 0 {
@@ -644,8 +651,25 @@ func NewProblem(slots []Slot, units []Unit, students []Student, attract []Attrac
 		sort.Ints(lst)
 		p.hardConfSorted[u] = lst
 	}
-	p.initCorrection()
-	return p
+}
+
+// AddHardConflicts makes further pairs of units hard conflicts although no student writes
+// both, e.g. because one person is needed at both. Such a pair must not overlap in time
+// (see SetHardSeparations for the distance) but costs nothing otherwise. Pairs of two
+// fixed units are ignored, as for students.
+func (p *Problem) AddHardConflicts(pairs [][2]int) {
+	for _, pr := range pairs {
+		u, v := pr[0], pr[1]
+		if u < 0 || v < 0 || u >= len(p.Units) || v >= len(p.Units) || u == v {
+			continue
+		}
+		if p.Units[u].Fixed && p.Units[v].Fixed {
+			continue
+		}
+		addConf(p.hardConf, u, v)
+		addConf(p.hardConf, v, u)
+	}
+	p.sortHardConf()
 }
 
 // SetHardSeparations installs the per-pair minimum time separations used by the

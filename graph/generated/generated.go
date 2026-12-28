@@ -243,21 +243,22 @@ type ComplexityRoot struct {
 	}
 
 	Constraints struct {
-		Ancode             func(childComplexity int) int
-		DoNotPublish       func(childComplexity int) int
-		ExcludeDays        func(childComplexity int) int
-		FixedDay           func(childComplexity int) int
-		FixedTime          func(childComplexity int) int
-		IgnoreJointSlots   func(childComplexity int) int
-		Location           func(childComplexity int) int
-		NotPlannedByMe     func(childComplexity int) int
-		NotPlannedByMeInFk func(childComplexity int) int
-		Online             func(childComplexity int) int
-		PlanWithoutRegs    func(childComplexity int) int
-		PossibleDays       func(childComplexity int) int
-		RoomConstraints    func(childComplexity int) int
-		SameSlot           func(childComplexity int) int
-		SameTimeAndRoomAs  func(childComplexity int) int
+		Ancode               func(childComplexity int) int
+		DoNotPublish         func(childComplexity int) int
+		ExcludeDays          func(childComplexity int) int
+		FixedDay             func(childComplexity int) int
+		FixedTime            func(childComplexity int) int
+		IgnoreJointSlots     func(childComplexity int) int
+		Location             func(childComplexity int) int
+		NotPlannedByMe       func(childComplexity int) int
+		NotPlannedByMeInFk   func(childComplexity int) int
+		Online               func(childComplexity int) int
+		PlanWithoutRegs      func(childComplexity int) int
+		PossibleDays         func(childComplexity int) int
+		RequiredInvigilators func(childComplexity int) int
+		RoomConstraints      func(childComplexity int) int
+		SameSlot             func(childComplexity int) int
+		SameTimeAndRoomAs    func(childComplexity int) int
 	}
 
 	CountBucket struct {
@@ -1900,6 +1901,7 @@ type ComplexityRoot struct {
 		MaxDuration  func(childComplexity int) int
 		Name         func(childComplexity int) int
 		PrePlanned   func(childComplexity int) int
+		Required     func(childComplexity int) int
 		RoomAndExams func(childComplexity int) int
 		StudentCount func(childComplexity int) int
 	}
@@ -3693,6 +3695,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Constraints.PossibleDays(childComplexity), true
+	case "Constraints.requiredInvigilators":
+		if e.ComplexityRoot.Constraints.RequiredInvigilators == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Constraints.RequiredInvigilators(childComplexity), true
 	case "Constraints.roomConstraints":
 		if e.ComplexityRoot.Constraints.RoomConstraints == nil {
 			break
@@ -11898,6 +11906,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RoomWithInvigilator.PrePlanned(childComplexity), true
+	case "RoomWithInvigilator.required":
+		if e.ComplexityRoot.RoomWithInvigilator.Required == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RoomWithInvigilator.Required(childComplexity), true
 	case "RoomWithInvigilator.roomAndExams":
 		if e.ComplexityRoot.RoomWithInvigilator.RoomAndExams == nil {
 			break
@@ -14939,6 +14953,13 @@ type Constraints {
   times. The students' conflicts with their other exams still count.
   """
   ignoreJointSlots: Boolean!
+  """
+  Teacher ids of the people who have to invigilate this exam, each in a room of their own
+  (any of the exam's rooms). The schedule generator avoids times at which they cannot, the
+  invigilation generator assigns them. Belongs to the exam, so it survives a change of its
+  time or rooms, unlike a pre-planned invigilation.
+  """
+  requiredInvigilators: [Int!]
   roomConstraints: RoomConstraints
 }
 
@@ -14985,6 +15006,8 @@ input ConstraintsInput {
   sameTimeAndRoomAs: Int
   "do not restrict this exam to the reserved times of joint study programs."
   ignoreJointSlots: Boolean
+  "teacher ids of the people who have to invigilate this exam (any of its rooms)."
+  requiredInvigilators: [Int!]
   placesWithSocket: Boolean
   lab: Boolean
   exahm: Boolean
@@ -16507,6 +16530,8 @@ type RoomWithInvigilator {
   invigilator: Teacher
   "true if the invigilation for this room in this slot is pre-planned (fixed)."
   prePlanned: Boolean!
+  "true if an exam in this room requires the assigned invigilator (Constraints.requiredInvigilators)."
+  required: Boolean!
 }
 `, BuiltIn: false},
 	{Name: "../jira.graphqls", Input: `# On-prem Jira (jira.cc.hm.edu) integration. Manual, GUI-driven: create/read
@@ -19577,6 +19602,8 @@ func (ec *executionContext) childFields_Constraints(ctx context.Context, field g
 		return ec.fieldContext_Constraints_sameTimeAndRoomAs(ctx, field)
 	case "ignoreJointSlots":
 		return ec.fieldContext_Constraints_ignoreJointSlots(ctx, field)
+	case "requiredInvigilators":
+		return ec.fieldContext_Constraints_requiredInvigilators(ctx, field)
 	case "roomConstraints":
 		return ec.fieldContext_Constraints_roomConstraints(ctx, field)
 	}
@@ -22247,6 +22274,8 @@ func (ec *executionContext) childFields_RoomWithInvigilator(ctx context.Context,
 		return ec.fieldContext_RoomWithInvigilator_invigilator(ctx, field)
 	case "prePlanned":
 		return ec.fieldContext_RoomWithInvigilator_prePlanned(ctx, field)
+	case "required":
+		return ec.fieldContext_RoomWithInvigilator_required(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RoomWithInvigilator", field.Name)
 }
@@ -30927,6 +30956,29 @@ func (ec *executionContext) _Constraints_ignoreJointSlots(ctx context.Context, f
 }
 func (ec *executionContext) fieldContext_Constraints_ignoreJointSlots(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Constraints_requiredInvigilators(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Constraints_requiredInvigilators(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiredInvigilators, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalOInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Constraints_requiredInvigilators(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Constraints", field, false, false, "Int")
 }
 
 func (ec *executionContext) _Constraints_roomConstraints(ctx context.Context, field graphql.CollectedField, obj *model.Constraints) (ret graphql.Marshaler) {
@@ -64376,6 +64428,29 @@ func (ec *executionContext) fieldContext_RoomWithInvigilator_prePlanned(_ contex
 	return graphql.NewScalarFieldContext("RoomWithInvigilator", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _RoomWithInvigilator_required(ctx context.Context, field graphql.CollectedField, obj *model.RoomWithInvigilator) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RoomWithInvigilator_required(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Required, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_RoomWithInvigilator_required(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RoomWithInvigilator", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _RoomsForSlot_starttime(ctx context.Context, field graphql.CollectedField, obj *model.RoomsForSlot) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -75053,7 +75128,7 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
+	fieldsInOrder := [...]string{"allowedRooms", "notPlannedByMe", "doNotPublish", "excludeDays", "possibleDays", "fixedDay", "fixedTime", "sameSlot", "online", "location", "notPlannedByMeInFK", "planWithoutRegs", "sameTimeAndRoomAs", "ignoreJointSlots", "requiredInvigilators", "placesWithSocket", "lab", "exahm", "seb", "kdpJiraURL", "maxStudents", "additionalSeats", "preExamMinutes", "postExamMinutes", "comments"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -75158,6 +75233,13 @@ func (ec *executionContext) unmarshalInputConstraintsInput(ctx context.Context, 
 				return it, err
 			}
 			it.IgnoreJointSlots = data
+		case "requiredInvigilators":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("requiredInvigilators"))
+			data, err := ec.unmarshalOInt2ᚕintᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.RequiredInvigilators = data
 		case "placesWithSocket":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("placesWithSocket"))
 			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
@@ -78178,6 +78260,11 @@ func (ec *executionContext) _Constraints(ctx context.Context, sel ast.SelectionS
 		case "ignoreJointSlots":
 			out.Values[i] = ec._Constraints_ignoreJointSlots(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requiredInvigilators":
+			out.Values[i] = ec._Constraints_requiredInvigilators(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		case "roomConstraints":
@@ -88784,6 +88871,11 @@ func (ec *executionContext) _RoomWithInvigilator(ctx context.Context, sel ast.Se
 			}
 		case "prePlanned":
 			out.Values[i] = ec._RoomWithInvigilator_prePlanned(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "required":
+			out.Values[i] = ec._RoomWithInvigilator_required(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

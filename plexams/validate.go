@@ -621,6 +621,9 @@ func (p *Plexams) ValidateConstraints(reporter Reporter) (*model.ValidationRepor
 	if err := p.validateFollowers(ctx, v, constraintsMap, examNames); err != nil {
 		return nil, err
 	}
+	if err := p.validateRequiredInvigilators(ctx, v, constraintsMap, examNames); err != nil {
+		return nil, err
+	}
 	for _, constraint := range constraints {
 		v.step("prüfe die Vorgaben von Ancode %d", constraint.Ancode)
 		slot, err := p.plannedTimeOf(ctx, constraint.Ancode)

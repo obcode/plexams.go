@@ -155,20 +155,21 @@ type ExamConflictRating struct {
 }
 
 type ExamConstraint struct {
-	SemesterID        string
-	Ancode            int
-	NotPlannedByMe    bool
-	NotPlannedByMeFk  *string
-	DoNotPublish      bool
-	Online            bool
-	Location          *string
-	ExcludeDays       []time.Time
-	PossibleDays      []time.Time
-	FixedDay          *time.Time
-	FixedTime         *time.Time
-	PlanWithoutRegs   bool
-	SameTimeAndRoomAs *int
-	IgnoreJointSlots  bool
+	SemesterID           string
+	Ancode               int
+	NotPlannedByMe       bool
+	NotPlannedByMeFk     *string
+	DoNotPublish         bool
+	Online               bool
+	Location             *string
+	ExcludeDays          []time.Time
+	PossibleDays         []time.Time
+	FixedDay             *time.Time
+	FixedTime            *time.Time
+	PlanWithoutRegs      bool
+	SameTimeAndRoomAs    *int
+	IgnoreJointSlots     bool
+	RequiredInvigilators []int
 }
 
 type ExamDurationOverride struct {

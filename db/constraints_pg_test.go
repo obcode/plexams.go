@@ -337,3 +337,34 @@ func TestFollowerConstraintRoundTripAndOnDelete(t *testing.T) {
 		t.Errorf("after deleting the followed exam: %+v, want the row without the link", got)
 	}
 }
+
+// TestRequiredInvigilatorsRoundTrip: the people an exam requires survive a write, a list
+// read and an unrelated flag being set; an empty list reads back as none.
+func TestRequiredInvigilatorsRoundTrip(t *testing.T) {
+	pg := pgtest.NewDB(t)
+	ctx := t.Context()
+
+	seedExamFixtures(t, pg, 1)
+
+	if _, err := pg.AddConstraints(ctx, 1, &model.Constraints{Ancode: 1, RequiredInvigilators: []int{7, 9}}); err != nil {
+		t.Fatalf("AddConstraints: %v", err)
+	}
+	if _, err := pg.Online(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	all, err := pg.GetConstraints(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || !all[0].Online || len(all[0].RequiredInvigilators) != 2 || all[0].RequiredInvigilators[1] != 9 {
+		t.Errorf("read back %+v, want online and invigilators [7 9]", all)
+	}
+
+	got, err := pg.AddConstraints(ctx, 1, &model.Constraints{Ancode: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RequiredInvigilators != nil {
+		t.Errorf("RequiredInvigilators = %v, want nil", got.RequiredInvigilators)
+	}
+}

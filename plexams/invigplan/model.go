@@ -191,6 +191,9 @@ type Problem struct {
 	// Fixed maps a position index to the invigilator it is locked to (pre-planned
 	// invigilations and self-invigilations). Fixed positions are never moved.
 	Fixed map[int]int
+	// Required marks the fixed positions that are not pre-planned but come from an exam
+	// that requires this invigilator (Constraints.RequiredInvigilators).
+	Required map[int]bool
 
 	TimelagMin   int     // minimum minutes between two invigilations (rooms.timelag)
 	ToleranceMin int     // allowed deviation from TargetMinutes (default 60)

@@ -603,6 +603,17 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 		unplaceableReason[a] = unplaceableNoJointSlot
 	}
 
+	// Required invigilators: an exam only goes where they are available, and never at the
+	// same time as another exam they are needed at (their own or one that requires them).
+	// The pairs are installed next to the student conflicts below.
+	required, err := p.requiredInvigilatorRules(ctx, constraints, assembled)
+	if err != nil {
+		return nil, nil, err
+	}
+	for a, reason := range required.restrict(units, slots) {
+		unplaceableReason[a] = reason
+	}
+
 	// solver weights from the (GUI-editable) generation config, seeded with the tuned
 	// defaults; TimeOfDay is set below from the per-semester start-time severity.
 	genCfg, err := p.GenerationConfig(ctx)
@@ -754,6 +765,8 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 			}
 		}
 	}
+
+	invigilatorPairs := required.separations(units, unitOf, canShare, p.generationTimelagMin(ctx), hardSep)
 
 	// EXaHM room-window restriction: an EXaHM exam may only occupy a slot where a booked
 	// EXaHM room's Anny window actually covers its exam window (the BASE exam duration plus
@@ -999,6 +1012,7 @@ func (p *Plexams) buildExamPlanProblem(ctx context.Context, applyRatings, roomPh
 	prob := examplan.NewProblem(slots, units, students, attract, w)
 	prob.SetTimeSeverity(timeSpec.severity)
 	prob.SetTimeWindow(timeSpec.mode, timeSpec.earliestMin, timeSpec.latestMin)
+	prob.AddHardConflicts(invigilatorPairs)
 	prob.SetHardSeparations(hardSep)
 	prob.SetOverrunTargets(overrun)
 	if roomPhase {

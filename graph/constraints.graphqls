@@ -45,6 +45,13 @@ type Constraints {
   times. The students' conflicts with their other exams still count.
   """
   ignoreJointSlots: Boolean!
+  """
+  Teacher ids of the people who have to invigilate this exam, each in a room of their own
+  (any of the exam's rooms). The schedule generator avoids times at which they cannot, the
+  invigilation generator assigns them. Belongs to the exam, so it survives a change of its
+  time or rooms, unlike a pre-planned invigilation.
+  """
+  requiredInvigilators: [Int!]
   roomConstraints: RoomConstraints
 }
 
@@ -91,6 +98,8 @@ input ConstraintsInput {
   sameTimeAndRoomAs: Int
   "do not restrict this exam to the reserved times of joint study programs."
   ignoreJointSlots: Boolean
+  "teacher ids of the people who have to invigilate this exam (any of its rooms)."
+  requiredInvigilators: [Int!]
   placesWithSocket: Boolean
   lab: Boolean
   exahm: Boolean

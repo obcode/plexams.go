@@ -211,4 +211,6 @@ type RoomWithInvigilator {
   invigilator: Teacher
   "true if the invigilation for this room in this slot is pre-planned (fixed)."
   prePlanned: Boolean!
+  "true if an exam in this room requires the assigned invigilator (Constraints.requiredInvigilators)."
+  required: Boolean!
 }

@@ -41,20 +41,25 @@ func timeValues(times []*time.Time) []time.Time {
 // same-slot list and the room constraints are filled in by the caller, which has
 // them from its own query.
 func constraintsFromRow(row sqlc.ExamConstraint) *model.Constraints {
+	var requiredInvigilators []int
+	if len(row.RequiredInvigilators) > 0 {
+		requiredInvigilators = row.RequiredInvigilators
+	}
 	return &model.Constraints{
-		Ancode:             row.Ancode,
-		NotPlannedByMe:     row.NotPlannedByMe,
-		DoNotPublish:       row.DoNotPublish,
-		ExcludeDays:        timePointers(row.ExcludeDays),
-		PossibleDays:       timePointers(row.PossibleDays),
-		FixedDay:           row.FixedDay,
-		FixedTime:          row.FixedTime,
-		Online:             row.Online,
-		Location:           row.Location,
-		NotPlannedByMeInFk: row.NotPlannedByMeFk,
-		PlanWithoutRegs:    row.PlanWithoutRegs,
-		SameTimeAndRoomAs:  row.SameTimeAndRoomAs,
-		IgnoreJointSlots:   row.IgnoreJointSlots,
+		Ancode:               row.Ancode,
+		NotPlannedByMe:       row.NotPlannedByMe,
+		DoNotPublish:         row.DoNotPublish,
+		ExcludeDays:          timePointers(row.ExcludeDays),
+		PossibleDays:         timePointers(row.PossibleDays),
+		FixedDay:             row.FixedDay,
+		FixedTime:            row.FixedTime,
+		Online:               row.Online,
+		Location:             row.Location,
+		NotPlannedByMeInFk:   row.NotPlannedByMeFk,
+		PlanWithoutRegs:      row.PlanWithoutRegs,
+		SameTimeAndRoomAs:    row.SameTimeAndRoomAs,
+		IgnoreJointSlots:     row.IgnoreJointSlots,
+		RequiredInvigilators: requiredInvigilators,
 	}
 }
 
@@ -197,22 +202,27 @@ func (db *PG) GetConstraints(ctx context.Context) ([]*model.Constraints, error) 
 // non_zpaexams, and the orphan report in plexams/validate_db.go existed to find
 // exactly that.
 func (db *PG) AddConstraints(ctx context.Context, ancode int, constraints *model.Constraints) (*model.Constraints, error) {
+	requiredInvigilators := constraints.RequiredInvigilators
+	if requiredInvigilators == nil {
+		requiredInvigilators = []int{} // the column is not null
+	}
 	err := db.InTransaction(ctx, func(ctx context.Context) error {
 		if err := db.q(ctx).UpsertExamConstraint(ctx, sqlc.UpsertExamConstraintParams{
-			SemesterID:        db.semesterID,
-			Ancode:            ancode,
-			NotPlannedByMe:    constraints.NotPlannedByMe,
-			NotPlannedByMeFk:  constraints.NotPlannedByMeInFk,
-			DoNotPublish:      constraints.DoNotPublish,
-			Online:            constraints.Online,
-			Location:          constraints.Location,
-			ExcludeDays:       timeValues(constraints.ExcludeDays),
-			PossibleDays:      timeValues(constraints.PossibleDays),
-			FixedDay:          constraints.FixedDay,
-			FixedTime:         constraints.FixedTime,
-			PlanWithoutRegs:   constraints.PlanWithoutRegs,
-			SameTimeAndRoomAs: constraints.SameTimeAndRoomAs,
-			IgnoreJointSlots:  constraints.IgnoreJointSlots,
+			SemesterID:           db.semesterID,
+			Ancode:               ancode,
+			NotPlannedByMe:       constraints.NotPlannedByMe,
+			NotPlannedByMeFk:     constraints.NotPlannedByMeInFk,
+			DoNotPublish:         constraints.DoNotPublish,
+			Online:               constraints.Online,
+			Location:             constraints.Location,
+			ExcludeDays:          timeValues(constraints.ExcludeDays),
+			PossibleDays:         timeValues(constraints.PossibleDays),
+			FixedDay:             constraints.FixedDay,
+			FixedTime:            constraints.FixedTime,
+			PlanWithoutRegs:      constraints.PlanWithoutRegs,
+			SameTimeAndRoomAs:    constraints.SameTimeAndRoomAs,
+			IgnoreJointSlots:     constraints.IgnoreJointSlots,
+			RequiredInvigilators: requiredInvigilators,
 		}); err != nil {
 			return err
 		}

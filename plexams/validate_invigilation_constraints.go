@@ -108,6 +108,11 @@ func (p *Plexams) ValidateInvigilationConstraints(reporter Reporter) (*model.Val
 		}
 	}
 
+	if err := p.validateRequiredAssigned(ctx, v, invigilations, name); err != nil {
+		reporter.StopProgressFail(fmt.Sprintf("Die festen Aufsichten der Prüfungen konnten nicht geprüft werden: %v", err))
+		return nil, err
+	}
+
 	reg := invigplan.DefaultRegistry()
 	hard := reg.HardViolations(problem, plan)
 	_, costByConstraint, soft := reg.Cost(problem, plan)

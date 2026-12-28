@@ -18,7 +18,7 @@ var csvExamples = map[string][]string{
 		"02.02.2027;03.02.2027", "", "", "", "",
 		"", "false", "false", "false", "false", "",
 		"", "", "nur vormittags",
-		"false", "", "false",
+		"false", "", "false", "1234",
 	},
 	"external-exams": {
 		"90001", "Datenbanken", "Mustermann, Max", "1234", "S", "schriftliche Prüfung",
@@ -36,7 +36,7 @@ var csvExamples = map[string][]string{
 
 // csvNotes are optional remarks on a dataset's format.
 var csvNotes = map[string]string{
-	"constraints": "Die letzten drei Spalten (planWithoutRegs, sameTimeAndRoomAs, ignoreJointSlots) " +
+	"constraints": "Die letzten vier Spalten (planWithoutRegs, sameTimeAndRoomAs, ignoreJointSlots, requiredInvigilators) " +
 		"dürfen fehlen, ältere Dateien lassen sich weiter einlesen.",
 	"exam-times":       "module, program und primussAncode dienen nur der Lesbarkeit; maßgeblich ist ancode.",
 	"conflict-ratings": "decision ist ACCEPT oder VETO.",

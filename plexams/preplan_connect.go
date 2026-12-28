@@ -188,6 +188,15 @@ func (p *Plexams) syncPreplanGroupZPAConstraints(ctx context.Context, startID in
 			}
 		}
 		input.SameSlot = sameSlot
+		// AddConstraints replaces the whole record; the required invigilators are entered at
+		// the ZPA exam only and must not get lost here.
+		current, err := p.dbClient.GetConstraintsForAncode(ctx, *m.Ancode)
+		if err != nil {
+			return err
+		}
+		if current != nil {
+			input.RequiredInvigilators = current.RequiredInvigilators
+		}
 		if _, err := p.AddConstraints(ctx, *m.Ancode, input); err != nil {
 			return wrapGerman(err, "Die Vorgaben für Ancode %d ließen sich nicht abgleichen", *m.Ancode)
 		}

@@ -169,6 +169,13 @@ func (p *Plexams) AddConstraints(ctx context.Context, ancode int, constraintsInp
 			}
 			constraints.SameTimeAndRoomAs = constraintsInput.SameTimeAndRoomAs
 		}
+		if len(constraintsInput.RequiredInvigilators) > 0 {
+			required, err := p.checkRequiredInvigilators(ctx, ancode, constraintsInput.RequiredInvigilators, constraints)
+			if err != nil {
+				return nil, err
+			}
+			constraints.RequiredInvigilators = required
+		}
 		constraints.FixedDay = constraintsInput.FixedDay
 		constraints.FixedTime = constraintsInput.FixedTime
 		constraints.ExcludeDays = constraintsInput.ExcludeDays

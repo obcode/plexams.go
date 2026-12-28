@@ -641,15 +641,17 @@ func (st *State) Assignments() []RoomAssignment {
 		a := byCell[k]
 		if a == nil {
 			a = &RoomAssignment{
-				Ancode:   p.Exams[e].Ancode,
-				Room:     p.Rooms[r].Name,
-				Start:    p.Slots[p.Exams[e].Slot].Start,
-				Duration: p.Exams[e].Duration,
-				Alone:    p.Seats[i].Kind == NTAAlone,
+				Ancode: p.Exams[e].Ancode,
+				Room:   p.Rooms[r].Name,
+				Start:  p.Slots[p.Exams[e].Slot].Start,
+				Alone:  p.Seats[i].Kind == NTAAlone,
 			}
 			byCell[k] = a
 			order = append(order, k)
 		}
+		// Only the students in this room count: an NTA with a room of its own must not
+		// prolong the exam's other rooms.
+		a.Duration = max(a.Duration, p.seatDuration(i))
 		if p.Seats[i].Kind == NTAAlone {
 			a.NtaMtknr = p.Seats[i].Mtknr
 		}
@@ -673,6 +675,14 @@ func (st *State) Assignments() []RoomAssignment {
 		out = append(out, *a)
 	}
 	return out
+}
+
+// seatDuration is the writing time of seat i, the exam's Duration if it has none of its own.
+func (p *Problem) seatDuration(i int) int {
+	if d := p.Seats[i].Duration; d > 0 {
+		return d
+	}
+	return p.Exams[p.Seats[i].Exam].Duration
 }
 
 // UnplacedSeat is one student-seat that got no room (maps to model.UnplacedExam, grouped).

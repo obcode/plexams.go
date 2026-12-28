@@ -646,3 +646,28 @@ func TestSharedRoomNeedsTheSumOfBuffers(t *testing.T) {
 		}
 	}
 }
+
+// A room is planned for the longest writing time of the students in it: an NTA in a room
+// of its own does not prolong the exam's other rooms, one in an ordinary room does.
+func TestAssignmentsDurationPerRoom(t *testing.T) {
+	rooms := []Room{{Name: "big", Seats: 5}, {Name: "small", Seats: 5}, {Name: "nta", Seats: 1}}
+	all := []int{0, 1, 2}
+	exams := []Exam{{Ancode: 1, Duration: 135, NormalCount: 3, AllowedNormal: all, AllowedAlone: all}}
+	pin := func(mtknr string, kind SeatKind, room, dur int) Seat {
+		return Seat{Mtknr: mtknr, Kind: kind, Fixed: true, FixedRoom: room, Duration: dur}
+	}
+	seats := []Seat{
+		pin("a", Normal, 0, 90), pin("b", Normal, 1, 90), pin("c", Normal, 1, 99),
+		pin("d", NTAAlone, 2, 135),
+	}
+	st, _ := Solve(NewProblem([]Slot{{Start: at(6, 9)}}, rooms, exams, seats, DefaultWeights()), optimize.DefaultOptions(), false)
+	got := map[string]int{}
+	for _, a := range st.Assignments() {
+		got[a.Room] = a.Duration
+	}
+	for room, want := range map[string]int{"big": 90, "small": 99, "nta": 135} {
+		if got[room] != want {
+			t.Errorf("%s: duration %d, want %d", room, got[room], want)
+		}
+	}
+}

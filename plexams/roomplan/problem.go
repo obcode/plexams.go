@@ -46,6 +46,9 @@ type Seat struct {
 	Kind      SeatKind
 	Fixed     bool
 	FixedRoom int // room index when Fixed
+	// Duration is this student's own writing time in minutes (an NTA's includes the
+	// extension); 0 means the exam's Duration. A room is planned for the longest of its seats.
+	Duration int
 }
 
 // Room is a concrete room reduced to what the solver needs. Feature/availability/
@@ -70,9 +73,12 @@ type Room struct {
 // Normal / NTAAlone seat of this exam may use, already filtered by feature, availability
 // in the exam's slot and (for AllowedNormal) the handicap-rooms-only-for-NTA rule.
 type Exam struct {
-	Ancode   int
-	Slot     int // index into Problem.Slots
-	Duration int // minutes (for the PlannedRoom output and the room-turnaround check)
+	Ancode int
+	Slot   int // index into Problem.Slots
+	// Duration is the exam's longest writing time in minutes, over all its NTAs. The
+	// room-turnaround check uses it for every room of the exam, which is on the safe side;
+	// the planned duration of a single room comes from its seats (Seat.Duration).
+	Duration int
 	// PreExtra / PostExtra are the setup (Vorlauf) / teardown (Nachlauf) minutes BEYOND the
 	// ordinary room turnaround (0 for an exam on the default buffer; e.g. 15 for an EXaHM exam
 	// with a 30-min buffer). They widen the required gap to a neighbouring use of the same room

@@ -124,3 +124,9 @@ kept in `bufferBySlot` and folded into `bufferTotal`). Prod copy afterwards: no 
 left except the fixed T-building pins of the EXaHM/SEB phase; the former shared-room warning
 (two exams in one R0 room on 21.01 15:00) became an honest per-exam warning for the larger
 exam -- that start time is simply full (193 seats, 184 students, 11 reserve seats needed).
+
+**Duration per room (2026-12-28):** `planned_room.duration_min` is the longest writing time of the
+students IN that room (`Seat.Duration`), no longer the exam's `MaxDuration` for every room. Before, one
+NTA with a room alone (+50 %) made all rooms of the exam 135 min: false room-request errors and too many
+invigilation minutes. The turnaround check still uses `MaxDuration` (safe side). Takes effect with the
+next room generation. Prod copy of 2026-12-18: 74 of 238 rooms get shorter, 0 unplaced.

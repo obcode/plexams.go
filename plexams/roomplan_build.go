@@ -151,17 +151,21 @@ func (p *Plexams) buildRoomPlanProblem(ctx context.Context) (*roomplan.Problem, 
 
 			// seats: normal regs, NTA-in-normal (folded as Normal), additionalSeats dummies,
 			// then NTA-alone.
+			base := 0 // unknown: the solver falls back to the exam's longest duration
+			if exam.ZpaExam != nil {
+				base = exam.ZpaExam.Duration
+			}
 			for _, mtknr := range normalRegs {
-				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: mtknr, Kind: roomplan.Normal})
+				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: mtknr, Kind: roomplan.Normal, Duration: base})
 			}
 			for _, nta := range ntasNormal {
-				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: nta.Mtknr, Kind: roomplan.Normal})
+				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: nta.Mtknr, Kind: roomplan.Normal, Duration: ntaMinutes(base, nta)})
 			}
 			for k := 0; k < extra; k++ {
-				seats = append(seats, roomplan.Seat{Exam: eIdx, Kind: roomplan.Normal}) // dummy (Mtknr "")
+				seats = append(seats, roomplan.Seat{Exam: eIdx, Kind: roomplan.Normal, Duration: base}) // dummy (Mtknr "")
 			}
 			for _, nta := range ntasAlone {
-				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: nta.Mtknr, Kind: roomplan.NTAAlone})
+				seats = append(seats, roomplan.Seat{Exam: eIdx, Mtknr: nta.Mtknr, Kind: roomplan.NTAAlone, Duration: ntaMinutes(base, nta)})
 			}
 		}
 	}

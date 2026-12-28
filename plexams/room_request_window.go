@@ -22,6 +22,11 @@ type roomRequestWindowResult struct {
 	ExceedsSlot bool
 }
 
+// ntaMinutes is the writing time of an NTA student in an exam of base minutes.
+func ntaMinutes(base int, nta *model.NTA) int {
+	return base * (100 + nta.DeltaDurationPercent) / 100
+}
+
 // ntaRoomMinutes returns the longest writing time (minutes) of the exam's NTA students
 // that sit in the requested (big) room, i.e. without needsRoomAlone. NTAs with a room of
 // their own are not counted: if their extension is very long they get a separate room.
@@ -36,7 +41,7 @@ func ntaRoomMinutes(exam *model.PlannedExam) int {
 		if nta == nil || nta.NeedsRoomAlone || nta.Deactivated {
 			continue
 		}
-		if d := base * (100 + nta.DeltaDurationPercent) / 100; d > longest {
+		if d := ntaMinutes(base, nta); d > longest {
 			longest = d
 		}
 	}
